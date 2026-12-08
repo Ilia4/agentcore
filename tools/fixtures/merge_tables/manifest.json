@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "tool_id": "merge_tables",
+  "machine_name": "merge_tables",
+  "name": "Объединение таблиц по ключам",
+  "version": "1.0.0",
+  "description": "Соединение строк по одному или нескольким ключевым столбцам",
+  "purpose": "Объединение двух таблиц со справочником и сохранение непарных строк в зависимости от типа соединения. Join or merge tables using unique left and right keys.",
+  "category": "tables",
+  "tags": [
+    "объединение",
+    "соединение",
+    "join",
+    "lookup"
+  ],
+  "input_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "left": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "maxProperties": 40,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ],
+            "maxLength": 1000,
+            "minimum": -1000000000000,
+            "maximum": 1000000000000
+          }
+        },
+        "maxItems": 300,
+        "description": "Таблица строк / table rows"
+      },
+      "right": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "maxProperties": 40,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ],
+            "maxLength": 1000,
+            "minimum": -1000000000000,
+            "maximum": 1000000000000
+          }
+        },
+        "maxItems": 300,
+        "description": "Таблица строк / table rows"
+      },
+      "left_keys": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Имя столбца / column name"
+        },
+        "minItems": 1,
+        "maxItems": 8,
+        "description": "Столбцы ключа / key columns"
+      },
+      "right_keys": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Имя столбца / column name"
+        },
+        "minItems": 1,
+        "maxItems": 8,
+        "description": "Столбцы ключа / key columns"
+      },
+      "how": {
+        "type": "string",
+        "enum": [
+          "inner",
+          "left",
+          "right",
+          "full"
+        ]
+      }
+    },
+    "required": [
+      "left",
+      "right",
+      "left_keys",
+      "right_keys"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "rows": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "left": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "maxProperties": 40,
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ],
+                "maxLength": 1000,
+                "minimum": -1000000000000,
+                "maximum": 1000000000000
+              }
+            },
+            "right": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "maxProperties": 40,
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ],
+                "maxLength": 1000,
+                "minimum": -1000000000000,
+                "maximum": 1000000000000
+              }
+            }
+          },
+          "required": [
+            "left",
+            "right"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 600
+      }
+    },
+    "required": [
+      "rows"
+    ],
+    "additionalProperties": false
+  },
+  "entrypoint": "main:run",
+  "dependencies": [],
+  "required_permissions": [],
+  "resource_limits": {
+    "cpu_millicores": 500,
+    "memory_mib": 64,
+    "timeout_ms": 2000
+  },
+  "examples": [
+    {
+      "title": "Левое объединение",
+      "input": {
+        "left": [
+          {
+            "key": "A",
+            "qty": 4
+          },
+          {
+            "key": "B",
+            "qty": 1
+          }
+        ],
+        "right": [
+          {
+            "item": "A",
+            "label": "One"
+          }
+        ],
+        "left_keys": [
+          "key"
+        ],
+        "right_keys": [
+          "item"
+        ],
+        "how": "left"
+      },
+      "output": {
+        "rows": [
+          {
+            "left": {
+              "key": "A",
+              "qty": 4
+            },
+            "right": {
+              "item": "A",
+              "label": "One"
+            }
+          },
+          {
+            "left": {
+              "key": "B",
+              "qty": 1
+            },
+            "right": null
+          }
+        ]
+      }
+    },
+    {
+      "title": "Пустое соединение",
+      "input": {
+        "left": [],
+        "right": [],
+        "left_keys": [
+          "id"
+        ],
+        "right_keys": [
+          "id"
+        ]
+      },
+      "output": {
+        "rows": []
+      }
+    }
+  ],
+  "limitations": [
+    "До 300 строк с каждой стороны. Соединение один к одному.",
+    "Совпадающие имена столбцов остаются в отдельных объектах left и right."
+  ],
+  "contraindications": [
+    "Неприменим для many-to-many, размытого сопоставления и неуникальных ключей."
+  ],
+  "null_policy": "Ключи null отклоняются. Отсутствующая сторона соединения представлена null.",
+  "units": {},
+  "currency": null,
+  "rounding": null
+}

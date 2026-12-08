@@ -10,7 +10,25 @@ from agentcore.gateway.registry import PROJECT_PATTERN
 from agentcore.registry.models import Skill, SkillActive, SkillPackage, SkillVersion
 from agentcore.registry.packages import package_digest
 
-TRUSTED_PACKAGES: frozenset[tuple[str, str, str]] = frozenset()
+TRUSTED_PACKAGES = frozenset(
+    {
+        (
+            "aggregate_table",
+            "1.0.0",
+            "44fb1f95a9620b4d9feaed64342b8d660ab9aef1e20908bbda6af40e70d9b23b",
+        ),
+        (
+            "compare_columns",
+            "1.0.0",
+            "60d3af49e91cb503a4afdc45378312fdff8a9ffcc2e34f318019e841987dbd15",
+        ),
+        (
+            "merge_tables",
+            "1.0.0",
+            "565ef658ceac1ccda7964ded6ecbdb417a4a4baab145714c259aa99a4cc35da2",
+        ),
+    }
+)
 
 
 def fixtures_enabled(settings: Settings) -> bool:

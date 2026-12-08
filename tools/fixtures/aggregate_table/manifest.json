@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "tool_id": "aggregate_table",
+  "machine_name": "aggregate_table",
+  "name": "Группировка и агрегация таблиц",
+  "version": "1.0.0",
+  "description": "Фильтрация строк, группировка и числовые агрегаты",
+  "purpose": "Суммирование количества, подсчёт значений, минимум, максимум и среднее по группам табличных данных. Filter, group and aggregate table rows.",
+  "category": "tables",
+  "tags": [
+    "группировка",
+    "сумма",
+    "aggregation",
+    "average"
+  ],
+  "input_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "rows": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "maxProperties": 40,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ],
+            "maxLength": 1000,
+            "minimum": -1000000000000,
+            "maximum": 1000000000000
+          }
+        },
+        "maxItems": 300,
+        "description": "Таблица строк / table rows"
+      },
+      "group_by": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Имя столбца / column name"
+        },
+        "maxItems": 8
+      },
+      "value_column": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "description": "Имя столбца / column name"
+      },
+      "operation": {
+        "type": "string",
+        "enum": [
+          "sum",
+          "count",
+          "min",
+          "max",
+          "mean"
+        ]
+      },
+      "round_digits": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 8
+      },
+      "filters": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "column": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "description": "Имя столбца / column name"
+            },
+            "equals": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ],
+              "maxLength": 1000,
+              "minimum": -1000000000000,
+              "maximum": 1000000000000
+            }
+          },
+          "required": [
+            "column",
+            "equals"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 8
+      }
+    },
+    "required": [
+      "rows",
+      "value_column",
+      "operation"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "groups": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "keys": {
+              "type": "object",
+              "maxProperties": 8,
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ],
+                "maxLength": 1000,
+                "minimum": -1000000000000,
+                "maximum": 1000000000000
+              }
+            },
+            "value": {
+              "type": [
+                "string",
+                "integer",
+                "null"
+              ]
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "keys",
+            "value",
+            "count"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 300
+      }
+    },
+    "required": [
+      "groups"
+    ],
+    "additionalProperties": false
+  },
+  "entrypoint": "main:run",
+  "dependencies": [],
+  "required_permissions": [],
+  "resource_limits": {
+    "cpu_millicores": 500,
+    "memory_mib": 64,
+    "timeout_ms": 2000
+  },
+  "examples": [
+    {
+      "title": "Сумма по SKU",
+      "input": {
+        "rows": [
+          {
+            "item": "A",
+            "qty": 2
+          },
+          {
+            "item": "A",
+            "qty": 3
+          },
+          {
+            "item": "B",
+            "qty": 7
+          }
+        ],
+        "group_by": [
+          "item"
+        ],
+        "value_column": "qty",
+        "operation": "sum",
+        "filters": [
+          {
+            "column": "item",
+            "equals": "A"
+          }
+        ]
+      },
+      "output": {
+        "groups": [
+          {
+            "keys": {
+              "item": "A"
+            },
+            "value": "5.00",
+            "count": 2
+          }
+        ]
+      }
+    },
+    {
+      "title": "Пустая таблица",
+      "input": {
+        "rows": [],
+        "value_column": "qty",
+        "operation": "mean"
+      },
+      "output": {
+        "groups": []
+      }
+    }
+  ],
+  "limitations": [
+    "До 300 строк, 40 столбцов, 8 группировок и 8 фильтров на равенство.",
+    "Десятичные агрегаты возвращаются строками. Счётчик возвращается целым."
+  ],
+  "contraindications": [
+    "Неприменим для чисел в виде текста, распределённых таблиц и произвольных выражений фильтра."
+  ],
+  "null_policy": "null можно использовать как ключ группы. Пустые числовые значения пропускаются. Для группы без чисел агрегат равен null, count равен нулю.",
+  "units": {},
+  "currency": null,
+  "rounding": "ROUND_HALF_EVEN, по умолчанию два десятичных знака."
+}

@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "tool_id": "compare_columns",
+  "machine_name": "compare_columns",
+  "name": "Сверка столбцов по ключам",
+  "version": "1.0.0",
+  "description": "Сравнение значений двух таблиц с числовым допуском",
+  "purpose": "Сверка таблиц, поиск различий и отсутствующих ключей. Compare values, reconcile rows and detect changes by key.",
+  "category": "tables",
+  "tags": [
+    "сверка",
+    "допуск",
+    "reconciliation",
+    "tolerance"
+  ],
+  "input_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "left": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "maxProperties": 40,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ],
+            "maxLength": 1000,
+            "minimum": -1000000000000,
+            "maximum": 1000000000000
+          }
+        },
+        "maxItems": 300,
+        "description": "Таблица строк / table rows"
+      },
+      "right": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "maxProperties": 40,
+          "additionalProperties": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ],
+            "maxLength": 1000,
+            "minimum": -1000000000000,
+            "maximum": 1000000000000
+          }
+        },
+        "maxItems": 300,
+        "description": "Таблица строк / table rows"
+      },
+      "keys": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Имя столбца / column name"
+        },
+        "minItems": 1,
+        "maxItems": 8,
+        "description": "Столбцы ключа / key columns"
+      },
+      "left_value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "description": "Имя столбца / column name"
+      },
+      "right_value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "description": "Имя столбца / column name"
+      },
+      "tolerance": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000000000000
+      }
+    },
+    "required": [
+      "left",
+      "right",
+      "keys",
+      "left_value",
+      "right_value"
+    ],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "comparisons": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ],
+                "maxLength": 1000,
+                "minimum": -1000000000000,
+                "maximum": 1000000000000
+              },
+              "maxItems": 8
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "match",
+                "mismatch",
+                "left_only",
+                "right_only"
+              ]
+            },
+            "left": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ],
+              "maxLength": 1000,
+              "minimum": -1000000000000,
+              "maximum": 1000000000000
+            },
+            "right": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ],
+              "maxLength": 1000,
+              "minimum": -1000000000000,
+              "maximum": 1000000000000
+            },
+            "difference": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "keys",
+            "status",
+            "left",
+            "right",
+            "difference"
+          ],
+          "additionalProperties": false
+        },
+        "maxItems": 600
+      }
+    },
+    "required": [
+      "comparisons"
+    ],
+    "additionalProperties": false
+  },
+  "entrypoint": "main:run",
+  "dependencies": [],
+  "required_permissions": [],
+  "resource_limits": {
+    "cpu_millicores": 500,
+    "memory_mib": 64,
+    "timeout_ms": 2000
+  },
+  "examples": [
+    {
+      "title": "Значения на границе допуска",
+      "input": {
+        "left": [
+          {
+            "id": "A",
+            "expected": 10
+          }
+        ],
+        "right": [
+          {
+            "id": "A",
+            "observed": 10.05
+          }
+        ],
+        "keys": [
+          "id"
+        ],
+        "left_value": "expected",
+        "right_value": "observed",
+        "tolerance": 0.05
+      },
+      "output": {
+        "comparisons": [
+          {
+            "keys": [
+              "A"
+            ],
+            "status": "match",
+            "left": 10,
+            "right": 10.05,
+            "difference": "0.05"
+          }
+        ]
+      }
+    },
+    {
+      "title": "Строка только справа",
+      "input": {
+        "left": [],
+        "right": [
+          {
+            "id": "Z",
+            "value": null
+          }
+        ],
+        "keys": [
+          "id"
+        ],
+        "left_value": "value",
+        "right_value": "value"
+      },
+      "output": {
+        "comparisons": [
+          {
+            "keys": [
+              "Z"
+            ],
+            "status": "right_only",
+            "left": null,
+            "right": null,
+            "difference": null
+          }
+        ]
+      }
+    }
+  ],
+  "limitations": [
+    "До 300 строк в каждой таблице и 8 ключевых столбцов. Ключи должны быть уникальны.",
+    "Допуск абсолютный и применим только к числам. Текст и логические значения сравниваются точно."
+  ],
+  "contraindications": [
+    "Неприменим для нечётких текстовых сравнений и таблиц с повторяющимися ключами."
+  ],
+  "null_policy": "Ключи null отклоняются. Два null в значениях совпадают. Отсутствие строки отражается отдельным статусом.",
+  "units": {
+    "tolerance": "Единицы исходного значения",
+    "difference": "Единицы исходного значения"
+  },
+  "currency": null,
+  "rounding": "Перед сравнением разница не округляется."
+}
