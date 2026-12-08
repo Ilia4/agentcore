@@ -76,3 +76,16 @@ uv run --env-file .env python -m agentcore.artifacts.cleanup --limit 100
 ```
 
 An interrupted publication can leave an unreferenced file. Backups and operational cleanup should treat artifact files and the database as one storage boundary.
+
+## Web UI
+
+Start the API with a migrated database and create an internal administrator. In another terminal, run from `frontend/`:
+
+```text
+npm ci
+npm run dev
+```
+
+Open the loopback address printed by Vite. Its default API target is `http://127.0.0.1:8000`. Set `AGENTCORE_DEV_API` for the Vite process if you choose another local API port. The interface reads service status directly from the API and uses the same-origin proxy for its session cookie.
+
+Run `npm run check`, `npm run test`, and `npm run build` from `frontend/` to validate changes.

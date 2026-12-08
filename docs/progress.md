@@ -22,5 +22,6 @@
 | M01.04 | done | Внутренние учётные записи, Argon2id, сессии, роли, CSRF, интерактивный bootstrap. Alembic `0002`, pytest 8 passed на PostgreSQL, Ruff прошёл. В production для сессии требуется HTTPS. |
 | M01.05 | done | Миграция `0003`, PostgreSQL-очередь, атомарный захват и восстановление lease, повторы, отмена и таймаут. Pytest 10 passed, `alembic check` и worker `--once` прошли. Worker выполняет встроенный `system.noop`. |
 | M01.06 | done | Миграция `0004`, потоковая загрузка с лимитом, атомарная публикация, SHA-256, ACL владельца и очистка по TTL. Pytest 11 passed, `alembic check` и Ruff прошли. При неоднозначном сбое commit возможно появление файла без записи. |
+| M01.07 | done | React/TypeScript/Vite, вход, выход, темы и состояние реального API. Biome, сборка и 3 UI-теста прошли. Chrome подтвердил вход, readiness PostgreSQL, мобильный экран и выход с CSRF. |
 
-Следующий ID — `M01.07`.
+Следующий ID — `M01.08`.
