@@ -10,6 +10,8 @@ from agentcore.artifacts.routes import router as artifact_router
 from agentcore.artifacts.storage import ArtifactStore
 from agentcore.config import Settings
 from agentcore.db.connection import Database
+from agentcore.gateway.limits import install_gateway_body_limit
+from agentcore.gateway.routes import router as gateway_router
 from agentcore.identity.routes import router as auth_router
 
 
@@ -31,6 +33,7 @@ def create_app(
     app.state.settings = settings
     app.state.database = database
     app.state.artifacts = ArtifactStore(settings.artifacts_dir)
+    install_gateway_body_limit(app)
     install_observability(app, settings.log_level)
     install_error_handlers(app)
     if is_ready is None and database is not None:
@@ -39,4 +42,5 @@ def create_app(
     app.include_router(api_v1)
     app.include_router(auth_router)
     app.include_router(artifact_router)
+    app.include_router(gateway_router)
     return app

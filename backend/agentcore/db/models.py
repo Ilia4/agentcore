@@ -8,6 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from agentcore.artifacts.models import Artifact
 from agentcore.db.base import Base
+from agentcore.gateway.limits import GatewayRate
 from agentcore.gateway.models import AgentKey, Invitation
 from agentcore.identity.models import Role, UiSession, User
 from agentcore.jobs.models import Job
@@ -19,6 +20,7 @@ __all__ = [
     "AuditLog",
     "Base",
     "Event",
+    "GatewayRate",
     "Job",
     "Invitation",
     "Role",

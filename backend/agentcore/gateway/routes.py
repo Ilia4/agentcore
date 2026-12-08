@@ -1,0 +1,297 @@
+from datetime import UTC, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Header, Response
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, select
+
+from agentcore.api.errors import ApiError
+from agentcore.db.dependencies import DbSession
+from agentcore.db.models import Agent, AuditLog
+from agentcore.gateway.keys import (
+    AgentPrincipal,
+    authenticate_agent,
+    issue_key,
+    require_scope,
+    revoke_all,
+    revoke_key,
+    rotate_key,
+)
+from agentcore.gateway.limits import rate_limit
+from agentcore.gateway.models import Invitation
+from agentcore.gateway.registry import create_invitation, redeem_invitation
+from agentcore.identity.models import User
+from agentcore.identity.sessions import Authenticated, CsrfProtected, Principal
+
+router = APIRouter(prefix="/api/v1", tags=["agents"])
+
+
+class InvitationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    project_slug: str = Field(min_length=1, max_length=64, pattern=r"^[a-z][a-z0-9-]*$")
+    owner_id: UUID | None = None
+    scopes: list[Literal["tools:search", "tools:execute", "scripts:submit", "events:write"]] = (
+        Field(min_length=1, max_length=4)
+    )
+    hours: int = Field(default=24, ge=1, le=168)
+
+
+class InvitationOutput(BaseModel):
+    id: UUID
+    token: str
+    expires_at: datetime
+    project_slug: str
+    scopes: list[str]
+
+
+class EnrollInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    invitation_token: str = Field(min_length=43, max_length=43)
+    name: str = Field(min_length=1, max_length=128)
+    runtime: Literal["hermes", "openclaw", "other"]
+    runtime_version: str | None = Field(default=None, max_length=80)
+    model_name: str | None = Field(default=None, max_length=128)
+    capabilities: list[str] = Field(default_factory=list, max_length=20)
+
+
+class KeyOutput(BaseModel):
+    id: UUID
+    token: str
+    expires_at: datetime
+    scopes: list[str]
+
+
+class AgentView(BaseModel):
+    id: UUID
+    name: str
+    runtime: str
+    runtime_version: str | None
+    model_name: str | None
+    owner_id: UUID | None
+    project_slug: str | None
+    capabilities: list[str]
+    status: str
+    created_at: datetime
+    last_activity_at: datetime | None
+    last_heartbeat_at: datetime | None
+
+
+class EnrollOutput(BaseModel):
+    agent: AgentView
+    key: KeyOutput
+
+
+class AgentPage(BaseModel):
+    items: list[AgentView]
+    total: int
+    limit: int
+    offset: int
+
+
+class AgentStatusInput(BaseModel):
+    status: Literal["active", "disabled", "revoked"]
+
+
+def _view(agent: Agent) -> AgentView:
+    return AgentView.model_validate(agent, from_attributes=True)
+
+
+def _admin_read(principal: Authenticated) -> Principal:
+    if principal.user.role_name != "admin":
+        raise ApiError(403, "forbidden", "Administrator permission required.")
+    return principal
+
+
+def _admin_write(principal: CsrfProtected) -> Principal:
+    if principal.user.role_name != "admin":
+        raise ApiError(403, "forbidden", "Administrator permission required.")
+    return principal
+
+
+AdminRead = Annotated[Principal, Depends(_admin_read)]
+AdminWrite = Annotated[Principal, Depends(_admin_write)]
+
+
+def agent_auth(
+    db: DbSession, authorization: Annotated[str | None, Header()] = None
+) -> AgentPrincipal:
+    token = authorization[7:] if authorization and authorization.startswith("Bearer ") else None
+    return authenticate_agent(db, token)
+
+
+AgentAuth = Annotated[AgentPrincipal, Depends(agent_auth)]
+
+
+@router.post("/admin/agent-invitations", status_code=201)
+def invite(
+    body: InvitationInput, admin: AdminWrite, db: DbSession, response: Response
+) -> InvitationOutput:
+    owner_id = body.owner_id or admin.user.id
+    owner = db.get(User, owner_id)
+    if owner is None or not owner.is_active:
+        raise ApiError(404, "owner_not_found", "Active owner was not found.")
+    try:
+        invitation, raw = create_invitation(
+            db,
+            owner_id=owner_id,
+            project_slug=body.project_slug,
+            scopes=list(body.scopes),
+            hours=body.hours,
+        )
+    except ValueError:
+        raise ApiError(422, "invalid_invitation", "Invitation configuration is invalid.") from None
+    db.add(
+        AuditLog(
+            actor_id=admin.user.id,
+            action="agent.invited",
+            details={"invitation_id": str(invitation.id), "project": invitation.project_slug},
+        )
+    )
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return InvitationOutput(
+        id=invitation.id,
+        token=raw,
+        expires_at=invitation.expires_at,
+        project_slug=invitation.project_slug,
+        scopes=invitation.scopes,
+    )
+
+
+@router.post("/agents/enroll", status_code=201)
+def enroll(body: EnrollInput, db: DbSession, response: Response) -> EnrollOutput:
+    rate_limit(db, subject="anonymous", action="enroll", maximum=30)
+    if any(len(capability) > 64 or not capability.isascii() for capability in body.capabilities):
+        raise ApiError(422, "invalid_capabilities", "Capabilities must be short ASCII identifiers.")
+    agent = redeem_invitation(
+        db,
+        token=body.invitation_token,
+        name=body.name,
+        runtime=body.runtime,
+        runtime_version=body.runtime_version,
+        model_name=body.model_name,
+        capabilities=body.capabilities,
+    )
+    # The newly consumed invitation is the sole source of enrollment permissions.
+    invitation = db.scalar(select(Invitation).where(Invitation.agent_id == agent.id))
+    assert invitation is not None
+    key, raw = issue_key(db, agent=agent, scopes=invitation.scopes)
+    db.add(
+        AuditLog(
+            actor_id=agent.owner_id,
+            action="agent.enrolled",
+            details={"agent_id": str(agent.id), "project": agent.project_slug},
+        )
+    )
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return EnrollOutput(
+        agent=_view(agent),
+        key=KeyOutput(id=key.id, token=raw, expires_at=key.expires_at, scopes=key.scopes),
+    )
+
+
+@router.get("/agents/me")
+def me(principal: AgentAuth, response: Response) -> AgentView:
+    response.headers["Cache-Control"] = "no-store"
+    return _view(principal.agent)
+
+
+@router.post("/agents/heartbeat")
+def heartbeat(principal: AgentAuth, db: DbSession) -> AgentView:
+    rate_limit(db, subject=str(principal.agent.id), action="heartbeat", maximum=60)
+    principal.agent.last_heartbeat_at = datetime.now(UTC)
+    principal.agent.last_activity_at = principal.agent.last_heartbeat_at
+    db.commit()
+    return _view(principal.agent)
+
+
+@router.post("/events")
+def events_reserved(principal: AgentAuth, db: DbSession) -> None:
+    require_scope(principal, "events:write")
+    rate_limit(db, subject=str(principal.agent.id), action="events", maximum=120)
+    raise ApiError(501, "event_contract_pending", "Versioned event contract is not active yet.")
+
+
+@router.get("/admin/agents")
+def list_agents(
+    admin: AdminRead, db: DbSession, limit: int = 50, offset: int = 0, project: str | None = None
+) -> AgentPage:
+    if not 1 <= limit <= 100 or offset < 0:
+        raise ApiError(422, "invalid_page", "Pagination is invalid.")
+    query = select(Agent)
+    if project is not None:
+        query = query.where(Agent.project_slug == project)
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = db.scalars(query.order_by(Agent.created_at, Agent.id).limit(limit).offset(offset)).all()
+    return AgentPage(
+        items=[_view(agent) for agent in rows], total=total, limit=limit, offset=offset
+    )
+
+
+@router.get("/admin/agents/{agent_id}")
+def get_agent(agent_id: UUID, admin: AdminRead, db: DbSession) -> AgentView:
+    agent = db.get(Agent, agent_id)
+    if agent is None:
+        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    return _view(agent)
+
+
+@router.patch("/admin/agents/{agent_id}/status")
+def set_status(
+    agent_id: UUID, body: AgentStatusInput, admin: AdminWrite, db: DbSession
+) -> AgentView:
+    agent = db.get(Agent, agent_id)
+    if agent is None:
+        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    if agent.status == "revoked" and body.status != "revoked":
+        raise ApiError(409, "agent_revoked", "A revoked agent cannot be reactivated.")
+    agent.status = body.status
+    if body.status == "revoked":
+        revoke_all(db, agent=agent)
+    db.add(
+        AuditLog(
+            actor_id=admin.user.id,
+            action="agent.status_changed",
+            details={"agent_id": str(agent.id), "status": body.status},
+        )
+    )
+    db.commit()
+    return _view(agent)
+
+
+@router.post("/admin/agents/{agent_id}/keys/{key_id}/rotate")
+def rotate(
+    agent_id: UUID, key_id: UUID, admin: AdminWrite, db: DbSession, response: Response
+) -> KeyOutput:
+    agent = db.get(Agent, agent_id)
+    if agent is None:
+        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    key, raw = rotate_key(db, agent=agent, key_id=key_id)
+    db.add(
+        AuditLog(
+            actor_id=admin.user.id,
+            action="agent.key_rotated",
+            details={"agent_id": str(agent.id), "key_id": str(key.id)},
+        )
+    )
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return KeyOutput(id=key.id, token=raw, expires_at=key.expires_at, scopes=key.scopes)
+
+
+@router.delete("/admin/agents/{agent_id}/keys/{key_id}", status_code=204)
+def revoke(agent_id: UUID, key_id: UUID, admin: AdminWrite, db: DbSession) -> None:
+    agent = db.get(Agent, agent_id)
+    if agent is None:
+        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    revoke_key(db, agent=agent, key_id=key_id)
+    db.add(
+        AuditLog(
+            actor_id=admin.user.id,
+            action="agent.key_revoked",
+            details={"agent_id": str(agent.id), "key_id": str(key_id)},
+        )
+    )
+    db.commit()
