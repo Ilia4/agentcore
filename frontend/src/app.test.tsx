@@ -88,4 +88,53 @@ describe("AgentCore UI", () => {
       "Не удалось получить состояние",
     );
   });
+
+  it("shows admin agent loading, empty, activity and error states", async () => {
+    let agents: "empty" | "ready" | "error" = "empty";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (path: string) => {
+        switch (path) {
+          case "/api/v1/auth/session":
+            return Response.json({ ...syntheticProfile, role: "admin" });
+          case "/api/v1":
+            return Response.json({ api_version: "v1" });
+          case "/health/live":
+            return Response.json({ status: "live" });
+          case "/health/ready":
+            return Response.json({ status: "ready" });
+          case "/api/v1/admin/agents?limit=50&offset=0":
+            if (agents === "error") throw new Error("Synthetic network error");
+            return Response.json({
+              total: agents === "empty" ? 0 : 1,
+              items:
+                agents === "empty"
+                  ? []
+                  : [
+                      {
+                        id: "synthetic-agent-id",
+                        name: "synthetic Hermes",
+                        runtime: "hermes",
+                        project_slug: "synthetic-project",
+                        status: "active",
+                        last_activity_at: "2026-01-01T10:00:00Z",
+                        last_heartbeat_at: null,
+                      },
+                    ],
+            });
+          default:
+            throw new Error("Unexpected synthetic request");
+        }
+      }),
+    );
+    render(<App />);
+    await screen.findByText("Агенты пока не зарегистрированы.");
+    agents = "ready";
+    fireEvent.click(screen.getByRole("button", { name: "Обновить список" }));
+    await screen.findByText("synthetic Hermes");
+    expect(screen.getByText(/Heartbeat: Неизвестно/)).toBeTruthy();
+    agents = "error";
+    fireEvent.click(screen.getByRole("button", { name: "Обновить список" }));
+    await screen.findByText("Не удалось получить список агентов.");
+  });
 });

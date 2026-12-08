@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from hashlib import sha256
@@ -12,6 +13,12 @@ from sqlalchemy.orm import Session
 
 from agentcore.api.errors import ApiError
 from agentcore.db.models import Agent, AuditLog, Event
+
+KNOWN_SECRET = re.compile(
+    r"(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{28,}|"
+    r"github_pat_[A-Za-z0-9_]{28,}|AKIA[A-Z0-9]{16}|"
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----|Bearer\s+[A-Za-z0-9._-]{16,})"
+)
 
 
 class Contract(BaseModel):
@@ -39,6 +46,8 @@ class EventBase(Contract):
             raise ValueError("Event time is outside the accepted window.")
         if self.parent_id == self.event_id:
             raise ValueError("Event cannot be its own parent.")
+        if KNOWN_SECRET.search(self.model_dump_json()):
+            raise ValueError("Event metadata resembles a secret.")
         return self
 
 

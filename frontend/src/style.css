@@ -272,6 +272,30 @@ p {
 .feedback .button {
   margin-top: 0.65rem;
 }
+.agents-panel {
+  margin-top: 2.5rem;
+}
+.agents-list {
+  display: grid;
+  gap: 0.7rem;
+}
+.agent-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 0.8rem;
+  padding: 1rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+}
+.agent-row > div {
+  display: grid;
+  gap: 0.3rem;
+}
+.agent-row span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
 
 @media (max-width: 680px) {
   .shell {

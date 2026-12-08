@@ -48,6 +48,10 @@ npm run check
 
 ## API
 
+The [M02 gateway guide](docs/m02-gateway.md) describes the versioned event contract
+and two synthetic client walkthroughs. The checked-in [OpenAPI schema](docs/openapi-m02.json)
+documents the endpoints. Production Hermes and OpenClaw instances are not connected.
+
 ```text
 uv run uvicorn agentcore.main:create_app --factory --host 127.0.0.1 --no-access-log
 ```

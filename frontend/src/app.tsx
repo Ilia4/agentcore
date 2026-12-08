@@ -7,6 +7,8 @@ import {
   useState,
 } from "react";
 import {
+  type AgentSummary,
+  listAgents,
   type Profile,
   serviceStatus,
   session,
@@ -151,7 +153,81 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
   );
 }
 
-function StatusPage() {
+function formatActivity(value: string | null): ReactNode {
+  if (!value) return "Неизвестно";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "Неизвестно";
+  return (
+    <time dateTime={value}>
+      {parsed.toLocaleString("ru-RU", {
+        dateStyle: "short",
+        timeStyle: "short",
+      })}
+    </time>
+  );
+}
+
+const agentStatuses: Record<AgentSummary["status"], string> = {
+  active: "Активен",
+  disabled: "Отключён",
+  revoked: "Отозван",
+};
+
+function AdminAgents() {
+  const { state, reload } = useRemote(listAgents);
+  return (
+    <section className="agents-panel" aria-labelledby="agents-title">
+      <header className="page-heading">
+        <h2 id="agents-title">Подключённые агенты</h2>
+        <button type="button" className="button" onClick={reload}>
+          Обновить список
+        </button>
+      </header>
+      {state.kind === "loading" && <p role="status">Загружаем агентов…</p>}
+      {state.kind === "error" && (
+        <p className="feedback error" role="alert">
+          Не удалось получить список агентов.
+        </p>
+      )}
+      {state.kind === "ready" && state.value.items.length === 0 && (
+        <p className="feedback">Агенты пока не зарегистрированы.</p>
+      )}
+      {state.kind === "ready" && state.value.items.length > 0 && (
+        <>
+          <div className="agents-list">
+            {state.value.items.map((agent) => (
+              <article className="agent-row" key={agent.id}>
+                <div>
+                  <strong>{agent.name}</strong>
+                  <span>
+                    {agent.runtime} ·{" "}
+                    {agent.project_slug ?? "Проект неизвестен"}
+                  </span>
+                </div>
+                <div>
+                  <span>{agentStatuses[agent.status]}</span>
+                  <span>
+                    Активность: {formatActivity(agent.last_activity_at)}
+                  </span>
+                  <span>
+                    Heartbeat: {formatActivity(agent.last_heartbeat_at)}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+          {state.value.total > state.value.items.length && (
+            <p className="checked-at">
+              Показаны первые {state.value.items.length} из {state.value.total}.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function StatusPage({ isAdmin }: { isAdmin: boolean }) {
   const { state: status, reload } = useRemote(serviceStatus);
 
   return (
@@ -212,6 +288,7 @@ function StatusPage() {
           </p>
         </>
       )}
+      {isAdmin && <AdminAgents />}
     </main>
   );
 }
@@ -308,7 +385,7 @@ export function App() {
           )}
         </div>
       </aside>
-      <StatusPage />
+      <StatusPage isAdmin={identity.value.role === "admin"} />
     </div>
   );
 }

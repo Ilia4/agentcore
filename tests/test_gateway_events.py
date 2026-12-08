@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -215,6 +216,27 @@ def test_usage_call_and_session_snapshot_separation(migrated_db: SecretStr) -> N
         assert (
             client.post("/api/v1/events", json=invalid_unknown, headers=headers).status_code == 422
         )
+        estimated = {
+            **base,
+            "event_id": str(uuid4()),
+            "type": "model.usage",
+            "payload": {
+                **unknown["payload"],
+                "model_call_id": "synthetic-call-estimated",
+                "usage_status": "estimated",
+                "total_tokens": 7,
+                "cost_status": "estimated",
+                "cost_amount": "0.012345",
+                "currency": "USD",
+            },
+        }
+        assert client.post("/api/v1/events", json=estimated, headers=headers).status_code == 201
+        invalid_cost = {
+            **estimated,
+            "event_id": str(uuid4()),
+            "payload": {**estimated["payload"], "currency": None},
+        }
+        assert client.post("/api/v1/events", json=invalid_cost, headers=headers).status_code == 422
         snapshot_payload = {
             "session_id": "synthetic-session",
             "generation": 0,
@@ -254,13 +276,18 @@ def test_usage_call_and_session_snapshot_separation(migrated_db: SecretStr) -> N
     with database.session() as db:
         calls = db.scalars(select(ModelCall).order_by(ModelCall.model_call_id)).all()
         snapshots = db.scalars(select(SessionUsageSnapshot)).all()
-        assert len(calls) == 3
+        assert len(calls) == 4
         assert len(snapshots) == 2
         unknown_call = next(
             call for call in calls if call.model_call_id == "synthetic-call-unknown"
         )
         assert unknown_call.input_tokens is None and unknown_call.total_tokens is None
-        assert sum(call.total_tokens or 0 for call in calls if call.project_slug == "alpha") == 120
+        assert sum(call.total_tokens or 0 for call in calls if call.project_slug == "alpha") == 127
+        estimated_call = next(
+            call for call in calls if call.model_call_id == "synthetic-call-estimated"
+        )
+        assert estimated_call.cost_amount == Decimal("0.012345")
+        assert estimated_call.currency == "USD"
         assert {snapshot.snapshot_sequence for snapshot in snapshots} == {1, 2}
         assert all(snapshot.task_id is None for snapshot in snapshots)
     database.engine.dispose()

@@ -10,6 +10,18 @@ export type ServiceStatus = {
   checkedAt: Date;
 };
 
+export type AgentSummary = {
+  id: string;
+  name: string;
+  runtime: string;
+  project_slug: string | null;
+  status: "active" | "disabled" | "revoked";
+  last_activity_at: string | null;
+  last_heartbeat_at: string | null;
+};
+
+export type AgentPage = { items: AgentSummary[]; total: number };
+
 const SESSION = "/api/v1/auth/session";
 
 class ApiError extends Error {
@@ -134,4 +146,30 @@ export async function serviceStatus(
     apiVersion: version.api_version,
     checkedAt: new Date(),
   };
+}
+
+export async function listAgents(signal: AbortSignal): Promise<AgentPage> {
+  const body = await request("/api/v1/admin/agents?limit=50&offset=0", {
+    signal,
+  }).then((response) => response.json());
+  if (
+    !Array.isArray(body?.items) ||
+    typeof body?.total !== "number" ||
+    body.items.some(
+      (item: AgentSummary) =>
+        typeof item?.id !== "string" ||
+        typeof item?.name !== "string" ||
+        typeof item?.runtime !== "string" ||
+        (item?.project_slug !== null &&
+          typeof item?.project_slug !== "string") ||
+        (item?.last_activity_at !== null &&
+          typeof item?.last_activity_at !== "string") ||
+        (item?.last_heartbeat_at !== null &&
+          typeof item?.last_heartbeat_at !== "string") ||
+        !["active", "disabled", "revoked"].includes(item?.status),
+    )
+  ) {
+    throw new ApiError(200, "invalid_response");
+  }
+  return { items: body.items, total: body.total };
 }

@@ -45,6 +45,8 @@ Bearer-ключ нужен для `GET /api/v1/agents/me` и `POST /api/v1/agent
 Администратор получает список `GET /api/v1/admin/agents` с `limit` до 100,
 `offset` и необязательным `project`, читает агента по UUID, меняет статус
 `PATCH /api/v1/admin/agents/{id}/status`, ротирует или отзывает конкретный ключ.
+`GET /api/v1/admin/agents/{id}/keys` показывает только метаданные ключей для
+ротации/отзыва, без токена и его хеша.
 `revoked` является терминальным статусом, `disabled` допускает включение обратно.
 
 Административные маршруты не принимают ключи агентов. Все запросы журналируются без
@@ -83,6 +85,11 @@ envelope. Уникальность `(agent_id,event_id)` даёт 201 для п�
 или удаление событий. Два агента могут использовать одинаковый `event_id`
 независимо друг от друга.
 
+Сервер дополнительно отвергает известные форматы ключей в разрешённых строковых
+полях. Это не заменяет очистку в Connector: произвольный непрозрачный секрет
+невозможно надёжно отличить от допустимого native ID. До пилота владелец
+данных должен проверить политику минимизации на стороне отправителя.
+
 ## Usage (M02.05)
 
 `model.usage` описывает **один** вызов модели. Требуются `model_call_id`,
@@ -112,3 +119,54 @@ Decimal-суммы и трёхбуквенной валюты, неизвест�
 поколения, пометив неизвестную полноту охвата. Если OpenClaw предоставляет
 только session-level usage, Connector обязан передать именно этот тип и не
 приписывать его отдельной задаче без подтверждённой корреляции.
+
+## Синтетический клиент и OpenAPI (M02.06)
+
+Проверять только на локальном AgentCore с отдельной тестовой PostgreSQL и
+синтетическими именами/событиями. Рабочие Hermes и OpenClaw не подключаются.
+Схема API: [экспорт OpenAPI](openapi-m02.json). Обновление после изменений:
+`uv run python scripts/export_openapi.py` из корня репозитория.
+
+Примеры `curl` ниже используют Bash-кавычки и **заполнители**, не действующие
+ключи. После входа администратора возьмите session cookie из `Set-Cookie`,
+CSRF из companion cookie и храните их вне репозитория. Все примеры адресованы
+только локальному loopback; удалённый контур требует TLS.
+
+```bash
+curl -i -X POST 'http://127.0.0.1:8080/api/v1/auth/session' \
+  -H 'X-AgentCore-Request: 1' -H 'Content-Type: application/json' \
+  -d '{"username":"<ADMIN_USERNAME>","password":"<ADMIN_PASSWORD>"}'
+
+curl -X POST 'http://127.0.0.1:8080/api/v1/admin/agent-invitations' \
+  -H 'Cookie: agentcore_session=<SESSION_COOKIE>' \
+  -H 'X-CSRF-Token: <CSRF_COOKIE>' -H 'Content-Type: application/json' \
+  -d '{"project_slug":"synthetic-alpha","scopes":["events:write"]}'
+
+curl -X POST 'http://127.0.0.1:8080/api/v1/agents/enroll' \
+  -H 'Content-Type: application/json' \
+  -d '{"invitation_token":"<INVITATION_TOKEN>","name":"synthetic-hermes","runtime":"hermes","runtime_version":"synthetic-test","capabilities":["synthetic.telemetry"]}'
+
+curl 'http://127.0.0.1:8080/api/v1/agents/me' \
+  -H 'Authorization: Bearer <AGENT_API_KEY>'
+
+curl -X POST 'http://127.0.0.1:8080/api/v1/agents/heartbeat' \
+  -H 'Authorization: Bearer <AGENT_API_KEY>' -H 'Content-Type: application/json' -d '{}'
+
+curl -X POST 'http://127.0.0.1:8080/api/v1/events' \
+  -H 'Authorization: Bearer <AGENT_API_KEY>' -H 'Content-Type: application/json' \
+  -d '{"schema_version":1,"event_id":"<EVENT_UUID>","task_id":"<TASK_UUID>","type":"task.started","occurred_at":"<CURRENT_UTC_ISO8601>","payload":{"source":"manual"}}'
+```
+
+Чтобы имитировать OpenClaw независимо, создайте второе приглашение с проектом
+`synthetic-beta`, зарегистрируйте второй экземпляр с `runtime: "openclaw"` и
+отдельным ключом. Для доступного только на уровне сессии usage отправьте
+`model.session_usage` с `session_id`, `generation`, `snapshot_sequence`,
+`usage_source`, `usage_status: "unknown"` и без выдуманных чисел. Повторите один
+и тот же `event_id` и тело: ответ изменится с 201 на 200, статистика не вырастет.
+Ключи `tools:search`, `tools:execute`, `scripts:submit` уже ограничиваются
+приглашением, но реальные маршруты инструментов и загрузки появятся в M03–M05.
+Минимальная admin-панель показывает проект, статус, активность и heartbeat;
+отсутствие heartbeat обозначается «Неизвестно», не «агент упал». Изменение
+статуса и ключей пока выполняется через защищённое admin API; полный интерфейс
+управления относится к M13. Удаление старых rate-limit buckets пока операционная
+задача, без автоматического расписания.

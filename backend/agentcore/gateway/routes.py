@@ -2,7 +2,8 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Response
+from fastapi import APIRouter, Depends, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
@@ -25,13 +26,14 @@ from agentcore.gateway.keys import (
     rotate_key,
 )
 from agentcore.gateway.limits import rate_limit
-from agentcore.gateway.models import Invitation
+from agentcore.gateway.models import AgentKey, Invitation
 from agentcore.gateway.registry import create_invitation, redeem_invitation
 from agentcore.gateway.usage import store_usage
 from agentcore.identity.models import User
 from agentcore.identity.sessions import Authenticated, CsrfProtected, Principal
 
 router = APIRouter(prefix="/api/v1", tags=["agents"])
+BEARER = HTTPBearer(auto_error=False)
 
 
 class InvitationInput(BaseModel):
@@ -100,6 +102,21 @@ class AgentStatusInput(BaseModel):
     status: Literal["active", "disabled", "revoked"]
 
 
+class KeyMetadata(BaseModel):
+    id: UUID
+    scopes: list[str]
+    created_at: datetime
+    expires_at: datetime
+    revoked_at: datetime | None
+
+
+class KeyPage(BaseModel):
+    items: list[KeyMetadata]
+    total: int
+    limit: int
+    offset: int
+
+
 class EventAccepted(BaseModel):
     id: UUID
     event_id: UUID
@@ -129,9 +146,10 @@ AdminWrite = Annotated[Principal, Depends(_admin_write)]
 
 
 def agent_auth(
-    db: DbSession, authorization: Annotated[str | None, Header()] = None
+    db: DbSession,
+    authorization: Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)],
 ) -> AgentPrincipal:
-    token = authorization[7:] if authorization and authorization.startswith("Bearer ") else None
+    token = authorization.credentials if authorization else None
     return authenticate_agent(db, token)
 
 
@@ -222,7 +240,7 @@ def heartbeat(principal: AgentAuth, db: DbSession) -> AgentView:
     return _view(principal.agent)
 
 
-@router.post("/events")
+@router.post("/events", status_code=201, responses={200: {"model": EventAccepted}})
 def ingest_event(
     body: EventContract, principal: AgentAuth, db: DbSession, response: Response
 ) -> EventAccepted:
@@ -245,8 +263,14 @@ def ingest_event(
 
 @router.get("/admin/agents")
 def list_agents(
-    admin: AdminRead, db: DbSession, limit: int = 50, offset: int = 0, project: str | None = None
+    admin: AdminRead,
+    db: DbSession,
+    response: Response,
+    limit: int = 50,
+    offset: int = 0,
+    project: str | None = None,
 ) -> AgentPage:
+    response.headers["Cache-Control"] = "no-store"
     if not 1 <= limit <= 100 or offset < 0:
         raise ApiError(422, "invalid_page", "Pagination is invalid.")
     query = select(Agent)
@@ -260,11 +284,37 @@ def list_agents(
 
 
 @router.get("/admin/agents/{agent_id}")
-def get_agent(agent_id: UUID, admin: AdminRead, db: DbSession) -> AgentView:
+def get_agent(agent_id: UUID, admin: AdminRead, db: DbSession, response: Response) -> AgentView:
+    response.headers["Cache-Control"] = "no-store"
     agent = db.get(Agent, agent_id)
     if agent is None:
         raise ApiError(404, "agent_not_found", "Agent was not found.")
     return _view(agent)
+
+
+@router.get("/admin/agents/{agent_id}/keys")
+def list_keys(
+    agent_id: UUID,
+    admin: AdminRead,
+    db: DbSession,
+    response: Response,
+    limit: int = 50,
+    offset: int = 0,
+) -> KeyPage:
+    response.headers["Cache-Control"] = "no-store"
+    if not 1 <= limit <= 100 or offset < 0:
+        raise ApiError(422, "invalid_page", "Pagination is invalid.")
+    if db.get(Agent, agent_id) is None:
+        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    query = select(AgentKey).where(AgentKey.agent_id == agent_id)
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    keys = db.scalars(query.order_by(AgentKey.created_at, AgentKey.id).limit(limit).offset(offset))
+    return KeyPage(
+        items=[KeyMetadata.model_validate(key, from_attributes=True) for key in keys],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.patch("/admin/agents/{agent_id}/status")
