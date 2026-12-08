@@ -17,5 +17,6 @@
 | ID | Статус | Проверка и результат |
 |---|---|---|
 | M01.01 | done | Структура, Python editable-пакет, Ruff и Biome, lock-файлы. `uv sync --locked`, pytest 1 passed, Ruff check/format, `npm ci` и Biome прошли. |
+| M01.02 | done | FastAPI, health, `/api/v1`, окружение, общий формат ошибки и JSON-журнал. Pytest 5 passed, Ruff check/format прошли. Readiness без БД отдаёт 503. |
 
-Следующий ID — `M01.02`.
+Следующий ID — `M01.03`.

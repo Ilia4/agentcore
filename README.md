@@ -28,3 +28,11 @@ npm run check
 ```
 
 `uv.lock` and `frontend/package-lock.json` record exact resolved dependencies. The example environment file has empty credentials. Give each development environment its own database and place private configuration in the ignored `.env` file.
+
+## API
+
+```text
+uv run uvicorn agentcore.main:create_app --factory --host 127.0.0.1 --no-access-log
+```
+
+`GET /health/live` reports process liveness, `GET /health/ready` reports readiness, and `GET /api/v1` identifies the API. Readiness reports 503 until its backing services are configured. The application emits JSON request logs with a generated `X-Request-ID`, route template, status and timing. Keep the Uvicorn access log disabled to avoid logging raw request URLs.
