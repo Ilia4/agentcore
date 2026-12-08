@@ -1,0 +1,291 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Dependency": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 32,
+          "pattern": "^[0-9]+(?:\\.[0-9]+){1,3}$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "Dependency",
+      "type": "object"
+    },
+    "Example": {
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "input": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Input",
+          "type": "object"
+        },
+        "output": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Output",
+          "type": "object"
+        }
+      },
+      "required": [
+        "title",
+        "input",
+        "output"
+      ],
+      "title": "Example",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "Limits": {
+      "additionalProperties": false,
+      "properties": {
+        "cpu_millicores": {
+          "maximum": 2000,
+          "minimum": 100,
+          "title": "Cpu Millicores",
+          "type": "integer"
+        },
+        "memory_mib": {
+          "maximum": 1024,
+          "minimum": 32,
+          "title": "Memory Mib",
+          "type": "integer"
+        },
+        "timeout_ms": {
+          "maximum": 60000,
+          "minimum": 100,
+          "title": "Timeout Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cpu_millicores",
+        "memory_mib",
+        "timeout_ms"
+      ],
+      "title": "Limits",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "tool_id": {
+      "pattern": "^[a-z][a-z0-9_]{1,63}$",
+      "title": "Tool Id",
+      "type": "string"
+    },
+    "machine_name": {
+      "pattern": "^[a-z][a-z0-9_]{1,63}$",
+      "title": "Machine Name",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "version": {
+      "maxLength": 64,
+      "title": "Version",
+      "type": "string"
+    },
+    "description": {
+      "maxLength": 600,
+      "minLength": 1,
+      "title": "Description",
+      "type": "string"
+    },
+    "purpose": {
+      "maxLength": 1800,
+      "minLength": 1,
+      "title": "Purpose",
+      "type": "string"
+    },
+    "category": {
+      "pattern": "^[a-z][a-z0-9_]{1,63}$",
+      "title": "Category",
+      "type": "string"
+    },
+    "tags": {
+      "items": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 16,
+      "minItems": 1,
+      "title": "Tags",
+      "type": "array"
+    },
+    "input_schema": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Input Schema",
+      "type": "object"
+    },
+    "output_schema": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Output Schema",
+      "type": "object"
+    },
+    "entrypoint": {
+      "const": "main:run",
+      "title": "Entrypoint",
+      "type": "string"
+    },
+    "dependencies": {
+      "items": {
+        "$ref": "#/$defs/Dependency"
+      },
+      "maxItems": 16,
+      "title": "Dependencies",
+      "type": "array"
+    },
+    "required_permissions": {
+      "items": {
+        "enum": [
+          "artifacts:read",
+          "artifacts:write",
+          "network:egress"
+        ],
+        "type": "string"
+      },
+      "maxItems": 3,
+      "title": "Required Permissions",
+      "type": "array"
+    },
+    "resource_limits": {
+      "$ref": "#/$defs/Limits"
+    },
+    "examples": {
+      "items": {
+        "$ref": "#/$defs/Example"
+      },
+      "maxItems": 4,
+      "minItems": 1,
+      "title": "Examples",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "maxLength": 600,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Limitations",
+      "type": "array"
+    },
+    "contraindications": {
+      "items": {
+        "maxLength": 600,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 10,
+      "minItems": 1,
+      "title": "Contraindications",
+      "type": "array"
+    },
+    "null_policy": {
+      "maxLength": 600,
+      "minLength": 1,
+      "title": "Null Policy",
+      "type": "string"
+    },
+    "units": {
+      "additionalProperties": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxProperties": 16,
+      "propertyNames": {
+        "maxLength": 128,
+        "minLength": 1
+      },
+      "title": "Units",
+      "type": "object"
+    },
+    "currency": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Z]{3}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Currency"
+    },
+    "rounding": {
+      "anyOf": [
+        {
+          "maxLength": 600,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rounding"
+    }
+  },
+  "required": [
+    "schema_version",
+    "tool_id",
+    "machine_name",
+    "name",
+    "version",
+    "description",
+    "purpose",
+    "category",
+    "tags",
+    "input_schema",
+    "output_schema",
+    "entrypoint",
+    "dependencies",
+    "required_permissions",
+    "resource_limits",
+    "examples",
+    "limitations",
+    "contraindications",
+    "null_policy"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}
