@@ -72,4 +72,10 @@
 | M05.06 | done | Playground с точным выбором версии, формой и JSON-редактором, запуском, отменой, метриками и историей. 14 UI тестов, Biome, TypeScript, Vite, Alembic upgrade/check. |
 | M05.07 | done | Все три пакета сверены с независимыми эталонами через API, worker и Chrome. Локально 91 backend тест прошёл, 1 пропущен из-за symlink, 29 тестов функций и 14 UI тестов прошли. Alembic, Ruff, mypy, сборка и Compose config прошли. Локальный Docker daemon недоступен. Isolated Execution Mode заблокирован. |
 
-Следующий ID — `M06.01` после приёмки M05.
+## M06. AgentCore Connector
+
+| ID | Статус | Проверки |
+|---|---|---|
+| M06.01 | done | SDK и схемы M05, закреплённый адрес, TLS, безопасная регистрация, точные версии и повтор с теми же ID. 16 тестов, включая реальные PostgreSQL и worker, Ruff, mypy и Alembic. |
+
+Следующий ID — `M06.02`.
