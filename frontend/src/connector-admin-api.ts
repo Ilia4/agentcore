@@ -24,6 +24,23 @@ export type AgentKey = {
   expires_at: string;
   revoked_at: string | null;
 };
+export type AgentMonitoring = {
+  connector_version: string | null;
+  collection_mode: "disabled" | "manual" | "wrapper" | "hook" | null;
+  telemetry_enabled: boolean | null;
+  reported_at: string | null;
+  last_event_at: string | null;
+  last_connection_error: string | null;
+  last_connection_error_at: string | null;
+  scripts_accepted: number;
+  confirmed_executions: number;
+  observed_calls: number;
+  known_calls: number;
+  session_snapshots: number;
+  telemetry_coverage: number | null;
+  key_status: "active" | "expired" | "revoked" | "missing";
+  scopes: Scope[];
+};
 
 const ROOT = "/api/v1/admin";
 const agentPath = (id: string) => `${ROOT}/agents/${encodeURIComponent(id)}`;
@@ -70,6 +87,10 @@ export function keys(id: string, signal: AbortSignal) {
   return json<{ items: AgentKey[] }>(`${agentPath(id)}/keys?limit=100`, {
     signal,
   });
+}
+
+export function monitoring(id: string, signal: AbortSignal) {
+  return json<AgentMonitoring>(`${agentPath(id)}/monitoring`, { signal });
 }
 
 export async function rotate(id: string, key: string) {

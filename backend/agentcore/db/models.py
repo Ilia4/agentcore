@@ -10,7 +10,7 @@ from agentcore.artifacts.models import Artifact
 from agentcore.compute.models import ToolExecution
 from agentcore.db.base import Base
 from agentcore.gateway.limits import GatewayRate
-from agentcore.gateway.models import AgentKey, Invitation
+from agentcore.gateway.models import AgentConnection, AgentKey, Invitation
 from agentcore.gateway.usage_models import ModelCall, SessionUsageSnapshot
 from agentcore.identity.models import Role, UiSession, User
 from agentcore.jobs.models import Job
@@ -25,6 +25,7 @@ from agentcore.scripts.models import Script, ScriptRun, ScriptSubmission
 
 __all__ = [
     "Agent",
+    "AgentConnection",
     "AgentKey",
     "Artifact",
     "AuditLog",

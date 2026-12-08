@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useState } from "react";
+import { AgentMonitor } from "./agent-monitor";
 import type { Profile } from "./api";
 import {
   type AdminAgent,
@@ -241,6 +242,7 @@ function AgentDetails({
   const { state, reload } = useRemote(load);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  const [monitorRevision, setMonitorRevision] = useState(0);
   const [receipt, setReceipt] = useState<{
     token: string;
     expires_at: string;
@@ -256,6 +258,7 @@ function AgentDetails({
         if (replace) setReceipt(await rotate(agent.id, key.id));
         else await revoke(agent.id, key.id);
         reload();
+        setMonitorRevision((value) => value + 1);
       },
     });
   }
@@ -294,6 +297,7 @@ function AgentDetails({
           <dd>{date(agent.last_activity_at)}</dd>
         </div>
       </dl>
+      <AgentMonitor key={monitorRevision} id={agent.id} />
       {agent.status !== "revoked" && (
         <button
           className="button"

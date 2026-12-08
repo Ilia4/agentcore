@@ -99,6 +99,13 @@ retry up to its attempt limit. Trusted fixture executions have one attempt
 and are disabled by default. See [Compute Engine and Playground](docs/m05-compute.md)
 and [OpenAPI M05](docs/openapi-m05.json).
 
+## AgentCore Connector
+
+The optional Hermes skill connects through an operator-owned helper. Open
+**Connect Agent** as an administrator to issue an invitation and download the
+versioned archive. [Installation, privacy and monitoring](docs/m06-connector.md)
+· [Synthetic Hermes pilot](docs/m06-pilot.md) · [OpenAPI M06](docs/openapi-m06.json)
+
 ## Artifacts
 
 Administrators and reviewers send raw bytes to `POST /api/v1/artifacts` with a supported Content-Type and CSRF header. The API generates the UUID, computes SHA-256, applies the size limit and publishes the file atomically within the private storage directory. Only the owner can retrieve its metadata and download content. The directory must be writable only by the service account. Expired artifacts cease to be accessible. To remove an expired batch, run:

@@ -29,6 +29,13 @@ from agentcore.gateway.keys import (
 )
 from agentcore.gateway.limits import rate_limit
 from agentcore.gateway.models import AgentKey, Invitation
+from agentcore.gateway.monitoring import (
+    AgentMonitoring,
+    ConnectionMetadata,
+    LegacyHeartbeat,
+    record_connection,
+    summarize_connection,
+)
 from agentcore.gateway.registry import create_invitation, redeem_invitation
 from agentcore.gateway.usage import store_usage
 from agentcore.identity.models import User
@@ -281,10 +288,17 @@ def me(principal: AgentAuth, response: Response) -> AgentView:
 
 
 @router.post("/agents/heartbeat")
-def heartbeat(principal: AgentAuth, db: DbSession) -> AgentView:
+def heartbeat(
+    principal: AgentAuth,
+    db: DbSession,
+    metadata: ConnectionMetadata | LegacyHeartbeat | None = None,
+) -> AgentView:
     rate_limit(db, subject=str(principal.agent.id), action="heartbeat", maximum=60)
-    principal.agent.last_heartbeat_at = datetime.now(UTC)
+    now = datetime.now(UTC)
+    principal.agent.last_heartbeat_at = now
     principal.agent.last_activity_at = principal.agent.last_heartbeat_at
+    if isinstance(metadata, ConnectionMetadata):
+        record_connection(db, principal.agent.id, metadata, now)
     db.commit()
     return _view(principal.agent)
 
@@ -371,6 +385,16 @@ def list_keys(
         limit=limit,
         offset=offset,
     )
+
+
+@router.get("/admin/agents/{agent_id}/monitoring")
+def agent_monitoring(
+    agent_id: UUID, admin: AdminRead, db: DbSession, response: Response
+) -> AgentMonitoring:
+    response.headers["Cache-Control"] = "no-store"
+    if db.get(Agent, agent_id) is None:
+        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    return summarize_connection(db, agent_id, datetime.now(UTC))
 
 
 @router.patch("/admin/agents/{agent_id}/status")

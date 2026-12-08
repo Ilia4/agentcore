@@ -65,6 +65,24 @@ it("creates invitation and rotates, revokes and disables with protected mutation
     if (init?.method === "DELETE") return new Response(null, { status: 204 });
     if (path.endsWith("/status"))
       return Response.json({ ...agent, status: "disabled" });
+    if (path.endsWith("/monitoring"))
+      return Response.json({
+        connector_version: "0.1.0",
+        collection_mode: "manual",
+        telemetry_enabled: true,
+        reported_at: null,
+        last_event_at: null,
+        last_connection_error: null,
+        last_connection_error_at: null,
+        scripts_accepted: 1,
+        confirmed_executions: 1,
+        observed_calls: 3,
+        known_calls: 2,
+        session_snapshots: 1,
+        telemetry_coverage: null,
+        key_status: "active",
+        scopes: ["tools:search"],
+      });
     if (path.includes("/keys?"))
       return Response.json({
         items: [
@@ -92,6 +110,7 @@ it("creates invitation and rotates, revokes and disables with protected mutation
   expect(screen.queryByDisplayValue("synthetic-invite")).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: /Synthetic Hermes/ }));
+  await screen.findByText(/Счётчики у 2 из 3 наблюдавшихся вызовов/);
   const confirm = () =>
     fireEvent.click(screen.getByRole("button", { name: "Подтвердить" }));
   fireEvent.click(await screen.findByRole("button", { name: "Заменить ключ" }));

@@ -147,8 +147,8 @@ class AgentCoreClient:
             "key": {name: key[name] for name in ("id", "scopes", "expires_at")},
         }
 
-    def heartbeat(self) -> JsonObject:
-        return self._send("heartbeat", retry=False)
+    def heartbeat(self, metadata: JsonObject | None = None) -> JsonObject:
+        return self._send("heartbeat", metadata, retry=False)
 
     def get_agent_info(self) -> JsonObject:
         return self._send("agent_info")

@@ -32,3 +32,15 @@ class AgentKey(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AgentConnection(Base):
+    __tablename__ = "agent_connections"
+
+    agent_id: Mapped[UUID] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), primary_key=True
+    )
+    connector_version: Mapped[str] = mapped_column(String(48))
+    collection_mode: Mapped[str] = mapped_column(String(16))
+    telemetry_enabled: Mapped[bool]
+    reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

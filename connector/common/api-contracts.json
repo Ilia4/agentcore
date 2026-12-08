@@ -119,6 +119,38 @@
         "title": "AgentView",
         "type": "object"
       },
+      "ConnectionMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "collection_mode": {
+            "enum": [
+              "disabled",
+              "manual",
+              "wrapper",
+              "hook"
+            ],
+            "title": "Collection Mode",
+            "type": "string"
+          },
+          "connector_version": {
+            "maxLength": 48,
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[+-][A-Za-z0-9.-]+)?$",
+            "title": "Connector Version",
+            "type": "string"
+          },
+          "telemetry_enabled": {
+            "title": "Telemetry Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connector_version",
+          "collection_mode",
+          "telemetry_enabled"
+        ],
+        "title": "ConnectionMetadata",
+        "type": "object"
+      },
       "ConnectorError": {
         "additionalProperties": false,
         "properties": {
@@ -705,6 +737,12 @@
           "scopes"
         ],
         "title": "KeyOutput",
+        "type": "object"
+      },
+      "LegacyHeartbeat": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "LegacyHeartbeat",
         "type": "object"
       },
       "Limits": {
@@ -2854,7 +2892,20 @@
       }
     },
     "heartbeat": {
-      "request": null,
+      "request": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ConnectionMetadata"
+          },
+          {
+            "$ref": "#/components/schemas/LegacyHeartbeat"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Metadata"
+      },
       "responses": {
         "200": {
           "$ref": "#/components/schemas/AgentView"

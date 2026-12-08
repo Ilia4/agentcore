@@ -20,6 +20,156 @@
         "title": "ActiveOwner",
         "type": "object"
       },
+      "AgentMonitoring": {
+        "properties": {
+          "collection_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Mode"
+          },
+          "confirmed_executions": {
+            "title": "Confirmed Executions",
+            "type": "integer"
+          },
+          "connector_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connector Version"
+          },
+          "key_status": {
+            "enum": [
+              "active",
+              "expired",
+              "revoked",
+              "missing"
+            ],
+            "title": "Key Status",
+            "type": "string"
+          },
+          "known_calls": {
+            "title": "Known Calls",
+            "type": "integer"
+          },
+          "last_connection_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Connection Error"
+          },
+          "last_connection_error_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Connection Error At"
+          },
+          "last_event_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Event At"
+          },
+          "observed_calls": {
+            "title": "Observed Calls",
+            "type": "integer"
+          },
+          "reported_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported At"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "scripts_accepted": {
+            "title": "Scripts Accepted",
+            "type": "integer"
+          },
+          "session_snapshots": {
+            "title": "Session Snapshots",
+            "type": "integer"
+          },
+          "telemetry_coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telemetry Coverage"
+          },
+          "telemetry_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telemetry Enabled"
+          }
+        },
+        "required": [
+          "connector_version",
+          "collection_mode",
+          "telemetry_enabled",
+          "reported_at",
+          "last_event_at",
+          "last_connection_error",
+          "last_connection_error_at",
+          "scripts_accepted",
+          "confirmed_executions",
+          "observed_calls",
+          "known_calls",
+          "session_snapshots",
+          "key_status",
+          "scopes"
+        ],
+        "title": "AgentMonitoring",
+        "type": "object"
+      },
       "AgentPage": {
         "properties": {
           "items": {
@@ -325,6 +475,38 @@
           "run_count"
         ],
         "title": "CatalogItem",
+        "type": "object"
+      },
+      "ConnectionMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "collection_mode": {
+            "enum": [
+              "disabled",
+              "manual",
+              "wrapper",
+              "hook"
+            ],
+            "title": "Collection Mode",
+            "type": "string"
+          },
+          "connector_version": {
+            "maxLength": 48,
+            "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+(?:[+-][A-Za-z0-9.-]+)?$",
+            "title": "Connector Version",
+            "type": "string"
+          },
+          "telemetry_enabled": {
+            "title": "Telemetry Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "connector_version",
+          "collection_mode",
+          "telemetry_enabled"
+        ],
+        "title": "ConnectionMetadata",
         "type": "object"
       },
       "ConnectorError": {
@@ -1223,6 +1405,12 @@
           "offset"
         ],
         "title": "KeyPage",
+        "type": "object"
+      },
+      "LegacyHeartbeat": {
+        "additionalProperties": false,
+        "properties": {},
+        "title": "LegacyHeartbeat",
         "type": "object"
       },
       "Limits": {
@@ -4151,6 +4339,49 @@
         ]
       }
     },
+    "/api/v1/admin/agents/{agent_id}/monitoring": {
+      "get": {
+        "operationId": "agent_monitoring_api_v1_admin_agents__agent_id__monitoring_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Agent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentMonitoring"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Agent Monitoring",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
     "/api/v1/admin/agents/{agent_id}/status": {
       "patch": {
         "operationId": "set_status_api_v1_admin_agents__agent_id__status_patch",
@@ -4483,6 +4714,26 @@
     "/api/v1/agents/heartbeat": {
       "post": {
         "operationId": "heartbeat_api_v1_agents_heartbeat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ConnectionMetadata"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LegacyHeartbeat"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Metadata"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -4493,6 +4744,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [

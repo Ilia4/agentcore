@@ -8,6 +8,7 @@ import socketserver
 import stat
 import sys
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event, Thread
 from time import monotonic
@@ -134,6 +135,7 @@ class Helper:
         self.client = self.make_client()
         self.auth_blocked = Event()
         self.outbox: EventBuffer | None = None
+        self._next_connection_report = 0.0
 
     def make_client(self, key: str | None = None, *, attempts: int = 2) -> AgentCoreClient:
         return AgentCoreClient(
@@ -169,7 +171,28 @@ class Helper:
         except ConnectorError as error:
             if error.status == 401:
                 self._pause_auth()
+            elif error.code in {"api_unavailable", "invalid_response", "tls_error"}:
+                self._note_connection_error(error.code)
             raise
+
+    def _note_connection_error(self, code: str) -> None:
+        now = monotonic()
+        if self.outbox is None or now < self._next_connection_report:
+            return
+        self._next_connection_report = now + 60
+        label = "schema_rejected" if code == "invalid_response" else "api_unavailable"
+        try:
+            self.outbox.enqueue(
+                {
+                    "schema_version": 1,
+                    "type": "connector.error",
+                    "event_id": str(uuid4()),
+                    "occurred_at": datetime.now(UTC).isoformat(),
+                    "payload": {"code": label},
+                }
+            )
+        except ConnectorError:
+            return
 
     def _pause_auth(self) -> None:
         self.auth_blocked.set()
@@ -216,7 +239,13 @@ class Helper:
             try:
                 if monotonic() >= heartbeat_due:
                     heartbeat_due = monotonic() + 60
-                    outgoing.heartbeat()
+                    outgoing.heartbeat(
+                        {
+                            "connector_version": VERSION,
+                            "collection_mode": self.config.mode,
+                            "telemetry_enabled": self.config.telemetry,
+                        }
+                    )
                 if (
                     self.outbox is not None
                     and self.outbox.drain_one(outgoing.report_event) == "paused"
