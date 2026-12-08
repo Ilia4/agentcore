@@ -1,0 +1,211 @@
+.skill-filters {
+  margin-bottom: 1.25rem;
+}
+.skill-workspace {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+.skill-workspace-detail {
+  grid-template-columns: minmax(210px, 0.9fr) minmax(0, 2.2fr);
+  align-items: start;
+}
+.skill-total {
+  color: var(--muted);
+  font-size: 0.86rem;
+  margin-bottom: 0.7rem;
+}
+.skill-list,
+.skill-versions {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+.skill-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+.skill-select,
+.skill-detail {
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  min-width: 0;
+}
+.skill-select {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  width: 100%;
+  height: 100%;
+  padding: 1rem;
+  cursor: pointer;
+  text-align: left;
+}
+.skill-select > span:not(.skill-labels) {
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.skill-select > strong {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.skill-select:hover,
+.skill-select[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.skill-id {
+  color: var(--muted);
+  font:
+    0.8rem / 1.3 ui-monospace,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.skill-labels,
+.skill-actions,
+.skill-paging,
+.skill-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.skill-detail {
+  padding: 1.05rem;
+  overflow-wrap: anywhere;
+}
+.skill-detail-header {
+  justify-content: space-between;
+}
+.skill-detail h2,
+.skill-confirm h2 {
+  margin: 0.3rem 0 0;
+  font-size: 1.45rem;
+}
+.skill-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+  margin: 1rem 0;
+}
+.skill-tabs button,
+.skill-version-link {
+  border: 0;
+  color: var(--muted);
+  border-radius: 0.35rem;
+  background: transparent;
+  cursor: pointer;
+  padding: 0.45rem;
+  font-size: 0.82rem;
+}
+.skill-tabs button[aria-selected="true"],
+.skill-version-link[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+.skill-facts {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0 0 1.25rem;
+}
+.skill-facts div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.86rem;
+}
+.skill-facts dt {
+  color: var(--muted);
+}
+.skill-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.skill-stack,
+.skill-pair {
+  display: grid;
+  gap: 1rem;
+}
+.skill-stack h3,
+.skill-pair h4 {
+  font-size: 0.95rem;
+  margin: 0 0 0.5rem;
+}
+.skill-stack ul {
+  margin: 0;
+  padding-left: 1.15rem;
+}
+.skill-pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+.skill-pre,
+.skill-readme {
+  margin: 0;
+  padding: 0.75rem;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  overflow: auto;
+  max-height: 34rem;
+}
+.skill-readme {
+  white-space: pre-wrap;
+  font: inherit;
+}
+.skill-stack details {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.skill-stack summary {
+  cursor: pointer;
+}
+.skill-versions li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  border-bottom: 1px solid var(--line);
+  padding: 0.45rem 0;
+}
+.skill-versions p {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.skill-paging {
+  justify-content: space-between;
+  margin-top: 0.85rem;
+}
+.skill-confirm {
+  width: min(94vw, 460px);
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+  background: var(--panel);
+  color: var(--text);
+}
+.skill-confirm::backdrop {
+  background: #101a18a0;
+}
+.skill-confirm p {
+  margin: 0.8rem 0;
+}
+.skill-actions {
+  justify-content: flex-end;
+}
+
+@media (max-width: 850px) {
+  .skill-workspace-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .skill-workspace-detail > .skill-detail {
+    grid-row: 1;
+  }
+}

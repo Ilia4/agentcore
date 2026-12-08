@@ -53,7 +53,11 @@ and two synthetic client walkthroughs. The checked-in [OpenAPI schema](docs/open
 documents the endpoints. Production Hermes and OpenClaw instances are not connected.
 
 The [M03 collector guide](docs/m03-collector.md) covers script intake, the Scripts
-catalog, the synthetic import and retention. The current schema is in [OpenAPI M03](docs/openapi-m03.json).
+catalog, the synthetic import and retention. See the [M03 API snapshot](docs/openapi-m03.json).
+
+The [M04 registry guide](docs/m04-registry.md) covers tool manifests, bilingual
+search and the three reviewed synthetic fixtures. See [OpenAPI M04](docs/openapi-m04.json)
+for the current API.
 
 ```text
 uv run uvicorn agentcore.main:create_app --factory --host 127.0.0.1 --no-access-log

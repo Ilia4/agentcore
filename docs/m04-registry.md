@@ -91,3 +91,63 @@ uv run --env-file .env python -m agentcore.registry.seed --apply --owner admin -
 и сохраняет текущие состояния. Вызовы функций в тестах и примеры JSON
 в манифестах относятся к ручным доверенным пакетам. Маршрут исполнения
 относится к M05.
+
+### Примеры вызова
+
+Подготовьте синтетический ключ с разрешением `tools:search`. Поиск и чтение
+точной версии работают через Gateway. Команды используют порт 8000 локального
+Uvicorn из README. Для Compose подставьте порт UI 8080.
+
+```bash
+curl -sS 'http://127.0.0.1:8000/api/v1/tools/search' \
+  -H 'Authorization: Bearer <SYNTHETIC_AGENT_KEY>' \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"сверка столбцов","categories":["tables"],"top_k":3}'
+
+curl -sS 'http://127.0.0.1:8000/api/v1/tools/compare_columns/versions/1.0.0' \
+  -H 'Authorization: Bearer <SYNTHETIC_AGENT_KEY>'
+```
+
+Три локальных вызова ниже используют только доверенные файлы репозитория.
+Для каждого пакета берутся синтетический вход и эталон из манифеста.
+
+```python
+import json
+from pathlib import Path
+from runpy import run_path
+
+for name in ("aggregate_table", "compare_columns", "merge_tables"):
+    package = Path("tools/fixtures") / name
+    manifest = json.loads((package / "manifest.json").read_text(encoding="utf-8"))
+    example = manifest["examples"][0]
+    result = run_path(str(package / "main.py"))["run"](example["input"])
+    assert result == example["output"]
+    print(name, result)
+```
+
+## Каталог Skills и маршруты
+
+В браузере каталог содержит фильтры, сортировку, страницы и карточки. Вкладки
+карточки показывают контракт и содержимое выбранной версии. Вкладки Tests и
+Usage показывают неизвестное состояние до появления подтверждённых записей.
+Действия отключения и отката требуют подтверждения и проверяются сервером.
+
+| Метод | Путь под `/api/v1` | Назначение |
+|---|---|---|
+| GET | `/tools` | Каталог в области доступа |
+| GET | `/tools/{tool_id}` | Текущая версия |
+| GET | `/tools/{tool_id}/versions` | Доступная история |
+| GET | `/tools/{tool_id}/versions/{version}` | Точный манифест |
+| GET | `/tools/{tool_id}/versions/{version}/documentation` | README |
+| GET | `/tools/{tool_id}/versions/{version}/source` | Python для admin/reviewer |
+| GET | `/tools/{tool_id}/versions/{version}/tests` | Имена тестовых файлов и nullable результат |
+| POST | `/tools/search` | Полнотекстовый поиск агента |
+| POST | `/admin/tools/drafts` | Черновик пакета |
+| POST | `/admin/tools/{tool_id}/disable` | Отключение |
+| POST | `/admin/tools/{tool_id}/rollback` | Откат активной ссылки |
+| POST | `/admin/tools/{tool_id}/versions/{version}/deprecate` | Пометка устаревшей версии |
+| POST | `/admin/tools/{tool_id}/versions/{version}/revoke` | Отзыв версии |
+
+Административные маршруты принимают UUID каталога. Для чтения доступны UUID
+или однозначный машинный ID. [Полный OpenAPI M04](openapi-m04.json) ·
+[Машинная схема манифеста v1](skill-manifest-v1.schema.json)

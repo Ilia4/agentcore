@@ -91,17 +91,21 @@ export async function signIn(
   );
 }
 
-export async function signOut(): Promise<void> {
+export function csrfToken(): string {
   const prefix = "agentcore_csrf=";
   const token = document.cookie
     .split(";")
     .map((part) => part.trim())
     .find((part) => part.startsWith(prefix))
     ?.slice(prefix.length);
+  return token ?? "";
+}
+
+export async function signOut(): Promise<void> {
   try {
     await request(SESSION, {
       method: "DELETE",
-      headers: { "X-CSRF-Token": token ?? "" },
+      headers: { "X-CSRF-Token": csrfToken() },
     });
   } catch (error) {
     if (!(error instanceof ApiError && error.status === 401)) throw error;

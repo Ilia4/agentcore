@@ -10,6 +10,7 @@ import {
   signOut,
 } from "./api";
 import { ScriptsPage } from "./scripts";
+import { SkillsPage } from "./skills";
 import { useRemote } from "./use-remote";
 
 type Theme = "light" | "dark";
@@ -257,10 +258,18 @@ function StatusPage({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
+const sections = [
+  ["#status", "Состояние"],
+  ["#scripts", "Scripts"],
+  ["#skills", "Skills"],
+] as const;
+
+function currentSection() {
+  return sections.find(([hash]) => hash === location.hash)?.[0] ?? "#status";
+}
+
 export function App() {
-  const [showScripts, setShowScripts] = useState(
-    () => location.hash === "#scripts",
-  );
+  const [section, setSection] = useState(currentSection);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const {
     state: identity,
@@ -271,7 +280,7 @@ export function App() {
   const [logoutError, setLogoutError] = useState(false);
 
   useEffect(() => {
-    const changePage = () => setShowScripts(location.hash === "#scripts");
+    const changePage = () => setSection(currentSection());
     window.addEventListener("hashchange", changePage);
     return () => window.removeEventListener("hashchange", changePage);
   }, []);
@@ -332,22 +341,17 @@ export function App() {
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Основное меню">
-          <a
-            className={showScripts ? "nav-link" : "nav-active"}
-            href="#status"
-            aria-current={showScripts ? undefined : "page"}
-          >
-            <span className="nav-icon" />
-            Состояние
-          </a>
-          <a
-            className={showScripts ? "nav-active" : "nav-link"}
-            href="#scripts"
-            aria-current={showScripts ? "page" : undefined}
-          >
-            <span className="nav-icon" />
-            Scripts
-          </a>
+          {sections.map(([hash, label]) => (
+            <a
+              key={hash}
+              className={section === hash ? "nav-active" : "nav-link"}
+              href={hash}
+              aria-current={section === hash ? "page" : undefined}
+            >
+              <span className="nav-icon" />
+              {label}
+            </a>
+          ))}
         </nav>
         <div className="account">
           <span className="account-name">{identity.value.username}</span>
@@ -370,7 +374,9 @@ export function App() {
           )}
         </div>
       </aside>
-      {showScripts ? (
+      {section === "#skills" ? (
+        <SkillsPage actorRole={identity.value.role} />
+      ) : section === "#scripts" ? (
         <ScriptsPage />
       ) : (
         <StatusPage isAdmin={identity.value.role === "admin"} />

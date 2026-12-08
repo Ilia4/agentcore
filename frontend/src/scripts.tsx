@@ -104,7 +104,7 @@ function Paging({
   );
 }
 
-function PythonCode({ source }: { source: string }) {
+export function PythonCode({ source }: { source: string }) {
   const syntax =
     /(?<comment>#[^\n]*)|(?<string>"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(?<keyword>\b(?:and|as|assert|async|await|break|class|continue|def|del|elif|else|except|False|finally|for|from|global|if|import|in|is|lambda|None|not|or|pass|raise|return|True|try|while|with|yield)\b)|(?<number>\b\d+(?:\.\d+)?\b)/g;
   const fragments: ReactNode[] = [];
