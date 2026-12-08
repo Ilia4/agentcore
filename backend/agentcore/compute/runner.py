@@ -139,6 +139,8 @@ def _run(cwd: Path, invocation: TrustedInvocation, expires: float, stop) -> Runn
     try:
         # Child waits for stdin. Windows association is completed before it receives anything.
         group = ProcessGroup(proc)
+        if reason := stop():
+            return RunnerResult(error=reason)
         threads = [
             Thread(target=_capture, args=(proc.stdout, MAX_RESULT, exceeded, output), daemon=True),
             Thread(

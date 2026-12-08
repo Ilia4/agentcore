@@ -22,3 +22,6 @@ class Settings(BaseSettings):
     registry_fixture_mode: bool = False
     execution_mode: Literal["disabled", "trusted_fixture", "isolated"] = "disabled"
     execution_payload_hours: int = Field(default=24, ge=1, le=168)
+    execution_parallel: int = Field(default=2, ge=1, le=8)
+    execution_agent_queue: int = Field(default=8, ge=1, le=100)
+    execution_project_queue: int = Field(default=24, ge=1, le=200)

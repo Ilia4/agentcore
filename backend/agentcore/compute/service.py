@@ -151,6 +151,25 @@ def submit(
     _, manifest = package_verified(db, settings, skill, version, body.expected_digest)
     validate_parameters(manifest, body.parameters)
 
+    pending = (
+        select(func.count())
+        .select_from(ToolExecution)
+        .join(Job, Job.id == ToolExecution.job_id)
+        .where(
+            ToolExecution.owner_id == caller.owner_id,
+            ToolExecution.project_slug == skill.project_slug,
+            Job.status.in_(("queued", "running")),
+            Job.deadline_at > func.now(),
+        )
+    )
+    project_count = db.scalar(pending) or 0
+    actor_count = db.scalar(pending.where(ToolExecution.agent_id == caller.agent_id)) or 0
+    if (
+        project_count >= settings.execution_project_queue
+        or actor_count >= settings.execution_agent_queue
+    ):
+        raise ApiError(429, "queue_full", "The execution queue has reached its limit.")
+
     now = datetime.now(UTC)
     identity = uuid4()
     job_id = enqueue(

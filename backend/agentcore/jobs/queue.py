@@ -92,13 +92,18 @@ def recover(db: Session) -> None:
     )
 
 
-def claim(db: Session) -> Lease | None:
+def claim(db: Session, *, exclude_kind: str | None = None) -> Lease | None:
     recover(db)
+    eligible: tuple[ColumnElement[bool], ...] = (
+        Job.status == "queued",
+        Job.attempts < Job.max_attempts,
+        Job.deadline_at > func.now(),
+    )
+    if exclude_kind is not None:
+        eligible += (Job.kind != exclude_kind,)
     job = db.scalar(
         select(Job)
-        .where(
-            Job.status == "queued", Job.attempts < Job.max_attempts, Job.deadline_at > func.now()
-        )
+        .where(*eligible)
         .order_by(Job.created_at, Job.id)
         .limit(1)
         .with_for_update(skip_locked=True)

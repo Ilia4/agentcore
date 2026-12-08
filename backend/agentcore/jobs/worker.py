@@ -9,6 +9,8 @@ from typing import Any
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from agentcore.compute.service import JOB_KIND
+from agentcore.compute.working import execution_slot, run_execution, synchronize_recovered
 from agentcore.config import Settings
 from agentcore.db.connection import Database
 from agentcore.jobs.queue import Lease, Outcome, claim, finish, still_owned
@@ -56,11 +58,17 @@ def _execute(database: Database, lease: Lease) -> Outcome | None:
             process.close()
 
 
-def run_one(database: Database) -> bool:
-    with database.session.begin() as db:
-        lease = claim(db)
-    if lease is None:
-        return False
+def run_one(database: Database, settings: Settings | None = None) -> bool:
+    config = settings or Settings()
+    with execution_slot(database, config.execution_parallel) as slot:
+        with database.session.begin() as db:
+            lease = claim(db, exclude_kind=None if slot else JOB_KIND)
+            synchronize_recovered(db)
+        if lease is None:
+            return False
+        if lease.kind == JOB_KIND:
+            run_execution(database, config, lease)
+            return True
     if (outcome := _execute(database, lease)) is not None:
         with database.session.begin() as db:
             finish(db, lease, outcome)
@@ -75,7 +83,8 @@ def main() -> None:
         "--healthcheck", action="store_true", help="Check the database without claiming a job."
     )
     args = parser.parse_args()
-    configured = Settings().database_url
+    settings = Settings()
+    configured = settings.database_url
     if configured is None:
         parser.exit(2, "Set AGENTCORE_DATABASE_URL.\n")
     database = Database(configured)
@@ -84,7 +93,7 @@ def main() -> None:
             raise SystemExit(0 if database.is_ready() else 1)
         while True:
             try:
-                worked = run_one(database)
+                worked = run_one(database, settings)
             except SQLAlchemyError:
                 print(json.dumps({"event": "worker.database_unavailable"}), file=sys.stderr)
                 if args.once:
