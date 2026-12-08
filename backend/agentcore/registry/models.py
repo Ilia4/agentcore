@@ -5,16 +5,18 @@ from pydantic import JsonValue
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     Integer,
     String,
     UniqueConstraint,
     func,
     true,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agentcore.db.base import Base
@@ -56,6 +58,7 @@ class SkillVersion(Base):
         UniqueConstraint("skill_id", "id", name="uq_skill_versions_skill_id"),
         CheckConstraint("status IN ('draft', 'published', 'deprecated', 'revoked')", name="status"),
         CheckConstraint("origin IN ('draft_upload', 'trusted_fixture')", name="origin"),
+        Index("ix_skill_versions_search", "search_vector", postgresql_using="gin"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -68,6 +71,9 @@ class SkillVersion(Base):
     status: Mapped[str] = mapped_column(String(16), server_default="draft")
     origin: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    search_vector: Mapped[str] = mapped_column(
+        TSVECTOR, Computed("skill_search_document(manifest)", persisted=True), deferred=True
+    )
 
 
 class SkillPermission(Base):
