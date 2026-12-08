@@ -1,0 +1,49 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+.ssh/
+
+# Private records and workspace output
+/.local/
+/artifacts/
+/data/
+/logs/
+*.log
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.dump
+/Аудит инфраструктуры и возможностей разработки.pdf
+/Исследование новых продуктов на данных компании.pdf
+/AgentCore_TZ.zip
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# JavaScript, builds and editor files
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
