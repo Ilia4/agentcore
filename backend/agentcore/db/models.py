@@ -55,6 +55,13 @@ class Event(Base):
     agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id", ondelete="RESTRICT"))
     event_id: Mapped[UUID]
     event_type: Mapped[str] = mapped_column(String(80))
+    schema_version: Mapped[int]
+    project_slug: Mapped[str | None] = mapped_column(String(64), index=True)
+    task_id: Mapped[UUID | None] = mapped_column(index=True)
+    run_id: Mapped[str | None] = mapped_column(String(128))
+    trace_id: Mapped[UUID | None]
+    parent_id: Mapped[UUID | None]
+    payload_sha256: Mapped[str] = mapped_column(String(64))
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[datetime] = mapped_column(

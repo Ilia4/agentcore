@@ -101,7 +101,7 @@ def test_admin_enrollment_heartbeat_controls_and_limits(
         assert (
             client.post("/api/v1/agents/heartbeat", json={}, headers=bot_headers).status_code == 429
         )
-        assert client.post("/api/v1/events", json={}, headers=bot_headers).status_code == 501
+        assert client.post("/api/v1/events", json={}, headers=bot_headers).status_code == 422
         page = client.get("/api/v1/admin/agents?project=alpha&limit=1&offset=0")
         assert page.status_code == 200 and page.json()["total"] == 1
         assert page.json()["items"][0]["id"] == hermes["agent"]["id"]

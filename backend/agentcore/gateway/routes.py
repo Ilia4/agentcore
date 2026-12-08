@@ -9,6 +9,7 @@ from sqlalchemy import func, select
 from agentcore.api.errors import ApiError
 from agentcore.db.dependencies import DbSession
 from agentcore.db.models import Agent, AuditLog
+from agentcore.gateway.events import EventContract, store_event
 from agentcore.gateway.keys import (
     AgentPrincipal,
     authenticate_agent,
@@ -91,6 +92,13 @@ class AgentPage(BaseModel):
 
 class AgentStatusInput(BaseModel):
     status: Literal["active", "disabled", "revoked"]
+
+
+class EventAccepted(BaseModel):
+    id: UUID
+    event_id: UUID
+    duplicate: bool
+    received_at: datetime
 
 
 def _view(agent: Agent) -> AgentView:
@@ -208,10 +216,20 @@ def heartbeat(principal: AgentAuth, db: DbSession) -> AgentView:
 
 
 @router.post("/events")
-def events_reserved(principal: AgentAuth, db: DbSession) -> None:
+def ingest_event(
+    body: EventContract, principal: AgentAuth, db: DbSession, response: Response
+) -> EventAccepted:
     require_scope(principal, "events:write")
     rate_limit(db, subject=str(principal.agent.id), action="events", maximum=120)
-    raise ApiError(501, "event_contract_pending", "Versioned event contract is not active yet.")
+    stored, inserted = store_event(db, agent=principal.agent, event=body)
+    db.commit()
+    response.status_code = 201 if inserted else 200
+    return EventAccepted(
+        id=stored.id,
+        event_id=stored.event_id,
+        duplicate=not inserted,
+        received_at=stored.received_at,
+    )
 
 
 @router.get("/admin/agents")
