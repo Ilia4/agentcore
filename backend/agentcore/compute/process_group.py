@@ -42,6 +42,8 @@ def _win_function(api, name, args, result):
 class ProcessGroup:
     """Group termination for trusted programs. This is not a security sandbox."""
 
+    close_handle: Any
+
     def __init__(self, process: Popen[bytes]) -> None:
         self.process = process
         self.job: Any = None

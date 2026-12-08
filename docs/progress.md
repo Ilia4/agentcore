@@ -66,6 +66,6 @@
 |---|---|---|
 | M05.01 | done | Точный execute, очередь и квитанция, идемпотентность, ACL, история и отмена. Worker подключается в M05.04. Проверены pytest, Alembic и mypy. |
 | M05.02 | done | Модель угроз, повторный ACL и SHA-256 по списку доверия, production и isolated закрыты. 4 целевых теста, Alembic и mypy. |
-| M05.03 | done | Runner JSON, отдельный процесс, Windows Job Object и POSIX process group. Девять тестов диагностики, включая таймаут, очистку и отсутствие секретов env. |
+| M05.03 | done | Runner JSON, отдельный процесс, Windows Job Object и POSIX process group. Девять тестов диагностики, включая таймаут, очистку и отсутствие секретов env. Типизация проверена для Windows и Linux. |
 
 Следующий ID — `M05.04`.
