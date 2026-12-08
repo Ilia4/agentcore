@@ -15,13 +15,14 @@ type UsageEvent = ModelUsageEvent | SessionUsageEvent
 
 
 def store_usage(db: Session, *, agent: Agent, event: UsageEvent, row: Event) -> bool:
-    payload = event.payload.model_dump(mode="json")
+    payload = event.payload.model_dump(mode="json", exclude={"call_status", "phase", "retry_count"})
+    observations = event.payload.observation_fields() if isinstance(event, ModelUsageEvent) else {}
     compared = {
         "type": event.type,
         "task_id": str(event.task_id) if event.task_id else None,
         "run_id": event.run_id,
         "occurred_at": event.occurred_at.isoformat(),
-        "payload": payload,
+        "payload": payload | observations,
     }
     fingerprint = sha256(
         json.dumps(compared, sort_keys=True, separators=(",", ":")).encode()

@@ -134,6 +134,24 @@ class ModelUsage(UsageDetails):
     provider: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
     model: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
     model_version: str | None = Field(default=None, max_length=80, pattern=r"^[A-Za-z0-9._+-]+$")
+    call_status: Literal["succeeded", "failed"] | None = None
+    phase: (
+        Literal[
+            "search", "selection", "parameters", "script_generation", "result_processing", "service"
+        ]
+        | None
+    ) = None
+    retry_count: int | None = Field(default=None, ge=0, le=100)
+
+    def observation_fields(self) -> dict:
+        # Preserve event fingerprints for events written before these fields existed.
+        return {
+            key: value
+            for key, value in self.model_dump(
+                mode="json", include={"call_status", "phase", "retry_count"}
+            ).items()
+            if value is not None
+        }
 
 
 class SessionUsage(UsageDetails):
@@ -208,6 +226,11 @@ EventContract = Annotated[
 
 def store_event(db: Session, *, agent: Agent, event: EventContract) -> tuple[Event, bool]:
     normalized = event.model_dump(mode="json")
+    if isinstance(event, ModelUsageEvent):
+        normalized["payload"] = (
+            event.payload.model_dump(mode="json", exclude={"call_status", "phase", "retry_count"})
+            | event.payload.observation_fields()
+        )
     if isinstance(event, ScriptCompletedEvent):
         for field in (
             "model_call_id",

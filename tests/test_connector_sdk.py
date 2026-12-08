@@ -21,7 +21,7 @@ TOKEN = "S" * 43
 
 
 def test_sdk_snapshot_tracks_the_server_contract():
-    expected = json.loads((ROOT / "docs" / "openapi-m05.json").read_text(encoding="utf-8"))
+    expected = json.loads((ROOT / "docs" / "openapi-m06.json").read_text(encoding="utf-8"))
     actual = json.loads((ROOT / "connector/common/api-contracts.json").read_text(encoding="utf-8"))
     assert actual == extract_contracts(expected)
 

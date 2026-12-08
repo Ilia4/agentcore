@@ -964,6 +964,21 @@
             ],
             "title": "Cached Input Tokens"
           },
+          "call_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "succeeded",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Status"
+          },
           "cost_amount": {
             "anyOf": [
               {
@@ -1069,6 +1084,25 @@
             ],
             "title": "Output Tokens"
           },
+          "phase": {
+            "anyOf": [
+              {
+                "enum": [
+                  "search",
+                  "selection",
+                  "parameters",
+                  "script_generation",
+                  "result_processing",
+                  "service"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
           "provider": {
             "maxLength": 64,
             "minLength": 1,
@@ -1098,6 +1132,19 @@
               }
             ],
             "title": "Reasoning Tokens"
+          },
+          "retry_count": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry Count"
           },
           "total_tokens": {
             "anyOf": [
