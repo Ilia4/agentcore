@@ -4,6 +4,7 @@ import json
 from sqlalchemy.exc import SQLAlchemyError
 
 from agentcore.artifacts.storage import ArtifactStore
+from agentcore.compute.retention import purge_execution_payloads
 from agentcore.config import Settings
 from agentcore.db.connection import Database
 from agentcore.scripts.retention import purge_old_counters, purge_old_receipts, purge_scripts
@@ -32,6 +33,7 @@ def main() -> None:
             with database.session.begin() as db:
                 report["expired_artifacts"] = store.purge_expired(db, args.limit)
                 report["expired_scripts"] = purge_scripts(db, args.limit)
+                report["expired_execution_payloads"] = purge_execution_payloads(db, args.limit)
                 report["old_receipts"] = purge_old_receipts(db, args.limit)
                 report["old_rate_buckets"] = purge_old_counters(db, args.limit)
             with database.session() as db:

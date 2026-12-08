@@ -23,6 +23,7 @@ class ModelCall(Base):
     __table_args__ = (
         UniqueConstraint("agent_id", "usage_source", "model_call_id", name="uq_model_call_source"),
         Index("ix_model_calls_project_time", "project_slug", "occurred_at"),
+        Index("ix_model_calls_agent_task", "agent_id", "project_slug", "task_id", "occurred_at"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)

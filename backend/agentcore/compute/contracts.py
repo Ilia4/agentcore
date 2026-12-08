@@ -84,6 +84,7 @@ class ExecutionView(StrictModel):
     payload_expired: bool
     attempts: int
     output_validated: bool | None
+    related_model_call_ids: list[UUID] | None = None
 
 
 class ExecutionPage(StrictModel):

@@ -252,7 +252,7 @@ def view(execution: ToolExecution, job: Job) -> ExecutionView:
         started_at=execution.started_at,
         finished_at=execution.finished_at,
         queue_wait_ms=elapsed(execution.started_at, execution.created_at),
-        duration_ms=elapsed(execution.finished_at, execution.started_at),
+        duration_ms=execution.duration_ms,
         total_duration_ms=elapsed(execution.finished_at, execution.created_at),
         cpu_ms=execution.cpu_ms,
         peak_memory_bytes=execution.peak_memory_bytes,

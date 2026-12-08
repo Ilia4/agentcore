@@ -10,6 +10,7 @@ from sqlalchemy import and_, false, func, or_, select
 from sqlalchemy.orm import aliased
 
 from agentcore.api.errors import ApiError
+from agentcore.compute.models import ToolExecution
 from agentcore.config import Settings
 from agentcore.db.dependencies import DbSession
 from agentcore.gateway.keys import authenticate_agent, require_scope
@@ -70,8 +71,17 @@ def available_clause():
 
 
 def visible_query(access: RegistryAccess):
+    observed_runs = (
+        select(func.nullif(func.count(ToolExecution.id), 0))
+        .where(
+            ToolExecution.version_id == SkillVersion.id,
+            ToolExecution.duration_ms.is_not(None),
+        )
+        .correlate(SkillVersion)
+        .scalar_subquery()
+    )
     query = (
-        select(Skill, SkillVersion, SkillPackage.digest, SkillActive.version_id)
+        select(Skill, SkillVersion, SkillPackage.digest, SkillActive.version_id, observed_runs)
         .join(SkillVersion, SkillVersion.skill_id == Skill.id)
         .join(SkillPackage, SkillPackage.id == SkillVersion.package_id)
         .outerjoin(SkillActive, SkillActive.skill_id == Skill.id)
@@ -170,7 +180,7 @@ class RollbackInput(StrictModel):
 
 
 def summarize(row, access: RegistryAccess) -> ToolSummary:
-    skill, version, digest, active_id = row
+    skill, version, digest, active_id, call_count = row
     doc = version.manifest
     available = (
         access.fixtures
@@ -193,6 +203,7 @@ def summarize(row, access: RegistryAccess) -> ToolSummary:
         available=available,
         created_at=version.created_at,
         digest=digest,
+        call_count=call_count,
     )
 
 
@@ -337,7 +348,7 @@ def draft(
     db.commit()
     response.headers["Cache-Control"] = "no-store"
     scope = RegistryAccess(admin.user.id, None, False, True, True)
-    return detail((skill, version, package.digest, None), scope)
+    return detail((skill, version, package.digest, None, None), scope)
 
 
 @router.post("/admin/tools/{tool_id}/disable", status_code=204)

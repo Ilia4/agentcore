@@ -15,6 +15,7 @@ from agentcore.db.dependencies import DbSession
 from agentcore.gateway.keys import authenticate_agent, require_scope
 from agentcore.gateway.limits import rate_limit
 from agentcore.gateway.routes import BEARER
+from agentcore.gateway.usage_models import ModelCall
 from agentcore.identity.sessions import authenticated, protect_csrf
 from agentcore.jobs.models import Job
 from agentcore.jobs.queue import cancel
@@ -122,7 +123,21 @@ def get_execution(
     execution_id: UUID, scope: ExecutionCaller, db: DbSession, response: Response
 ) -> ExecutionView:
     response.headers["Cache-Control"] = "no-store"
-    return view(*find_execution(db, scope, execution_id))
+    execution, job = find_execution(db, scope, execution_id)
+    record = view(execution, job)
+    if execution.agent_id is not None:
+        related = db.scalars(
+            select(ModelCall.id)
+            .where(
+                ModelCall.agent_id == execution.agent_id,
+                ModelCall.project_slug == execution.project_slug,
+                ModelCall.task_id == execution.task_id,
+            )
+            .order_by(ModelCall.occurred_at.desc(), ModelCall.id)
+            .limit(50)
+        )
+        record.related_model_call_ids = list(related) or None
+    return record
 
 
 @router.post("/executions/{execution_id}/cancel")

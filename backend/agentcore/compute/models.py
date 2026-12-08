@@ -14,6 +14,7 @@ class ToolExecution(Base):
     __table_args__ = (
         UniqueConstraint("scope", "idempotency_key", name="uq_execution_scope_key"),
         Index("ix_tool_executions_scope_time", "owner_id", "project_slug", "created_at"),
+        Index("ix_tool_executions_version", "version_id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -38,6 +39,7 @@ class ToolExecution(Base):
     result: Mapped[dict[str, JsonValue] | None] = mapped_column(JSONB(none_as_null=True))
     error_code: Mapped[str | None] = mapped_column(String(32))
     output_validated: Mapped[bool | None]
+    duration_ms: Mapped[int | None]
     cpu_ms: Mapped[int | None]
     peak_memory_bytes: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

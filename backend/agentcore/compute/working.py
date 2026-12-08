@@ -94,6 +94,7 @@ def leased_job(db: Session, lease: Lease) -> Job | None:
 
 def run_execution(database: Database, settings: Settings, lease: Lease) -> None:
     invocation = None
+    duration_ms = None
     outcome = RunnerResult(error="execution_failed")
     with database.session.begin() as db:
         if leased_job(db, lease) is None:
@@ -127,7 +128,9 @@ def run_execution(database: Database, settings: Settings, lease: Lease) -> None:
                 return None if current_allowed(db, settings, current) else "cancelled"
 
         remaining = (lease.deadline_at - datetime.now(UTC)).total_seconds()
+        started = monotonic()
         outcome = run_fixture(invocation, seconds=min(remaining, lease.timeout_seconds), stop=stop)
+        duration_ms = round((monotonic() - started) * 1000)
 
     with database.session.begin() as db:
         if leased_job(db, lease) is None:
@@ -153,4 +156,5 @@ def run_execution(database: Database, settings: Settings, lease: Lease) -> None:
         execution.result = outcome.result
         execution.error_code = outcome.error
         execution.output_validated = outcome.output_validated
+        execution.duration_ms = duration_ms
         execution.cpu_ms = outcome.cpu_ms
