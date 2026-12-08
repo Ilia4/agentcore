@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
@@ -6,16 +7,30 @@ from agentcore.api.errors import install_error_handlers
 from agentcore.api.observability import install_observability
 from agentcore.api.routes import api_v1, health_routes
 from agentcore.config import Settings
+from agentcore.db.connection import Database
 
 
 def create_app(
     settings: Settings | None = None, *, is_ready: Callable[[], bool] | None = None
 ) -> FastAPI:
     settings = settings if settings is not None else Settings()
-    app = FastAPI(title="AgentCore")
+    database = Database(settings.database_url) if settings.database_url is not None else None
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        try:
+            yield
+        finally:
+            if database is not None:
+                database.engine.dispose()
+
+    app = FastAPI(title="AgentCore", lifespan=lifespan)
     app.state.settings = settings
+    app.state.database = database
     install_observability(app, settings.log_level)
     install_error_handlers(app)
+    if is_ready is None and database is not None:
+        is_ready = database.is_ready
     app.include_router(health_routes(is_ready))
     app.include_router(api_v1)
     return app

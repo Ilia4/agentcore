@@ -35,4 +35,16 @@ npm run check
 uv run uvicorn agentcore.main:create_app --factory --host 127.0.0.1 --no-access-log
 ```
 
-`GET /health/live` reports process liveness, `GET /health/ready` reports readiness, and `GET /api/v1` identifies the API. Readiness reports 503 until its backing services are configured. The application emits JSON request logs with a generated `X-Request-ID`, route template, status and timing. Keep the Uvicorn access log disabled to avoid logging raw request URLs.
+`GET /health/live` reports process liveness, `GET /health/ready` checks the migrated PostgreSQL database, and `GET /api/v1` identifies the API. The application emits JSON request logs with a generated `X-Request-ID`, route template, status and timing. Keep the Uvicorn access log disabled to avoid logging raw request URLs.
+
+## Database
+
+Set `AGENTCORE_DATABASE_URL` in the environment or local `.env` to a PostgreSQL connection URL. Run migrations separately before starting the API.
+
+```text
+uv run --env-file .env alembic upgrade head
+uv run --env-file .env alembic check
+uv run --env-file .env uvicorn agentcore.main:create_app --factory --host 127.0.0.1 --no-access-log
+```
+
+Integration tests require a dedicated PostgreSQL database with a name ending in `_test`. Set `AGENTCORE_TEST_DATABASE_URL` to that database. Tests create and remove independent synthetic schemas. Database-dependent checks are reported as skipped when that variable is absent.

@@ -18,5 +18,6 @@
 |---|---|---|
 | M01.01 | done | Структура, Python editable-пакет, Ruff и Biome, lock-файлы. `uv sync --locked`, pytest 1 passed, Ruff check/format, `npm ci` и Biome прошли. |
 | M01.02 | done | FastAPI, health, `/api/v1`, окружение, общий формат ошибки и JSON-журнал. Pytest 5 passed, Ruff check/format прошли. Readiness без БД отдаёт 503. |
+| M01.03 | done | PostgreSQL, модели SQLAlchemy, Alembic `0001`. На выделенном PostgreSQL 18.4 прошли `alembic upgrade head`, `alembic check` и pytest 6 passed, включая downgrade/upgrade и readiness на пустой схеме. Docker daemon недоступен. |
 
-Следующий ID — `M01.03`.
+Следующий ID — `M01.04`.
