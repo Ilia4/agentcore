@@ -13,6 +13,13 @@ from agentcore.gateway.models import AgentKey, Invitation
 from agentcore.gateway.usage_models import ModelCall, SessionUsageSnapshot
 from agentcore.identity.models import Role, UiSession, User
 from agentcore.jobs.models import Job
+from agentcore.registry.models import (
+    Skill,
+    SkillActive,
+    SkillPackage,
+    SkillPermission,
+    SkillVersion,
+)
 from agentcore.scripts.models import Script, ScriptRun, ScriptSubmission
 
 __all__ = [
@@ -31,6 +38,11 @@ __all__ = [
     "ScriptRun",
     "ScriptSubmission",
     "Setting",
+    "Skill",
+    "SkillActive",
+    "SkillPackage",
+    "SkillPermission",
+    "SkillVersion",
     "SessionUsageSnapshot",
     "UiSession",
     "User",
