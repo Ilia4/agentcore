@@ -41,17 +41,32 @@ def install_gateway_body_limit(app: FastAPI) -> None:
     async def limit_body(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        if request.method == "POST" and request.url.path in {
-            "/api/v1/agents/enroll",
-            "/api/v1/agents/heartbeat",
-            "/api/v1/events",
-        }:
+        path = request.url.path.rstrip("/")
+        scripts = path == "/api/v1/scripts"
+        if request.method == "POST" and (
+            scripts
+            or path in {"/api/v1/agents/enroll", "/api/v1/agents/heartbeat", "/api/v1/events"}
+        ):
+            limit = 128 * 1024 if scripts else GATEWAY_BODY_LIMIT
+            if (
+                scripts
+                and request.headers.get("content-type", "").split(";")[0].strip().lower()
+                != "application/json"
+            ):
+                return error_response(
+                    request, 415, "unsupported_media_type", "Use application/json."
+                )
             body = bytearray()
             async for chunk in request.stream():
-                body.extend(chunk)
-                if len(body) > GATEWAY_BODY_LIMIT:
+                if len(body) + len(chunk) > limit:
                     return error_response(
                         request, 413, "payload_too_large", "Gateway payload limit exceeded."
                     )
+                body.extend(chunk)
+            if scripts:
+                try:
+                    body.decode("utf-8")
+                except UnicodeError:
+                    return error_response(request, 422, "invalid_encoding", "Use UTF-8 JSON.")
             request._body = bytes(body)
         return await call_next(request)

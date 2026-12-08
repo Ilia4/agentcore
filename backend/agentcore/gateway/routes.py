@@ -13,6 +13,7 @@ from agentcore.db.models import Agent, AuditLog
 from agentcore.gateway.events import (
     EventContract,
     ModelUsageEvent,
+    ScriptCompletedEvent,
     SessionUsageEvent,
     store_event,
 )
@@ -31,6 +32,7 @@ from agentcore.gateway.registry import create_invitation, redeem_invitation
 from agentcore.gateway.usage import store_usage
 from agentcore.identity.models import User
 from agentcore.identity.sessions import Authenticated, CsrfProtected, Principal
+from agentcore.scripts.service import record_run, referenced_script
 
 router = APIRouter(prefix="/api/v1", tags=["agents"])
 BEARER = HTTPBearer(auto_error=False)
@@ -246,7 +248,14 @@ def ingest_event(
 ) -> EventAccepted:
     require_scope(principal, "events:write")
     rate_limit(db, subject=str(principal.agent.id), action="events", maximum=120)
+    script = None
+    if isinstance(body, ScriptCompletedEvent) and body.payload.script_ref is not None:
+        require_scope(principal, "scripts:submit")
+        db.execute(select(Agent.id).where(Agent.id == principal.agent.id).with_for_update())
+        script = referenced_script(db, principal.agent, body)
     stored, inserted = store_event(db, agent=principal.agent, event=body)
+    if inserted and script is not None and isinstance(body, ScriptCompletedEvent):
+        record_run(db, script, stored, body)
     usage_duplicate = None
     if isinstance(body, (ModelUsageEvent, SessionUsageEvent)):
         usage_duplicate = not store_usage(db, agent=principal.agent, event=body, row=stored)

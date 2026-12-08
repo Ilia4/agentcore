@@ -67,6 +67,18 @@ class ScriptCompleted(Contract):
     script_ref: UUID | None = None
     sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     duration_ms: int | None = Field(default=None, ge=0, le=86_400_000)
+    model_call_id: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+    usage_source: str | None = Field(default=None, max_length=96, pattern=r"^[A-Za-z0-9._:-]+$")
+    retries: int | None = Field(default=None, ge=0, le=100)
+    input_type: Literal["csv", "xlsx", "json", "text", "none", "other"] | None = None
+    output_type: Literal["csv", "xlsx", "json", "text", "none", "other"] | None = None
+    error_code: Literal["invalid_input", "runtime_error", "timeout", "other"] | None = None
+
+    @model_validator(mode="after")
+    def check_call_reference(self):
+        if (self.model_call_id is None) != (self.usage_source is None):
+            raise ValueError("Both model call and usage source are required.")
+        return self
 
 
 class ToolSearched(Contract):
@@ -196,6 +208,17 @@ EventContract = Annotated[
 
 def store_event(db: Session, *, agent: Agent, event: EventContract) -> tuple[Event, bool]:
     normalized = event.model_dump(mode="json")
+    if isinstance(event, ScriptCompletedEvent):
+        for field in (
+            "model_call_id",
+            "usage_source",
+            "retries",
+            "input_type",
+            "output_type",
+            "error_code",
+        ):
+            if normalized["payload"][field] is None:
+                del normalized["payload"][field]
     encoded = json.dumps(normalized, sort_keys=True, separators=(",", ":")).encode("utf-8")
     fingerprint = sha256(encoded).hexdigest()
     candidate = insert(Event).values(
