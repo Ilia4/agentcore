@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from threading import Barrier, Event
+from time import monotonic, sleep
 from uuid import UUID
 
 import pytest
@@ -117,4 +118,42 @@ def test_running_execution_stops_after_cancel_or_revocation(compute, monkeypatch
         assert execution.result(timeout=10)
     got = client.get(target(record)).json()
     assert got["status"] == "cancelled" and got["result"] is None
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_running_worker_loses_lease_and_cannot_persist_result(compute, monkeypatch, tmp_path):
+    client, database, settings, packages = compute
+    record = queue(client, packages[0])
+    actual = working.run_fixture
+
+    def diagnostic(invocation, **kwargs):
+        source = (
+            "from pathlib import Path\nimport time\n"
+            "def run(parameters):\n"
+            "    Path('started').touch()\n"
+            "    time.sleep(8)\n"
+            "    return {'groups': []}\n"
+        )
+        return actual(
+            replace(invocation, source=source, timeout_ms=10000), work_root=tmp_path, **kwargs
+        )
+
+    monkeypatch.setattr(working, "run_fixture", diagnostic)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(run_one, database, settings)
+        deadline = monotonic() + 5
+        while not list(tmp_path.glob("agentcore-tool-*/started")):
+            assert monotonic() < deadline
+            sleep(0.02)
+        with database.session.begin() as db:
+            db.execute(
+                update(Job)
+                .where(Job.id == UUID(record["job_id"]))
+                .values(lease_expires_at=datetime.now(UTC) - timedelta(seconds=1))
+            )
+        assert future.result(timeout=5)
+    assert not run_one(database, settings)
+    got = client.get(target(record)).json()
+    assert got["status"] == "failed" and got["result"] is None
+    assert got["started_at"] and got["duration_ms"] is None and got["attempts"] == 1
     assert list(tmp_path.iterdir()) == []

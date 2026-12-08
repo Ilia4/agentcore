@@ -76,15 +76,6 @@ def validate_parameters(manifest, parameters):
         ) from None
 
 
-def validate_result(manifest, result):
-    try:
-        if not isinstance(result, dict):
-            raise ValueError
-        validate_payload(manifest.output_schema, result)
-    except ValueError:
-        raise ApiError(422, "invalid_output", "Tool output does not match the contract.") from None
-
-
 def lock_project(db: Session, owner: UUID, project: str) -> None:
     raw = sha256(f"compute/project/{owner}/{project}".encode()).digest()[:8]
     db.execute(select(func.pg_advisory_xact_lock(int.from_bytes(raw, "big", signed=True))))

@@ -8,6 +8,8 @@ def test_checked_in_openapi_matches_gateway_contract() -> None:
     root = Path(__file__).resolve().parents[1]
     exported = json.loads((root / "docs" / "openapi-m02.json").read_text(encoding="utf-8"))
     generated = create_app().openapi()
+    compute = json.loads((root / "docs" / "openapi-m05.json").read_text(encoding="utf-8"))
+    assert compute == generated
     registry = json.loads((root / "docs" / "openapi-m04.json").read_text(encoding="utf-8"))
     assert registry["paths"].keys() <= generated["paths"].keys()
     current = json.loads((root / "docs" / "openapi-m03.json").read_text(encoding="utf-8"))

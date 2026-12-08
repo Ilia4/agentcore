@@ -93,7 +93,11 @@ The UI session API accepts internal accounts. Use HTTPS with `AGENTCORE_ENVIRONM
 uv run --env-file .env python -m agentcore.jobs.worker
 ```
 
-Use `--once` to poll once. Job enqueueing is internal in M01. The worker claims jobs under PostgreSQL row locks and marks results only while it owns the lease. It retries failed jobs up to their recorded attempt limit and recovers expired leases. Its sole executable handler at this stage is the fixed `system.noop` operation.
+Use `--once` to poll once. The worker claims jobs under PostgreSQL row locks
+and records results while it owns the lease. The fixed `system.noop` job can
+retry up to its attempt limit. Trusted fixture executions have one attempt
+and are disabled by default. See [Compute Engine and Playground](docs/m05-compute.md)
+and [OpenAPI M05](docs/openapi-m05.json).
 
 ## Artifacts
 
@@ -103,7 +107,7 @@ Administrators and reviewers send raw bytes to `POST /api/v1/artifacts` with a s
 uv run --env-file .env python -m agentcore.artifacts.cleanup --limit 100
 ```
 
-The cleanup command also expires script records and reconciles artifact files with their
+The cleanup command also expires script records and execution payloads and reconciles artifact files with their
 PostgreSQL metadata. See the [retention and recovery procedure](docs/m03-collector.md#удаление-и-восстановление).
 
 ## Web UI

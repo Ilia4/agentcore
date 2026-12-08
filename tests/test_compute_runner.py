@@ -1,3 +1,4 @@
+from time import sleep
 from typing import Any
 
 import pytest
@@ -68,6 +69,32 @@ def test_trusted_sleep_times_out_and_is_cancelled(tmp_path):
         == "cancelled"
     )
     assert list(tmp_path.iterdir()) == []
+
+
+def test_group_cancellation_stops_a_trusted_descendant(tmp_path):
+    ready = tmp_path / "synthetic-ready"
+    done = tmp_path / "synthetic-done"
+    working = tmp_path / "working"
+    working.mkdir()
+    trusted = diagnostic(
+        "import subprocess\nimport sys\nimport time\n"
+        "def run(parameters):\n"
+        "    program = ('from pathlib import Path; import sys, time; '\n"
+        "               'Path(sys.argv[1]).touch(); time.sleep(1.5); Path(sys.argv[2]).touch()')\n"
+        "    subprocess.Popen([sys.executable, '-I', '-S', '-c', program, "
+        "parameters['ready'], parameters['done']], stdin=subprocess.DEVNULL, "
+        "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n"
+        "    time.sleep(8)\n",
+        ready=str(ready),
+        done=str(done),
+    )
+    reply = run_fixture(
+        trusted, seconds=3, work_root=working, stop=lambda: "cancelled" if ready.exists() else None
+    )
+    assert ready.is_file() and reply.error == "cancelled"
+    sleep(1.55)
+    assert not done.exists()
+    assert list(working.iterdir()) == []
 
 
 @pytest.mark.parametrize(
