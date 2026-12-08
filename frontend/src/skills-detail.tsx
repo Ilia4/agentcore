@@ -494,6 +494,14 @@ function ToolPanels({
 
   const panel = (displayed: ToolDetail) => (
     <>
+      {displayed.available && role !== "viewer" && (
+        <a
+          className="button skill-playground-link"
+          href={`#playground?${new URLSearchParams({ tool: displayed.id, version: displayed.version })}`}
+        >
+          Открыть в Playground
+        </a>
+      )}
       <dl className="skill-facts" aria-label="Версия инструмента">
         <div>
           <dt>Просмотр версии</dt>

@@ -24,7 +24,7 @@ export type AgentPage = { items: AgentSummary[]; total: number };
 
 const SESSION = "/api/v1/auth/session";
 
-class ApiError extends Error {
+export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,

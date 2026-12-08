@@ -9,6 +9,7 @@ import {
   signInError,
   signOut,
 } from "./api";
+import { PlaygroundPage } from "./playground";
 import { ScriptsPage } from "./scripts";
 import { SkillsPage } from "./skills";
 import { useRemote } from "./use-remote";
@@ -262,14 +263,17 @@ const sections = [
   ["#status", "Состояние"],
   ["#scripts", "Scripts"],
   ["#skills", "Skills"],
+  ["#playground", "Playground"],
 ] as const;
 
-function currentSection() {
-  return sections.find(([hash]) => hash === location.hash)?.[0] ?? "#status";
+function currentHash() {
+  return location.hash;
 }
 
 export function App() {
-  const [section, setSection] = useState(currentSection);
+  const [hash, setHash] = useState(currentHash);
+  const section =
+    sections.find(([path]) => path === hash.split("?")[0])?.[0] ?? "#status";
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const {
     state: identity,
@@ -280,7 +284,7 @@ export function App() {
   const [logoutError, setLogoutError] = useState(false);
 
   useEffect(() => {
-    const changePage = () => setSection(currentSection());
+    const changePage = () => setHash(currentHash());
     window.addEventListener("hashchange", changePage);
     return () => window.removeEventListener("hashchange", changePage);
   }, []);
@@ -378,6 +382,12 @@ export function App() {
         <SkillsPage actorRole={identity.value.role} />
       ) : section === "#scripts" ? (
         <ScriptsPage />
+      ) : section === "#playground" ? (
+        <PlaygroundPage
+          key={hash}
+          query={hash.split("?")[1]}
+          actorRole={identity.value.role}
+        />
       ) : (
         <StatusPage isAdmin={identity.value.role === "admin"} />
       )}
