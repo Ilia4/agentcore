@@ -20,5 +20,6 @@
 | M01.02 | done | FastAPI, health, `/api/v1`, окружение, общий формат ошибки и JSON-журнал. Pytest 5 passed, Ruff check/format прошли. Readiness без БД отдаёт 503. |
 | M01.03 | done | PostgreSQL, модели SQLAlchemy, Alembic `0001`. На выделенном PostgreSQL 18.4 прошли `alembic upgrade head`, `alembic check` и pytest 6 passed, включая downgrade/upgrade и readiness на пустой схеме. Docker daemon недоступен. |
 | M01.04 | done | Внутренние учётные записи, Argon2id, сессии, роли, CSRF, интерактивный bootstrap. Alembic `0002`, pytest 8 passed на PostgreSQL, Ruff прошёл. В production для сессии требуется HTTPS. |
+| M01.05 | done | Миграция `0003`, PostgreSQL-очередь, атомарный захват и восстановление lease, повторы, отмена и таймаут. Pytest 10 passed, `alembic check` и worker `--once` прошли. Worker выполняет встроенный `system.noop`. |
 
-Следующий ID — `M01.05`.
+Следующий ID — `M01.06`.

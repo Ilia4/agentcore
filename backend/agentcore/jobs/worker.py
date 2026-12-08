@@ -1,0 +1,99 @@
+import argparse
+import json
+import multiprocessing
+import sys
+from datetime import UTC, datetime
+from multiprocessing.connection import Connection
+from time import monotonic, sleep
+from typing import Any
+
+from sqlalchemy.exc import SQLAlchemyError
+
+from agentcore.config import Settings
+from agentcore.db.connection import Database
+from agentcore.jobs.queue import Lease, Outcome, claim, finish, still_owned
+
+
+def _run_supported_job(kind: str, payload: dict[str, Any], reply: Connection) -> None:
+    with reply:
+        reply.send(kind == "system.noop" and payload == {})
+
+
+def _execute(database: Database, lease: Lease) -> Outcome | None:
+    remaining = (lease.deadline_at - datetime.now(UTC)).total_seconds()
+    if remaining <= 0:
+        return "timed_out"
+    until = monotonic() + min(lease.timeout_seconds, remaining)
+    context = multiprocessing.get_context("spawn")
+    recv, send = context.Pipe(duplex=False)
+    with recv, send:
+        process = context.Process(
+            target=_run_supported_job, args=(lease.kind, lease.payload, send), daemon=True
+        )
+        process.start()
+        send.close()
+        try:
+            while (remaining := until - monotonic()) > 0:
+                if recv.poll(min(0.25, remaining)):
+                    try:
+                        return "succeeded" if recv.recv() is True else "failed"
+                    except EOFError:
+                        return "failed"
+                if not process.is_alive():
+                    return "failed"
+                with database.session() as db:
+                    if not still_owned(db, lease):
+                        return None
+            return "timed_out"
+        finally:
+            process.join(0.1)
+            if process.is_alive():
+                process.terminate()
+                process.join(1)
+            if process.is_alive():
+                process.kill()
+                process.join()
+            process.close()
+
+
+def run_one(database: Database) -> bool:
+    with database.session.begin() as db:
+        lease = claim(db)
+    if lease is None:
+        return False
+    if (outcome := _execute(database, lease)) is not None:
+        with database.session.begin() as db:
+            finish(db, lease, outcome)
+    return True
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the AgentCore background worker.")
+    parser.add_argument("--once", action="store_true", help="Claim at most one job and exit.")
+    args = parser.parse_args()
+    configured = Settings().database_url
+    if configured is None:
+        parser.exit(2, "Set AGENTCORE_DATABASE_URL.\n")
+    database = Database(configured)
+    try:
+        while True:
+            try:
+                worked = run_one(database)
+            except SQLAlchemyError:
+                print(json.dumps({"event": "worker.database_unavailable"}), file=sys.stderr)
+                if args.once:
+                    raise SystemExit(1) from None
+                sleep(2)
+                continue
+            if args.once:
+                return
+            if not worked:
+                sleep(0.5)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        database.engine.dispose()
+
+
+if __name__ == "__main__":
+    main()

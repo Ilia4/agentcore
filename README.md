@@ -58,3 +58,11 @@ uv run --env-file .env python -m agentcore.identity.bootstrap admin
 ```
 
 The UI session API accepts internal accounts. Use HTTPS with `AGENTCORE_ENVIRONMENT=production` for Secure cookies. Sign-in requires the `X-AgentCore-Request: 1` header. Authenticated mutations require the CSRF token from the companion cookie in `X-CSRF-Token`.
+
+## Worker
+
+```text
+uv run --env-file .env python -m agentcore.jobs.worker
+```
+
+Use `--once` to poll once. Job enqueueing is internal in M01. The worker claims jobs under PostgreSQL row locks and marks results only while it owns the lease. It retries failed jobs up to their recorded attempt limit and recovers expired leases. Its sole executable handler at this stage is the fixed `system.noop` operation.
