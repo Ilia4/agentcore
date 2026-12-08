@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from agentcore.config import Settings
 from agentcore.db.connection import Database
-from agentcore.db.models import ScriptRun
+from agentcore.db.models import Script, ScriptRun
 from agentcore.identity.bootstrap import bootstrap_admin
 from agentcore.main import create_app
 
@@ -176,3 +176,37 @@ def test_script_event_link_and_usage_dedup(catalog):
         assert {str(run.task_id) for run in runs} == {task}
         assert sum(run.model_call_row_id is not None for run in runs) == 1
         assert all(run.result_status == "unverified" for run in runs)
+
+
+@pytest.mark.parametrize(
+    ("code", "description"),
+    [
+        ('apiKey = "fixture-value"', "Rows"),
+        ('options = {"credential": "fixture-value"}', "Rows"),
+        ('def run(password="fixture-value"): ...', "Rows"),
+        ('connect(dsn="fixture-value")', "Rows"),
+        ('address = "synthetic street"', "Rows"),
+        ('path = "/srv/private-fixture/data.csv"', "Rows"),
+        ('url = "postgresql://sample:fixture@localhost/database"', "Rows"),
+        ('message = "-----BEGIN " + "PRIVATE KEY-----"', "Rows"),
+        ("# password = fixture-value\nx = 1", "Rows"),
+        ("x = 1", "Contact sample@example.invalid"),
+    ],
+)
+def test_sanitation_rejects_without_retaining_content(catalog, capsys, code, description):
+    client, database = catalog
+    headers = enroll(client, "synthetic-alpha", ["scripts:submit"])
+    result = client.post(
+        "/api/v1/scripts",
+        headers=headers,
+        json={
+            **submission(code),
+            "description": description,
+        },
+    )
+    assert result.status_code == 422
+    assert result.json()["code"] == "sanitation_rejected"
+    assert code not in result.text and "fixture-value" not in result.text
+    assert "fixture-value" not in capsys.readouterr().err
+    with database.session() as db:
+        assert db.scalar(select(Script.id)) is None

@@ -52,9 +52,17 @@ def visible_scripts(request: Request, db: DbSession, bearer: Bearer):
     if request.headers.get("authorization") is not None:
         principal = authenticate_agent(db, bearer.credentials if bearer else None)
         require_scope(principal, "scripts:submit")
-        return (*agent_scripts(principal.agent), Script.expires_at > func.now())
+        return (
+            *agent_scripts(principal.agent),
+            Script.expires_at > func.now(),
+            Script.review_status == "passed",
+        )
     user = authenticated(request, db).user
-    return (Script.owner_id == user.id, Script.expires_at > func.now())
+    return (
+        Script.owner_id == user.id,
+        Script.expires_at > func.now(),
+        Script.review_status == "passed",
+    )
 
 
 VisibleScripts = Annotated[tuple, Depends(visible_scripts)]

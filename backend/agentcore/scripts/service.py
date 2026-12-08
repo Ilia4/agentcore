@@ -1,4 +1,3 @@
-import ast
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import Annotated, Literal
@@ -10,8 +9,9 @@ from sqlalchemy.orm import Session
 
 from agentcore.api.errors import ApiError
 from agentcore.db.models import Agent, AuditLog, Event, ModelCall
-from agentcore.gateway.events import KNOWN_SECRET, ScriptCompletedEvent
+from agentcore.gateway.events import ScriptCompletedEvent
 from agentcore.scripts.models import Script, ScriptRun, ScriptSubmission
+from agentcore.scripts.sanitation import SCANNER_VERSION, scan_python
 
 MAX_CODE_BYTES = 16_384
 DIGEST_PATTERN = r"^[a-f0-9]{64}$"
@@ -67,12 +67,7 @@ def submit(
         raise ApiError(413, "script_too_large", "Script exceeds the byte limit.")
     if sha256(code).hexdigest() != body.sha256:
         raise ApiError(422, "digest_mismatch", "Script SHA-256 does not match.")
-    if KNOWN_SECRET.search(combined):
-        raise ApiError(422, "sanitation_rejected", "Script failed sanitation.")
-    try:
-        ast.parse(body.code)
-    except (SyntaxError, ValueError, RecursionError):
-        raise ApiError(422, "invalid_python", "Script is not valid Python source.") from None
+    scan_python(body.code, body.name, body.description)
 
     # Serialize registration by instance. The unique constraints also protect the database.
     db.execute(select(Agent.id).where(Agent.id == agent.id).with_for_update())
@@ -86,6 +81,9 @@ def submit(
         )
         if existing is None or existing.expires_at <= datetime.now(UTC):
             raise ApiError(410, "script_expired", "Script retention has expired.")
+        scan_python(existing.code, existing.name, existing.description)
+        existing.review_status = "passed"
+        existing.scanner_version = SCANNER_VERSION
         return existing, False
 
     script = db.scalar(
@@ -101,8 +99,8 @@ def submit(
             agent_id=agent.id,
             owner_id=agent.owner_id,
             project_slug=agent.project_slug,
-            review_status="pending",
-            scanner_version="none",
+            review_status="passed",
+            scanner_version=SCANNER_VERSION,
             expires_at=datetime.now(UTC) + timedelta(hours=retention_hours),
         )
         db.add(script)
@@ -116,6 +114,10 @@ def submit(
         )
     elif script.expires_at <= datetime.now(UTC):
         raise ApiError(410, "script_expired", "Script retention has expired.")
+    else:
+        scan_python(script.code, script.name, script.description)
+        script.review_status = "passed"
+        script.scanner_version = SCANNER_VERSION
     db.add(
         ScriptSubmission(
             agent_id=agent.id,
@@ -134,6 +136,7 @@ def referenced_script(db: Session, agent: Agent, event: ScriptCompletedEvent) ->
             Script.id == event.payload.script_ref,
             *agent_scripts(agent),
             Script.expires_at > func.now(),
+            Script.review_status == "passed",
         )
         .with_for_update(read=True)
     )
