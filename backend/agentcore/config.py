@@ -19,3 +19,4 @@ class Settings(BaseSettings):
     artifact_retention_hours: int = Field(default=336, ge=1, le=8760)
     script_retention_hours: int = Field(default=336, ge=1, le=8760)
     artifact_cleanup_grace_hours: int = Field(default=24, ge=1, le=720)
+    registry_fixture_mode: bool = False

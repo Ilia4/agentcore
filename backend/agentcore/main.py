@@ -13,6 +13,7 @@ from agentcore.db.connection import Database
 from agentcore.gateway.limits import install_gateway_body_limit
 from agentcore.gateway.routes import router as gateway_router
 from agentcore.identity.routes import router as auth_router
+from agentcore.registry.routes import router as registry_router
 from agentcore.scripts.routes import router as script_router
 
 
@@ -45,4 +46,5 @@ def create_app(
     app.include_router(artifact_router)
     app.include_router(gateway_router)
     app.include_router(script_router)
+    app.include_router(registry_router)
     return app
