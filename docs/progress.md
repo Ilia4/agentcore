@@ -25,6 +25,6 @@
 | M01.07 | done | React/TypeScript/Vite, вход, выход, темы и состояние реального API. Biome, сборка и 3 UI-теста прошли. Chrome подтвердил вход, readiness PostgreSQL, мобильный экран и выход с CSRF. |
 | M01.08 | done | Compose, отдельная миграция, healthchecks, локальные volumes и лимиты. `docker compose config --quiet` прошёл, локальный Docker daemon недоступен. На отдельном PostgreSQL прошли 11 тестов, Alembic и worker healthcheck. Ruff, mypy, Biome, TypeScript, сборка и 3 UI-теста прошли. |
 
-Рабочий запуск через локальные FastAPI, PostgreSQL и Vite подтверждён в M01.07. Контейнерный сценарий проверяет отдельный job в [AgentCore CI](https://github.com/Ilia4/agentcore/actions/workflows/ci.yml).
+Рабочий запуск через локальные FastAPI, PostgreSQL и Vite подтверждён в M01.07. Контейнерный сценарий проверяет отдельный job в [AgentCore CI](https://github.com/Ilia4/agentcore/actions/workflows/ci.yml). После первого запуска CI динамический адрес PostgreSQL перенесён в окружение шага миграций и тестов, которому доступен контекст `job.services`.
 
 Следующий ID — `M02.01`.
