@@ -1,11 +1,4 @@
-import {
-  type FormEvent,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import {
   type AgentSummary,
   listAgents,
@@ -16,39 +9,10 @@ import {
   signInError,
   signOut,
 } from "./api";
+import { ScriptsPage } from "./scripts";
+import { useRemote } from "./use-remote";
 
 type Theme = "light" | "dark";
-type Load<T> =
-  | { kind: "loading" }
-  | { kind: "error" }
-  | { kind: "ready"; value: T };
-
-function useRemote<T>(load: (signal: AbortSignal) => Promise<T>) {
-  const [state, setState] = useState<Load<T>>({ kind: "loading" });
-  const current = useRef<AbortController | null>(null);
-
-  const reload = useCallback(() => {
-    current.current?.abort();
-    const request = new AbortController();
-    current.current = request;
-    setState({ kind: "loading" });
-    load(request.signal).then(
-      (value) => {
-        if (!request.signal.aborted) setState({ kind: "ready", value });
-      },
-      () => {
-        if (!request.signal.aborted) setState({ kind: "error" });
-      },
-    );
-  }, [load]);
-
-  useEffect(() => {
-    reload();
-    return () => current.current?.abort();
-  }, [reload]);
-
-  return { state, setState, reload };
-}
 
 const roleLabels = {
   admin: "Администратор",
@@ -294,6 +258,9 @@ function StatusPage({ isAdmin }: { isAdmin: boolean }) {
 }
 
 export function App() {
+  const [showScripts, setShowScripts] = useState(
+    () => location.hash === "#scripts",
+  );
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const {
     state: identity,
@@ -302,6 +269,12 @@ export function App() {
   } = useRemote(session);
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
+
+  useEffect(() => {
+    const changePage = () => setShowScripts(location.hash === "#scripts");
+    window.addEventListener("hashchange", changePage);
+    return () => window.removeEventListener("hashchange", changePage);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -359,9 +332,21 @@ export function App() {
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Основное меню">
-          <a className="nav-active" href="#status" aria-current="page">
+          <a
+            className={showScripts ? "nav-link" : "nav-active"}
+            href="#status"
+            aria-current={showScripts ? undefined : "page"}
+          >
             <span className="nav-icon" />
             Состояние
+          </a>
+          <a
+            className={showScripts ? "nav-active" : "nav-link"}
+            href="#scripts"
+            aria-current={showScripts ? "page" : undefined}
+          >
+            <span className="nav-icon" />
+            Scripts
           </a>
         </nav>
         <div className="account">
@@ -385,7 +370,11 @@ export function App() {
           )}
         </div>
       </aside>
-      <StatusPage isAdmin={identity.value.role === "admin"} />
+      {showScripts ? (
+        <ScriptsPage />
+      ) : (
+        <StatusPage isAdmin={identity.value.role === "admin"} />
+      )}
     </div>
   );
 }

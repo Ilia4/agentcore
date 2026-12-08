@@ -111,6 +111,7 @@ def test_collector_scope_content_and_concurrent_dedup(catalog):
     assert client.post(path, headers=first, json=submission()).json()["id"] == script_id
     assert client.post(path, headers=first, json={**data, "name": "Changed"}).status_code == 409
     assert client.get(path + "/" + script_id, headers=second).status_code == 404
+    assert client.get(path + "/" + script_id + "/runs", headers=second).status_code == 404
     assert client.get(path, headers=second).json()["total"] == 0
     assert client.post(path, headers=second, json=data).status_code == 201
     assert client.get(path, headers=second).json()["items"][0]["id"] != script_id
@@ -170,6 +171,34 @@ def test_script_event_link_and_usage_dedup(catalog):
         ).status_code
         == 409
     )
+    filters = {
+        "q": "count rows",
+        "project": "synthetic-alpha",
+        "source": "manual",
+        "agent_id": script["agent_id"],
+        "language": "python",
+        "status": "passed",
+        "sort": "runs",
+        "limit": 1,
+    }
+    filtered = client.get("/api/v1/scripts", params=filters, headers=owner).json()
+    assert filtered["total"] == 1 and filtered["total_runs"] == 2
+    assert filtered["items"][0]["run_count"] == 2
+    assert (
+        client.get(
+            "/api/v1/scripts", params={**filters, "project": "synthetic-beta"}, headers=owner
+        ).json()["items"]
+        == []
+    )
+    assert (
+        client.get("/api/v1/scripts", params={**filters, "offset": 1}, headers=owner).json()[
+            "items"
+        ]
+        == []
+    )
+    run_list = client.get(f"/api/v1/scripts/{script['id']}/runs", headers=owner).json()
+    assert run_list["total"] == 2
+    assert {run["total_tokens"] for run in run_list["items"]} == {None, 9}
     with database.session() as db:
         runs = list(db.scalars(select(ScriptRun)))
         assert len(runs) == 2
