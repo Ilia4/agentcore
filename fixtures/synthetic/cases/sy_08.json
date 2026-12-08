@@ -1,0 +1,13 @@
+{
+  "input": [
+    "S1",
+    "",
+    null,
+    "S2"
+  ],
+  "expected": {
+    "filled": 2,
+    "total": 4,
+    "share": 0.5
+  }
+}

@@ -1,0 +1,213 @@
+{
+  "dataset": "agentcore-m00-synthetic-v1",
+  "entries": [
+    {
+      "id": "SY-01",
+      "name": "Sum quantities by SKU",
+      "script": "scripts/sy_01.py",
+      "fixture": "cases/sy_01.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "8a91336e70a75b6e4f5d022a78f8652fe2b54c737c2e5c89e96e0920e18f0a5e"
+    },
+    {
+      "id": "SY-02",
+      "name": "Sum quantities in a date interval",
+      "script": "scripts/sy_02.py",
+      "fixture": "cases/sy_02.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "c3297b262f9808fddb7d6056cbbfd487360a4794a017d65ae85d02d373a243ec"
+    },
+    {
+      "id": "SY-03",
+      "name": "Aggregate by location and SKU",
+      "script": "scripts/sy_03.py",
+      "fixture": "cases/sy_03.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "347d18b38eac6b0d53a0d12e5be748d4645f3a847630555409c3f56a81e33acb"
+    },
+    {
+      "id": "SY-04",
+      "name": "Calculate weighted mean price",
+      "script": "scripts/sy_04.py",
+      "fixture": "cases/sy_04.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "d2c6d0245bd21b4a73bfa4c582ac5651221675861b477e2b696632400a9754af"
+    },
+    {
+      "id": "SY-05",
+      "name": "Subtract returns from revenue",
+      "script": "scripts/sy_05.py",
+      "fixture": "cases/sy_05.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "34b1b15e1dab0b3115139b85c6d8abe2cc972892267c584e76cfacbb4ed41f7d"
+    },
+    {
+      "id": "SY-06",
+      "name": "Calculate median per group",
+      "script": "scripts/sy_06.py",
+      "fixture": "cases/sy_06.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "b2e06c4cabd4ce5305bad077b4d8d9da0e4470fb8bd1419182a6004a79928e3a"
+    },
+    {
+      "id": "SY-07",
+      "name": "Rank top positions with ties",
+      "script": "scripts/sy_07.py",
+      "fixture": "cases/sy_07.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "512d94a403aeabfa53a548d876b02ed20d7f4a0eb0f06c3506f6f892db8c10a1"
+    },
+    {
+      "id": "SY-08",
+      "name": "Measure filled value coverage",
+      "script": "scripts/sy_08.py",
+      "fixture": "cases/sy_08.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "3ed197ec48636904ce3f2a9c65d73f4e74b6ad06baa873373d36a05b135fcac5"
+    },
+    {
+      "id": "SY-09",
+      "name": "Compare keys in two tables",
+      "script": "scripts/sy_09.py",
+      "fixture": "cases/sy_09.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "50ed49ed9bbd5fa2ebddf24d92c7f9b564f92205008a73acd5f4b695bed341b6"
+    },
+    {
+      "id": "SY-10",
+      "name": "Join rows with a lookup table",
+      "script": "scripts/sy_10.py",
+      "fixture": "cases/sy_10.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "dd8e90da5d9a16735dfee23676bc41f0f29d2775a84f495411036c8389f05dd9"
+    },
+    {
+      "id": "SY-11",
+      "name": "Compare decimals with tolerance",
+      "script": "scripts/sy_11.py",
+      "fixture": "cases/sy_11.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "550aba97dfc29548cef205247fd1347b1a0994a9df14b20c7b952386c285de88"
+    },
+    {
+      "id": "SY-12",
+      "name": "Find conflicting and exact duplicates",
+      "script": "scripts/sy_12.py",
+      "fixture": "cases/sy_12.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "ddb33262068a577821807524c6ca63d534c986223a94925785ab0cf28a9ef2ea"
+    },
+    {
+      "id": "SY-13",
+      "name": "Align sheet exports by column names",
+      "script": "scripts/sy_13.py",
+      "fixture": "cases/sy_13.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "be2c5968cc1c672b83daaa0a1201772b6d85b2f4fc4fa21f52d7ca889d86ea50"
+    },
+    {
+      "id": "SY-14",
+      "name": "Find rows without lookup matches",
+      "script": "scripts/sy_14.py",
+      "fixture": "cases/sy_14.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "535ac3873b3270263f7d63f1ab9a7ac005532012c56de7fc8ddde9b4c176740a"
+    },
+    {
+      "id": "SY-15",
+      "name": "Classify changes between snapshots",
+      "script": "scripts/sy_15.py",
+      "fixture": "cases/sy_15.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "4cf52ed0ef8a96960dcb1a327a3d3775d992eaf09de17cd11a2edc774a77b633"
+    },
+    {
+      "id": "SY-16",
+      "name": "Check composite key uniqueness",
+      "script": "scripts/sy_16.py",
+      "fixture": "cases/sy_16.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "98754ca0c003aa05b45d5475697311d2b1b3ef9bcb9ed3a15845845b7548b9be"
+    },
+    {
+      "id": "SY-17",
+      "name": "Normalize spaces in keys",
+      "script": "scripts/sy_17.py",
+      "fixture": "cases/sy_17.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "36d6d39c2d3b1edaf9f057c337e8cf7bc2c7f26bb01d819285944fd32d216ba0"
+    },
+    {
+      "id": "SY-18",
+      "name": "Convert dates to ISO",
+      "script": "scripts/sy_18.py",
+      "fixture": "cases/sy_18.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "0b9ff0b01f21c08dd4f9d5af9e46e81b07f5fc3b81317c91502a7f5a402698a9"
+    },
+    {
+      "id": "SY-19",
+      "name": "Normalize decimal separators",
+      "script": "scripts/sy_19.py",
+      "fixture": "cases/sy_19.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "3bc490f97f6f12bc59f47e1c7a68f517b7c3e987a0e2be6c426a82c64e5e1da4"
+    },
+    {
+      "id": "SY-20",
+      "name": "Check required table columns",
+      "script": "scripts/sy_20.py",
+      "fixture": "cases/sy_20.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "71dec4ddefe91d264f55a8d5f1a20e5219a0fde48912c0151228636084222dd5"
+    },
+    {
+      "id": "SY-21",
+      "name": "Validate enumeration values",
+      "script": "scripts/sy_21.py",
+      "fixture": "cases/sy_21.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "5edb82731704532176980c5a385f42f54ba196f23d8e0d332d497cf0893160ad"
+    },
+    {
+      "id": "SY-22",
+      "name": "Remove exact duplicates in original order",
+      "script": "scripts/sy_22.py",
+      "fixture": "cases/sy_22.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "7808944cb4e9672166bdcf4b83c8e9055f9d3245ef46904765f12035ef71ff50"
+    },
+    {
+      "id": "SY-23",
+      "name": "Escape active spreadsheet strings",
+      "script": "scripts/sy_23.py",
+      "fixture": "cases/sy_23.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "057c1af8d99074fd7a41b5fcee751174d08aa0ab8086df77c02bb165541bc40e"
+    },
+    {
+      "id": "SY-24",
+      "name": "Read quoted CSV with strict validation",
+      "script": "scripts/sy_24.py",
+      "fixture": "cases/sy_24.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "e2a67cf46312a413e70cf70a5655a3fd410c4b4b4a300cfe2df47618b7c7511e"
+    },
+    {
+      "id": "SY-01-sorted",
+      "name": "Sum using sorted SKU groups",
+      "script": "scripts/sy_01_sorted.py",
+      "fixture": "cases/sy_01.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "2680681626808c99d597f5d5713d925a1866278bacce8bd783b518ce410c5209"
+    },
+    {
+      "id": "SY-22-seen",
+      "name": "Remove duplicates using a set",
+      "script": "scripts/sy_22_seen.py",
+      "fixture": "cases/sy_22.json",
+      "origin": "m00-synthetic-corpus",
+      "sha256": "0371a1c701a436490bd49f49b2a9118ac5196cfcd9f9d174072be0be0ebd0209"
+    }
+  ]
+}

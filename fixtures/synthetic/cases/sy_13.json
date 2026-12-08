@@ -1,0 +1,38 @@
+{
+  "input": [
+    {
+      "columns": [
+        "sku",
+        "qty"
+      ],
+      "rows": [
+        [
+          "A",
+          2
+        ]
+      ]
+    },
+    {
+      "columns": [
+        "qty",
+        "sku"
+      ],
+      "rows": [
+        [
+          3,
+          "B"
+        ]
+      ]
+    }
+  ],
+  "expected": [
+    {
+      "sku": "A",
+      "qty": 2
+    },
+    {
+      "sku": "B",
+      "qty": 3
+    }
+  ]
+}

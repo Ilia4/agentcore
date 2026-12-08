@@ -1,0 +1,17 @@
+{
+  "input": [
+    "\"A,B\",2\n",
+    "\"unclosed"
+  ],
+  "expected": [
+    [
+      [
+        "A,B",
+        "2"
+      ]
+    ],
+    {
+      "error": "invalid_csv"
+    }
+  ]
+}

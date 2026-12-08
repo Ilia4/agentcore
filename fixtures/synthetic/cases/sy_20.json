@@ -1,0 +1,14 @@
+{
+  "input": {
+    "required": [
+      "sku",
+      "qty"
+    ],
+    "columns": [
+      "sku"
+    ]
+  },
+  "expected": [
+    "qty"
+  ]
+}

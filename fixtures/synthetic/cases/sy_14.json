@@ -1,0 +1,14 @@
+{
+  "input": {
+    "rows": [
+      "A",
+      "Z"
+    ],
+    "lookup": [
+      "A"
+    ]
+  },
+  "expected": [
+    "Z"
+  ]
+}
