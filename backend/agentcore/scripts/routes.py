@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 
 from agentcore.api.errors import ApiError
 from agentcore.config import Settings
@@ -14,8 +15,9 @@ from agentcore.db.models import Agent, ModelCall
 from agentcore.gateway.keys import authenticate_agent, require_scope
 from agentcore.gateway.limits import rate_limit
 from agentcore.gateway.routes import BEARER, AgentAuth
-from agentcore.identity.sessions import authenticated
+from agentcore.identity.sessions import CsrfProtected, authenticated
 from agentcore.scripts.models import Script, ScriptRun
+from agentcore.scripts.retention import erase_script
 from agentcore.scripts.service import Submission, agent_scripts, submit
 
 router = APIRouter(prefix="/api/v1/scripts", tags=["scripts"])
@@ -124,6 +126,7 @@ def list_scripts(
     project: Annotated[str | None, Query(max_length=64)] = None,
     language: Literal["python"] | None = None,
     status: Literal["passed", "pending"] | None = None,
+    execution_status: Literal["succeeded", "failed", "none"] | None = None,
     source: Literal["manual", "wrapper", "synthetic"] | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
@@ -151,6 +154,12 @@ def list_scripts(
                 Script.description.icontains(q.strip(), autoescape=True),
             )
         )
+    if execution_status is not None:
+        runs = select(ScriptRun.id).where(ScriptRun.script_id == Script.id)
+        if execution_status == "none":
+            filters.append(~runs.exists())
+        else:
+            filters.append(runs.where(ScriptRun.execution_status == execution_status).exists())
     if date_from:
         filters.append(Script.created_at >= datetime.combine(date_from, time.min, tzinfo=UTC))
     if date_to:
@@ -244,3 +253,21 @@ def get_runs(
             item.usage_status = call.usage_status
         items.append(item)
     return RunPage(items=items, total=total)
+
+
+@router.delete("/{script_id}", status_code=204)
+def remove_script(script_id: UUID, principal: CsrfProtected, db: DbSession) -> None:
+    script = db.scalar(
+        select(Script)
+        .where(Script.id == script_id, Script.owner_id == principal.user.id)
+        .with_for_update()
+    )
+    if script is None:
+        raise ApiError(404, "script_not_found", "Script was not found.")
+    try:
+        erase_script(db, script, actor_id=principal.user.id)
+        db.commit()
+    except IntegrityError as error:
+        if getattr(error.orig, "sqlstate", None) != "23503":
+            raise
+        raise ApiError(409, "script_referenced", "Script has active references.") from None

@@ -18,3 +18,4 @@ class Settings(BaseSettings):
     artifact_max_bytes: int = Field(default=8 * 1024 * 1024, ge=1, le=64 * 1024 * 1024)
     artifact_retention_hours: int = Field(default=336, ge=1, le=8760)
     script_retention_hours: int = Field(default=336, ge=1, le=8760)
+    artifact_cleanup_grace_hours: int = Field(default=24, ge=1, le=720)

@@ -378,11 +378,12 @@ export function ScriptsPage() {
           </select>
         </label>
         <label>
-          Статус проверки
-          <select name="status">
+          Статус запуска
+          <select name="execution_status">
             <option value="">Любой</option>
-            <option value="passed">Пройдена</option>
-            <option value="pending">Ожидает</option>
+            <option value="succeeded">Завершён</option>
+            <option value="failed">Ошибка</option>
+            <option value="none">Запусков нет</option>
           </select>
         </label>
         <label>
@@ -442,7 +443,9 @@ export function ScriptsPage() {
           {state.value.total === 0 && (
             <p className="feedback">Скрипты не найдены.</p>
           )}
-          <div className="scripts-grid">
+          <div
+            className={selected ? "scripts-grid" : "scripts-grid is-catalog"}
+          >
             <div>
               <ul className="scripts-results">
                 {state.value.items.map((item) => (

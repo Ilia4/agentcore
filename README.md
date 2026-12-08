@@ -52,6 +52,9 @@ The [M02 gateway guide](docs/m02-gateway.md) describes the versioned event contr
 and two synthetic client walkthroughs. The checked-in [OpenAPI schema](docs/openapi-m02.json)
 documents the endpoints. Production Hermes and OpenClaw instances are not connected.
 
+The [M03 collector guide](docs/m03-collector.md) covers script intake, the Scripts
+catalog, the synthetic import and retention. The current schema is in [OpenAPI M03](docs/openapi-m03.json).
+
 ```text
 uv run uvicorn agentcore.main:create_app --factory --host 127.0.0.1 --no-access-log
 ```
@@ -96,7 +99,8 @@ Administrators and reviewers send raw bytes to `POST /api/v1/artifacts` with a s
 uv run --env-file .env python -m agentcore.artifacts.cleanup --limit 100
 ```
 
-An interrupted publication can leave an unreferenced file. Backups and operational cleanup should treat artifact files and the database as one storage boundary.
+The cleanup command also expires script records and reconciles artifact files with their
+PostgreSQL metadata. See the [retention and recovery procedure](docs/m03-collector.md#удаление-и-восстановление).
 
 ## Web UI
 

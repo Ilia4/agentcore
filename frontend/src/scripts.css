@@ -69,6 +69,16 @@
   gap: 1rem;
   align-items: start;
 }
+.scripts-grid.is-catalog {
+  grid-template-columns: minmax(0, 1fr);
+}
+:where(.is-catalog) .scripts-results {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: stretch;
+}
+:where(.is-catalog) .script-item {
+  height: 100%;
+}
 .scripts-results {
   list-style: none;
   padding: 0;

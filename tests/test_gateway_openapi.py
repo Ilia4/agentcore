@@ -8,9 +8,12 @@ def test_checked_in_openapi_matches_gateway_contract() -> None:
     root = Path(__file__).resolve().parents[1]
     exported = json.loads((root / "docs" / "openapi-m02.json").read_text(encoding="utf-8"))
     generated = create_app().openapi()
+    current = json.loads((root / "docs" / "openapi-m03.json").read_text(encoding="utf-8"))
+    assert current == generated
     for path in exported["paths"]:
         assert path in generated["paths"]
     assert generated["paths"]["/api/v1/scripts"]["post"]["responses"]["201"]
+    assert "delete" in current["paths"]["/api/v1/scripts/{script_id}"]
     operations = exported["paths"]
     assert "/api/v1/agents/enroll" in operations
     assert "/api/v1/agents/heartbeat" in operations

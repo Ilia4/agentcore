@@ -23,7 +23,7 @@ class Submission(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     description: str = Field(min_length=1, max_length=500)
     language: Literal["python"]
-    code: str = Field(min_length=1, max_length=MAX_CODE_BYTES)
+    code: str = Field(min_length=1)
     sha256: Annotated[str, Field(pattern=DIGEST_PATTERN)]
     source: Literal["manual", "wrapper", "synthetic"]
     permission: Literal["owner_approved", "synthetic"]
@@ -74,10 +74,14 @@ def submit(
     fingerprint = sha256(body.model_dump_json().encode()).hexdigest()
     receipt = db.get(ScriptSubmission, (agent.id, body.client_submission_id))
     if receipt is not None:
+        if receipt.script_id is None:
+            raise ApiError(410, "script_erased", "This submission has been removed.")
         if receipt.request_hash != fingerprint:
             raise ApiError(409, "submission_conflict", "Submission ID is already in use.")
         existing = db.scalar(
-            select(Script).where(Script.id == receipt.script_id, *agent_scripts(agent))
+            select(Script)
+            .where(Script.id == receipt.script_id, *agent_scripts(agent))
+            .with_for_update()
         )
         if existing is None or existing.expires_at <= datetime.now(UTC):
             raise ApiError(410, "script_expired", "Script retention has expired.")
@@ -87,9 +91,11 @@ def submit(
         return existing, False
 
     script = db.scalar(
-        select(Script).where(
+        select(Script)
+        .where(
             *agent_scripts(agent), Script.language == body.language, Script.sha256 == body.sha256
         )
+        .with_for_update()
     )
     created = script is None
     if script is None:

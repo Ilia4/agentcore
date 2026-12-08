@@ -6,14 +6,16 @@ from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
 from agentcore.api.errors import ApiError
 from agentcore.artifacts.models import Artifact
-from agentcore.artifacts.storage import ArtifactStore, SizeLimitExceeded
+from agentcore.artifacts.storage import ArtifactStore, SizeLimitExceeded, lock_upload
 from agentcore.config import Settings
 from agentcore.db.dependencies import DbSession
+from agentcore.db.models import AuditLog
 from agentcore.identity.sessions import Authenticated, CsrfProtected, require_roles
 
 router = APIRouter(prefix="/api/v1/artifacts", tags=["artifacts"])
@@ -55,13 +57,17 @@ async def upload(
             raise ApiError(400, "invalid_content_length", "Invalid content length.")
         if int(length) > settings.artifact_max_bytes:
             raise ApiError(413, "artifact_too_large", "Artifact exceeds the upload limit.")
+    artifact_id = uuid4()
+    await run_in_threadpool(lock_upload, db, artifact_id)
     try:
-        staged, digest, size = await store.stage(request.stream(), settings.artifact_max_bytes)
+        staged, digest, size = await store.stage(
+            artifact_id, request.stream(), settings.artifact_max_bytes
+        )
     except SizeLimitExceeded:
         raise ApiError(413, "artifact_too_large", "Artifact exceeds the upload limit.") from None
     try:
         artifact = Artifact(
-            id=uuid4(),
+            id=artifact_id,
             owner_id=principal.user.id,
             sha256=digest,
             size_bytes=size,
@@ -128,3 +134,28 @@ def download(
         },
         background=BackgroundTask(file.close),
     )
+
+
+@router.delete("/{artifact_id}", status_code=204)
+def remove_artifact(artifact_id: UUID, principal: CsrfProtected, db: DbSession) -> None:
+    artifact = db.scalar(
+        select(Artifact)
+        .where(Artifact.id == artifact_id, Artifact.owner_id == principal.user.id)
+        .with_for_update()
+    )
+    if artifact is None:
+        raise ApiError(404, "artifact_not_found", "Artifact not found.")
+    db.add(
+        AuditLog(
+            actor_id=principal.user.id,
+            action="artifact.deleted",
+            details={"artifact_id": str(artifact_id)},
+        )
+    )
+    db.delete(artifact)
+    try:
+        db.commit()
+    except IntegrityError as error:
+        if getattr(error.orig, "sqlstate", None) != "23503":
+            raise
+        raise ApiError(409, "artifact_referenced", "Artifact has active references.") from None

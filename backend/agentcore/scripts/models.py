@@ -87,6 +87,7 @@ class ScriptSubmission(Base):
     )
     client_submission_id: Mapped[UUID] = mapped_column(primary_key=True)
     request_hash: Mapped[str] = mapped_column(String(64))
-    script_id: Mapped[UUID] = mapped_column(
-        ForeignKey("scripts.id", ondelete="CASCADE"), index=True
+    script_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("scripts.id", ondelete="SET NULL"), index=True
     )
+    erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)

@@ -96,6 +96,7 @@ def test_collector_scope_content_and_concurrent_dedup(catalog):
         == 422
     )
     assert client.post(path, headers=first, json=submission("#" + "я" * 9000)).status_code == 413
+    assert client.post(path, headers=first, json=submission("#" + "x" * 17000)).status_code == 413
     assert client.post(path, headers=first, json={**data, "sha256": "a" * 64}).status_code == 422
     barrier = Barrier(2, timeout=10)
 
@@ -184,6 +185,10 @@ def test_script_event_link_and_usage_dedup(catalog):
     filtered = client.get("/api/v1/scripts", params=filters, headers=owner).json()
     assert filtered["total"] == 1 and filtered["total_runs"] == 2
     assert filtered["items"][0]["run_count"] == 2
+    status_filter = {**filters, "execution_status": "succeeded"}
+    assert client.get("/api/v1/scripts", params=status_filter, headers=owner).json()["total"] == 1
+    status_filter["execution_status"] = "none"
+    assert client.get("/api/v1/scripts", params=status_filter, headers=owner).json()["total"] == 0
     assert (
         client.get(
             "/api/v1/scripts", params={**filters, "project": "synthetic-beta"}, headers=owner
