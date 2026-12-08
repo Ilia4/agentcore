@@ -9,12 +9,15 @@ import stat
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Event, Thread
+from time import monotonic
 from typing import cast
 from uuid import uuid4
 
 from . import VERSION
 from .api_client import KEY, AgentCoreClient
 from .contracts import JsonObject
+from .event_buffer import EventBuffer
 from .http import ConnectorError, Endpoint
 from .sanitizer import BLOCKED
 from .staging import Mode, submit_approved
@@ -129,12 +132,15 @@ class Helper:
     def __init__(self, config: Configuration):
         self.config = config
         self.client = self.make_client()
+        self.auth_blocked = Event()
+        self.outbox: EventBuffer | None = None
 
-    def make_client(self, key: str | None = None) -> AgentCoreClient:
+    def make_client(self, key: str | None = None, *, attempts: int = 2) -> AgentCoreClient:
         return AgentCoreClient(
             self.config.origin,
             key=lambda: key if key is not None else read_credential(self.config.credential),
             allow_local_http=self.config.pilot_port is not None,
+            attempts=attempts,
         )
 
     def identity(self, client: AgentCoreClient) -> JsonObject:
@@ -156,6 +162,23 @@ class Helper:
         }
 
     def dispatch(self, operation: str, data: JsonObject) -> JsonObject:
+        if self.auth_blocked.is_set():
+            raise ConnectorError("invalid_agent_key", status=401)
+        try:
+            return self._dispatch(operation, data)
+        except ConnectorError as error:
+            if error.status == 401:
+                self._pause_auth()
+            raise
+
+    def _pause_auth(self) -> None:
+        self.auth_blocked.set()
+        if self.outbox is not None:
+            self.outbox.pause_auth()
+
+    def _dispatch(self, operation: str, data: JsonObject) -> JsonObject:
+        if operation == "report_observation" and self.config.telemetry and self.outbox is not None:
+            return {"delivery": self.outbox.enqueue(data)}
         if operation == "submit_script":
             if set(data) != {"approval_ref"}:
                 raise ConnectorError("invalid_request")
@@ -176,6 +199,33 @@ class Helper:
             return cast(JsonObject, getattr(self.client, operation)(**data))
         except (TypeError, ValueError, AttributeError):
             raise ConnectorError("invalid_request") from None
+
+    def start_buffer(self, identity: str) -> None:
+        location = self.config.credential.parent / "events.sqlite"
+        if self.config.telemetry:
+            self.outbox = EventBuffer(location, identity)
+            if self.outbox.stats().get("auth_paused"):
+                self.auth_blocked.set()
+        elif location.exists():
+            EventBuffer(location, identity).discard()
+
+    def background(self, done: Event) -> None:
+        outgoing = self.make_client(attempts=1)
+        heartbeat_due = 0.0
+        while not done.is_set() and not self.auth_blocked.is_set():
+            try:
+                if monotonic() >= heartbeat_due:
+                    heartbeat_due = monotonic() + 60
+                    outgoing.heartbeat()
+                if (
+                    self.outbox is not None
+                    and self.outbox.drain_one(outgoing.report_event) == "paused"
+                ):
+                    self.auth_blocked.set()
+            except ConnectorError as error:
+                if error.status == 401:
+                    self._pause_auth()
+            done.wait(0.7)
 
 
 def _handler(helper: Helper) -> type[socketserver.StreamRequestHandler]:
@@ -207,8 +257,20 @@ def _handler(helper: Helper) -> type[socketserver.StreamRequestHandler]:
 
 
 def serve(helper: Helper) -> None:
+    identity = helper.identity(helper.client)
+    helper.start_buffer(identity["id"])
+    done = Event()
+    monitor = Thread(target=helper.background, args=(done,), daemon=True)
+    monitor.start()
+    try:
+        _serve(helper)
+    finally:
+        done.set()
+        monitor.join(5)
+
+
+def _serve(helper: Helper) -> None:
     config = helper.config
-    helper.identity(helper.client)
     handler = _handler(helper)
     if config.pilot_port is not None:
         with socketserver.TCPServer(("127.0.0.1", config.pilot_port), handler) as server:
@@ -260,10 +322,18 @@ def main() -> None:
         elif options.command == "replace-key":
             key = getpass.getpass("Replacement agent key: ")
             result = helper.identity(helper.make_client(key))
+            location = config.credential.parent / "events.sqlite"
+            outbox = EventBuffer(location, result["id"]) if location.exists() else None
             save_credential(config.credential, key)
+            if outbox is not None:
+                outbox.resume_auth()
             print(json.dumps(result))
         elif options.command == "diagnose":
-            print(json.dumps(helper.identity(helper.client)))
+            result = helper.identity(helper.client)
+            helper.start_buffer(result["id"])
+            if helper.outbox is not None:
+                result["delivery"] = helper.outbox.stats()
+            print(json.dumps(result))
         else:
             serve(helper)
     except (ConnectorError, OSError, EOFError) as error:

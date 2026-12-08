@@ -17,6 +17,7 @@ PACKAGE = (
     "connector/common/api-contracts.json",
     "connector/common/api_client.py",
     "connector/common/contracts.py",
+    "connector/common/event_buffer.py",
     "connector/common/http.py",
     "connector/common/helper.py",
     "connector/common/staging.py",
