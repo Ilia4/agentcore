@@ -66,3 +66,13 @@ uv run --env-file .env python -m agentcore.jobs.worker
 ```
 
 Use `--once` to poll once. Job enqueueing is internal in M01. The worker claims jobs under PostgreSQL row locks and marks results only while it owns the lease. It retries failed jobs up to their recorded attempt limit and recovers expired leases. Its sole executable handler at this stage is the fixed `system.noop` operation.
+
+## Artifacts
+
+Authenticated UI users send raw bytes to `POST /api/v1/artifacts` with a supported Content-Type and CSRF header. The API generates the UUID, computes SHA-256, applies the size limit and publishes the file atomically within the private storage directory. Only the owner can retrieve its metadata and download content. The directory must be writable only by the service account. Expired artifacts cease to be accessible. To remove an expired batch, run:
+
+```text
+uv run --env-file .env python -m agentcore.artifacts.cleanup --limit 100
+```
+
+An interrupted publication can leave an unreferenced file. Backups and operational cleanup should treat artifact files and the database as one storage boundary.
