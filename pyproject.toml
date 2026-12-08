@@ -18,7 +18,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["httpx2<3", "pytest>=8.4,<10", "ruff>=0.15,<1"]
+dev = ["httpx2<3", "mypy>=1.15,<3", "pytest>=8.4,<10", "ruff>=0.15,<1"]
 
 [tool.setuptools.packages.find]
 where = ["backend"]
@@ -34,3 +34,8 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+
+[tool.mypy]
+python_version = "3.12"
+files = ["backend", "infra/migrations"]
+check_untyped_defs = true

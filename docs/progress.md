@@ -23,5 +23,8 @@
 | M01.05 | done | Миграция `0003`, PostgreSQL-очередь, атомарный захват и восстановление lease, повторы, отмена и таймаут. Pytest 10 passed, `alembic check` и worker `--once` прошли. Worker выполняет встроенный `system.noop`. |
 | M01.06 | done | Миграция `0004`, потоковая загрузка с лимитом, атомарная публикация, SHA-256, ACL владельца и очистка по TTL. Pytest 11 passed, `alembic check` и Ruff прошли. При неоднозначном сбое commit возможно появление файла без записи. |
 | M01.07 | done | React/TypeScript/Vite, вход, выход, темы и состояние реального API. Biome, сборка и 3 UI-теста прошли. Chrome подтвердил вход, readiness PostgreSQL, мобильный экран и выход с CSRF. |
+| M01.08 | done | Compose, отдельная миграция, healthchecks, локальные volumes и лимиты. `docker compose config --quiet` прошёл, локальный Docker daemon недоступен. На отдельном PostgreSQL прошли 11 тестов, Alembic и worker healthcheck. Ruff, mypy, Biome, TypeScript, сборка и 3 UI-теста прошли. |
 
-Следующий ID — `M01.08`.
+Рабочий запуск через локальные FastAPI, PostgreSQL и Vite подтверждён в M01.07. Контейнерный сценарий проверяет отдельный job в [AgentCore CI](https://github.com/Ilia4/agentcore/actions/workflows/ci.yml).
+
+Следующий ID — `M02.01`.

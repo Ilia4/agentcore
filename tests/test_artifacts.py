@@ -35,7 +35,11 @@ def _sign_in(client: TestClient, username: str) -> dict[str, str]:
 def test_artifact_limits_owner_and_retention(migrated_db: SecretStr, tmp_path: Path) -> None:
     database = Database(migrated_db)
     with database.session.begin() as db:
-        for user, role in (("synthetic-owner", "viewer"), ("synthetic-other", "admin")):
+        for user, role in (
+            ("synthetic-owner", "reviewer"),
+            ("synthetic-other", "admin"),
+            ("synthetic-viewer", "viewer"),
+        ):
             db.add(
                 User(
                     username=user,
@@ -76,6 +80,9 @@ def test_artifact_limits_owner_and_retention(migrated_db: SecretStr, tmp_path: P
             _sign_in(other, "synthetic-other")
             assert other.get(metadata_url).status_code == 404
             assert other.get(download_url).status_code == 404
+        with TestClient(app) as viewer:
+            viewer_headers = _sign_in(viewer, "synthetic-viewer")
+            assert viewer.post(URL, content=content, headers=viewer_headers).status_code == 403
 
         with database.session.begin() as db:
             db.execute(

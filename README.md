@@ -13,6 +13,22 @@ AgentCore is a platform for collecting and reusing verified tools across indepen
 | `infra` | Local infrastructure and migration support. |
 | `docs` | Specification, decisions, operational guidance and progress. |
 
+## Local launch with Docker Compose
+
+1. Copy `.env.example` to `.env`. Set `AGENTCORE_POSTGRES_PASSWORD` to a new URL-safe local password. Set `AGENTCORE_DATABASE_URL` to `postgresql+psycopg://agentcore:<local-password>@db:5432/agentcore` using the same password. Leave `AGENTCORE_ENVIRONMENT=development` for the HTTP loopback stack.
+2. From the repository root, validate the configuration, start the stack, then create the first administrator.
+
+   ```text
+   docker compose config --quiet
+   docker compose up --build --wait
+   docker compose exec api python -m agentcore.identity.bootstrap admin
+   ```
+
+3. Open [AgentCore](http://127.0.0.1:8080) and sign in. To verify the API separately, open [liveness](http://127.0.0.1:8080/health/live) and [readiness](http://127.0.0.1:8080/health/ready). Use the configured UI port if you changed it.
+4. Stop the local stack with `docker compose down`. The named volumes retain PostgreSQL rows and artifacts.
+
+The migration service runs separately and completes before the API and worker start. If Docker is unavailable, the [native database and API](#database), [worker](#worker) and [Vite](#web-ui) commands provide the same core functionality on a dedicated local PostgreSQL instance.
+
 ## Development setup
 
 Use Python 3.12–3.14, [uv](https://docs.astral.sh/uv/getting-started/installation/), and Node.js 22. Run these commands from the repository root.
@@ -21,6 +37,7 @@ Use Python 3.12–3.14, [uv](https://docs.astral.sh/uv/getting-started/installat
 uv sync --locked
 uv run ruff check
 uv run ruff format --check
+uv run mypy
 uv run pytest
 cd frontend
 npm ci
@@ -69,7 +86,7 @@ Use `--once` to poll once. Job enqueueing is internal in M01. The worker claims 
 
 ## Artifacts
 
-Authenticated UI users send raw bytes to `POST /api/v1/artifacts` with a supported Content-Type and CSRF header. The API generates the UUID, computes SHA-256, applies the size limit and publishes the file atomically within the private storage directory. Only the owner can retrieve its metadata and download content. The directory must be writable only by the service account. Expired artifacts cease to be accessible. To remove an expired batch, run:
+Administrators and reviewers send raw bytes to `POST /api/v1/artifacts` with a supported Content-Type and CSRF header. The API generates the UUID, computes SHA-256, applies the size limit and publishes the file atomically within the private storage directory. Only the owner can retrieve its metadata and download content. The directory must be writable only by the service account. Expired artifacts cease to be accessible. To remove an expired batch, run:
 
 ```text
 uv run --env-file .env python -m agentcore.artifacts.cleanup --limit 100
@@ -89,3 +106,7 @@ npm run dev
 Open the loopback address printed by Vite. Its default API target is `http://127.0.0.1:8000`. Set `AGENTCORE_DEV_API` for the Vite process if you choose another local API port. The interface reads service status directly from the API and uses the same-origin proxy for its session cookie.
 
 Run `npm run check`, `npm run test`, and `npm run build` from `frontend/` to validate changes.
+
+## Verification
+
+With `AGENTCORE_TEST_DATABASE_URL` set, the backend suite exercises fresh migrations, existing records, readiness, authorization, lease recovery and artifact ownership against PostgreSQL. `npm run test` exercises the browser UI with explicitly synthetic API fixtures. The [GitHub Actions workflow](.github/workflows/ci.yml) runs both suites, Python and TypeScript checks, a frontend build and a separate Compose smoke check. The local Compose stack is intended for trusted AgentCore components and synthetic test inputs.

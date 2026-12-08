@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
@@ -14,7 +14,7 @@ from agentcore.artifacts.models import Artifact
 from agentcore.artifacts.storage import ArtifactStore, SizeLimitExceeded
 from agentcore.config import Settings
 from agentcore.db.dependencies import DbSession
-from agentcore.identity.sessions import Authenticated, CsrfProtected
+from agentcore.identity.sessions import Authenticated, CsrfProtected, require_roles
 
 router = APIRouter(prefix="/api/v1/artifacts", tags=["artifacts"])
 ACCEPTED_TYPES = frozenset(
@@ -40,7 +40,7 @@ class ArtifactInfo(BaseModel):
     expires_at: datetime
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(require_roles("admin", "reviewer"))])
 async def upload(
     request: Request, response: Response, principal: CsrfProtected, db: DbSession
 ) -> ArtifactInfo:

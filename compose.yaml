@@ -1,0 +1,90 @@
+name: agentcore
+
+x-backend: &backend
+  image: agentcore-backend:local
+  build:
+    context: .
+    dockerfile: infra/backend.Dockerfile
+  environment:
+    AGENTCORE_DATABASE_URL: ${AGENTCORE_DATABASE_URL:?Set AGENTCORE_DATABASE_URL}
+    AGENTCORE_ENVIRONMENT: ${AGENTCORE_ENVIRONMENT:-development}
+    AGENTCORE_LOG_LEVEL: ${AGENTCORE_LOG_LEVEL:-INFO}
+    AGENTCORE_SESSION_LIFETIME_SECONDS: ${AGENTCORE_SESSION_LIFETIME_SECONDS:-28800}
+    AGENTCORE_ARTIFACTS_DIR: /var/lib/agentcore/artifacts
+    AGENTCORE_ARTIFACT_MAX_BYTES: ${AGENTCORE_ARTIFACT_MAX_BYTES:-8388608}
+    AGENTCORE_ARTIFACT_RETENTION_HOURS: ${AGENTCORE_ARTIFACT_RETENTION_HOURS:-336}
+  cpus: 1.0
+  mem_limit: 512m
+
+services:
+  db:
+    image: postgres:18.4
+    environment:
+      POSTGRES_DB: agentcore
+      POSTGRES_USER: agentcore
+      POSTGRES_PASSWORD: ${AGENTCORE_POSTGRES_PASSWORD:?Set AGENTCORE_POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "agentcore", "-d", "agentcore"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    cpus: 1.0
+    mem_limit: 512m
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    command:
+      ["uvicorn", "agentcore.main:create_app", "--factory", "--host", "0.0.0.0", "--no-access-log"]
+    volumes:
+      - artifacts:/var/lib/agentcore/artifacts
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/ready', timeout=3).close()"]
+      interval: 4s
+      timeout: 4s
+      retries: 15
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "agentcore.jobs.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-m", "agentcore.jobs.worker", "--healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  ui:
+    build:
+      context: .
+      dockerfile: infra/frontend.Dockerfile
+    ports:
+      - "127.0.0.1:${AGENTCORE_UI_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/health/live"]
+      interval: 4s
+      timeout: 4s
+      retries: 15
+    cpus: 0.5
+    mem_limit: 128m
+
+volumes:
+  pgdata:
+  artifacts:

@@ -69,13 +69,19 @@ def run_one(database: Database) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the AgentCore background worker.")
-    parser.add_argument("--once", action="store_true", help="Claim at most one job and exit.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--once", action="store_true", help="Claim at most one job and exit.")
+    mode.add_argument(
+        "--healthcheck", action="store_true", help="Check the database without claiming a job."
+    )
     args = parser.parse_args()
     configured = Settings().database_url
     if configured is None:
         parser.exit(2, "Set AGENTCORE_DATABASE_URL.\n")
     database = Database(configured)
     try:
+        if args.healthcheck:
+            raise SystemExit(0 if database.is_ready() else 1)
         while True:
             try:
                 worked = run_one(database)
