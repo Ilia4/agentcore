@@ -60,4 +60,10 @@
 | M04.05 | done | Три ручных пакета и CLI с allowlist SHA-256. 29 тестов функций и 64 backend теста прошли локально, symlink проверяет Linux CI. |
 | M04.06 | done | Каталог и восемь вкладок, подтверждение disable/rollback, OpenAPI и примеры. 64 backend + 29 тестов функций + 9 UI. Chrome подтвердил работу на локальной PostgreSQL. Compose config прошёл, локальный Docker daemon недоступен. |
 
-Следующий ID — `M05.01` после приёмки M04.
+## M05. Compute Engine
+
+| ID | Статус | Проверки |
+|---|---|---|
+| M05.01 | done | Точный execute, очередь и квитанция, идемпотентность, ACL, история и отмена. Worker подключается в M05.04. Проверены pytest, Alembic и mypy. |
+
+Следующий ID — `M05.02`.

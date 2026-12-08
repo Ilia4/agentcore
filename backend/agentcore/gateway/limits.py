@@ -44,8 +44,10 @@ def install_gateway_body_limit(app: FastAPI) -> None:
         path = request.url.path.rstrip("/")
         scripts = path == "/api/v1/scripts"
         package = path == "/api/v1/admin/tools/drafts"
+        execution = path.startswith("/api/v1/tools/") and path.endswith("/execute")
         if request.method == "POST" and (
             scripts
+            or execution
             or path.startswith("/api/v1/admin/tools/")
             or path
             in {
@@ -55,10 +57,18 @@ def install_gateway_body_limit(app: FastAPI) -> None:
                 "/api/v1/tools/search",
             }
         ):
-            limit = 1280 * 1024 if package else (128 * 1024 if scripts else GATEWAY_BODY_LIMIT)
-            if (scripts or package) and request.headers.get("content-type", "").split(";")[
-                0
-            ].strip().lower() != "application/json":
+            limit = (
+                1280 * 1024
+                if package
+                else 800 * 1024
+                if execution
+                else 128 * 1024
+                if scripts
+                else GATEWAY_BODY_LIMIT
+            )
+            if (scripts or package or execution) and request.headers.get("content-type", "").split(
+                ";"
+            )[0].strip().lower() != "application/json":
                 return error_response(
                     request, 415, "unsupported_media_type", "Use application/json."
                 )
@@ -69,7 +79,7 @@ def install_gateway_body_limit(app: FastAPI) -> None:
                         request, 413, "payload_too_large", "Gateway payload limit exceeded."
                     )
                 body.extend(chunk)
-            if scripts or package:
+            if scripts or package or execution:
                 try:
                     body.decode("utf-8")
                 except UnicodeError:

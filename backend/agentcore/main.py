@@ -8,6 +8,7 @@ from agentcore.api.observability import install_observability
 from agentcore.api.routes import api_v1, health_routes
 from agentcore.artifacts.routes import router as artifact_router
 from agentcore.artifacts.storage import ArtifactStore
+from agentcore.compute.routes import router as compute_router
 from agentcore.config import Settings
 from agentcore.db.connection import Database
 from agentcore.gateway.limits import install_gateway_body_limit
@@ -49,4 +50,5 @@ def create_app(
     app.include_router(script_router)
     app.include_router(registry_search_router)
     app.include_router(registry_router)
+    app.include_router(compute_router)
     return app

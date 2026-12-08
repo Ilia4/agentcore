@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agentcore.artifacts.models import Artifact
+from agentcore.compute.models import ToolExecution
 from agentcore.db.base import Base
 from agentcore.gateway.limits import GatewayRate
 from agentcore.gateway.models import AgentKey, Invitation
@@ -43,6 +44,7 @@ __all__ = [
     "SkillPackage",
     "SkillPermission",
     "SkillVersion",
+    "ToolExecution",
     "SessionUsageSnapshot",
     "UiSession",
     "User",
