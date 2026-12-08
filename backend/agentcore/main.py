@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -8,6 +8,7 @@ from agentcore.api.observability import install_observability
 from agentcore.api.routes import api_v1, health_routes
 from agentcore.config import Settings
 from agentcore.db.connection import Database
+from agentcore.identity.routes import router as auth_router
 
 
 def create_app(
@@ -17,7 +18,7 @@ def create_app(
     database = Database(settings.database_url) if settings.database_url is not None else None
 
     @asynccontextmanager
-    async def lifespan(_app: FastAPI):
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
@@ -33,4 +34,5 @@ def create_app(
         is_ready = database.is_ready
     app.include_router(health_routes(is_ready))
     app.include_router(api_v1)
+    app.include_router(auth_router)
     return app

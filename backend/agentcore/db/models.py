@@ -7,10 +7,10 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agentcore.db.base import Base
-from agentcore.identity.models import Role, User
+from agentcore.identity.models import Role, UiSession, User
 from agentcore.jobs.models import Job
 
-__all__ = ["Agent", "AuditLog", "Base", "Event", "Job", "Role", "Setting", "User"]
+__all__ = ["Agent", "AuditLog", "Base", "Event", "Job", "Role", "Setting", "UiSession", "User"]
 
 
 class Agent(Base):

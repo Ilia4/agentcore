@@ -48,3 +48,13 @@ uv run --env-file .env uvicorn agentcore.main:create_app --factory --host 127.0.
 ```
 
 Integration tests require a dedicated PostgreSQL database with a name ending in `_test`. Set `AGENTCORE_TEST_DATABASE_URL` to that database. Tests create and remove independent synthetic schemas. Database-dependent checks are reported as skipped when that variable is absent.
+
+## Internal administrator
+
+After migrations, run the bootstrap command in an interactive terminal. It prompts twice with echo disabled and refuses to create another administrator once one exists.
+
+```text
+uv run --env-file .env python -m agentcore.identity.bootstrap admin
+```
+
+The UI session API accepts internal accounts. Use HTTPS with `AGENTCORE_ENVIRONMENT=production` for Secure cookies. Sign-in requires the `X-AgentCore-Request: 1` header. Authenticated mutations require the CSRF token from the companion cookie in `X-CSRF-Token`.
