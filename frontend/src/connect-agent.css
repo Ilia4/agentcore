@@ -1,0 +1,90 @@
+.connect-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.connect-panel form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.connect-fields,
+.connect-scopes,
+.connect-agent-list,
+.connect-keys {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.connect-fields {
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+}
+
+.connect-fields label,
+.connect-receipt label {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.connect-panel :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+  padding: 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  color: var(--text);
+  background: var(--panel);
+  font: inherit;
+}
+
+.connect-panel .connect-scopes {
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  padding: 0.75rem 0;
+}
+
+.connect-scopes legend {
+  margin-top: 0.65rem;
+  padding: 0;
+  color: var(--muted);
+}
+
+.connect-scopes label,
+.connect-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.connect-keys,
+.connect-agent-list {
+  list-style: none;
+  padding: 0;
+}
+
+.connect-keys li,
+.connect-details {
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  padding: 0.75rem;
+}
+
+.connect-details {
+  margin-top: 0.4rem;
+}
+
+.connect-keys li {
+  display: grid;
+  gap: 0.3rem;
+}
+
+@media (max-width: 790px) {
+  .connect-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -6,6 +6,8 @@
 *.key
 *.pfx
 *.p12
+*.credential
+.credential-*
 .ssh/
 
 # Private records and workspace output

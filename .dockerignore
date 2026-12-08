@@ -4,6 +4,8 @@
 !uv.lock
 !backend/
 !backend/**
+!connector/
+!connector/**
 !frontend/
 !frontend/**
 !infra/
@@ -17,5 +19,7 @@
 **/*.log
 **/*.pem
 **/*.key
+**/*.credential
+**/.credential-*
 **/*.sqlite*
 **/*.db*

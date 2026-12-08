@@ -38,7 +38,7 @@ export async function request(
   init?: RequestInit,
 ): Promise<Response> {
   const headers = new Headers(init?.headers);
-  headers.set("Accept", "application/json");
+  if (!headers.has("Accept")) headers.set("Accept", "application/json");
   const response = await fetch(path, {
     ...init,
     headers,

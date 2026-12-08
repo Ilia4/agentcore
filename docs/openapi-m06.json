@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "ActiveOwner": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username"
+        ],
+        "title": "ActiveOwner",
+        "type": "object"
+      },
       "AgentPage": {
         "properties": {
           "items": {
@@ -3833,6 +3852,31 @@
         ]
       }
     },
+    "/api/v1/admin/agent-owners": {
+      "get": {
+        "operationId": "agent_owners_api_v1_admin_agent_owners_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActiveOwner"
+                  },
+                  "title": "Response Agent Owners Api V1 Admin Agent Owners Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Agent Owners",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
     "/api/v1/admin/agents": {
       "get": {
         "operationId": "list_agents_api_v1_admin_agents_get",
@@ -4155,6 +4199,28 @@
           }
         },
         "summary": "Set Status",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
+    "/api/v1/admin/connector-package": {
+      "get": {
+        "operationId": "connector_package_api_v1_admin_connector_package_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Connector Package",
         "tags": [
           "agents"
         ]

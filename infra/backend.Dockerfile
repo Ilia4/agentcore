@@ -5,8 +5,10 @@ WORKDIR /app
 ENV PATH="/app/.venv/bin:${PATH}" PYTHONUNBUFFERED=1
 COPY pyproject.toml uv.lock alembic.ini ./
 COPY backend ./backend
+COPY connector ./connector
 COPY infra/migrations ./infra/migrations
 RUN uv sync --locked --no-dev --no-editable \
+    && python -m connector.distribution \
     && groupadd --system agentcore \
     && useradd --system --gid agentcore --no-create-home agentcore \
     && install -d -m 0700 -o agentcore -g agentcore /var/lib/agentcore/artifacts

@@ -9,6 +9,7 @@ import {
   signInError,
   signOut,
 } from "./api";
+import { ConnectAgentPage } from "./connect-agent";
 import { PlaygroundPage } from "./playground";
 import { ScriptsPage } from "./scripts";
 import { SkillsPage } from "./skills";
@@ -264,6 +265,7 @@ const sections = [
   ["#scripts", "Scripts"],
   ["#skills", "Skills"],
   ["#playground", "Playground"],
+  ["#connect-agent", "Connect Agent"],
 ] as const;
 
 function currentHash() {
@@ -345,17 +347,22 @@ export function App() {
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Основное меню">
-          {sections.map(([hash, label]) => (
-            <a
-              key={hash}
-              className={section === hash ? "nav-active" : "nav-link"}
-              href={hash}
-              aria-current={section === hash ? "page" : undefined}
-            >
-              <span className="nav-icon" />
-              {label}
-            </a>
-          ))}
+          {sections
+            .filter(
+              ([path]) =>
+                path !== "#connect-agent" || identity.value?.role === "admin",
+            )
+            .map(([hash, label]) => (
+              <a
+                key={hash}
+                className={section === hash ? "nav-active" : "nav-link"}
+                href={hash}
+                aria-current={section === hash ? "page" : undefined}
+              >
+                <span className="nav-icon" />
+                {label}
+              </a>
+            ))}
         </nav>
         <div className="account">
           <span className="account-name">{identity.value.username}</span>
@@ -378,7 +385,9 @@ export function App() {
           )}
         </div>
       </aside>
-      {section === "#skills" ? (
+      {section === "#connect-agent" && identity.value.role === "admin" ? (
+        <ConnectAgentPage profile={identity.value} />
+      ) : section === "#skills" ? (
         <SkillsPage actorRole={identity.value.role} />
       ) : section === "#scripts" ? (
         <ScriptsPage />

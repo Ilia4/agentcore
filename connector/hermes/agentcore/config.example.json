@@ -1,0 +1,9 @@
+{
+  "origin": "http://127.0.0.1:8000",
+  "synthetic_loopback_port": 17984,
+  "credential_file": "agent.credential",
+  "staging": "staging",
+  "approvals": "approvals",
+  "collection_mode": "disabled",
+  "telemetry_enabled": false
+}

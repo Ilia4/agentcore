@@ -25,3 +25,4 @@ class Settings(BaseSettings):
     execution_parallel: int = Field(default=2, ge=1, le=8)
     execution_agent_queue: int = Field(default=8, ge=1, le=100)
     execution_project_queue: int = Field(default=24, ge=1, le=200)
+    connector_archive: Path = Path("dist/agentcore-connector-0.1.0.zip")

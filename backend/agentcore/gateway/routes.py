@@ -1,8 +1,9 @@
 from datetime import UTC, datetime
+from hashlib import sha256
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
@@ -54,6 +55,11 @@ class InvitationOutput(BaseModel):
     expires_at: datetime
     project_slug: str
     scopes: list[str]
+
+
+class ActiveOwner(BaseModel):
+    id: UUID
+    username: str
 
 
 class EnrollInput(BaseModel):
@@ -145,6 +151,47 @@ def _admin_write(principal: CsrfProtected) -> Principal:
 
 AdminRead = Annotated[Principal, Depends(_admin_read)]
 AdminWrite = Annotated[Principal, Depends(_admin_write)]
+
+
+@router.get("/admin/agent-owners")
+def agent_owners(admin: AdminRead, db: DbSession, response: Response) -> list[ActiveOwner]:
+    response.headers["Cache-Control"] = "no-store"
+    users = db.execute(
+        select(User.id, User.username)
+        .where(User.is_active.is_(True))
+        .order_by(User.username)
+        .limit(100)
+    )
+    return [ActiveOwner(id=user.id, username=user.username) for user in users]
+
+
+@router.get(
+    "/admin/connector-package",
+    response_class=Response,
+    responses={
+        200: {"content": {"application/zip": {"schema": {"type": "string", "format": "binary"}}}}
+    },
+)
+def connector_package(admin: AdminRead, request: Request) -> Response:
+    archive = request.app.state.settings.connector_archive
+    try:
+        with archive.open("rb") as stream:
+            data = stream.read(1024 * 1024 + 1)
+            if not data.startswith(b"PK\x03\x04") or len(data) > 1024 * 1024:
+                raise OSError
+    except OSError:
+        raise ApiError(
+            503, "connector_package_unavailable", "Connector package is unavailable."
+        ) from None
+    return Response(
+        data,
+        media_type="application/zip",
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": 'attachment; filename="agentcore-connector-0.1.0.zip"',
+            "X-Connector-SHA256": sha256(data).hexdigest(),
+        },
+    )
 
 
 def agent_auth(
