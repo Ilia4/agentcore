@@ -9,7 +9,12 @@ from sqlalchemy import func, select
 from agentcore.api.errors import ApiError
 from agentcore.db.dependencies import DbSession
 from agentcore.db.models import Agent, AuditLog
-from agentcore.gateway.events import EventContract, store_event
+from agentcore.gateway.events import (
+    EventContract,
+    ModelUsageEvent,
+    SessionUsageEvent,
+    store_event,
+)
 from agentcore.gateway.keys import (
     AgentPrincipal,
     authenticate_agent,
@@ -22,6 +27,7 @@ from agentcore.gateway.keys import (
 from agentcore.gateway.limits import rate_limit
 from agentcore.gateway.models import Invitation
 from agentcore.gateway.registry import create_invitation, redeem_invitation
+from agentcore.gateway.usage import store_usage
 from agentcore.identity.models import User
 from agentcore.identity.sessions import Authenticated, CsrfProtected, Principal
 
@@ -99,6 +105,7 @@ class EventAccepted(BaseModel):
     event_id: UUID
     duplicate: bool
     received_at: datetime
+    usage_duplicate: bool | None = None
 
 
 def _view(agent: Agent) -> AgentView:
@@ -222,6 +229,9 @@ def ingest_event(
     require_scope(principal, "events:write")
     rate_limit(db, subject=str(principal.agent.id), action="events", maximum=120)
     stored, inserted = store_event(db, agent=principal.agent, event=body)
+    usage_duplicate = None
+    if isinstance(body, (ModelUsageEvent, SessionUsageEvent)):
+        usage_duplicate = not store_usage(db, agent=principal.agent, event=body, row=stored)
     db.commit()
     response.status_code = 201 if inserted else 200
     return EventAccepted(
@@ -229,6 +239,7 @@ def ingest_event(
         event_id=stored.event_id,
         duplicate=not inserted,
         received_at=stored.received_at,
+        usage_duplicate=usage_duplicate,
     )
 
 

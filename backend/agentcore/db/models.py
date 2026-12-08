@@ -10,6 +10,7 @@ from agentcore.artifacts.models import Artifact
 from agentcore.db.base import Base
 from agentcore.gateway.limits import GatewayRate
 from agentcore.gateway.models import AgentKey, Invitation
+from agentcore.gateway.usage_models import ModelCall, SessionUsageSnapshot
 from agentcore.identity.models import Role, UiSession, User
 from agentcore.jobs.models import Job
 
@@ -23,8 +24,10 @@ __all__ = [
     "GatewayRate",
     "Job",
     "Invitation",
+    "ModelCall",
     "Role",
     "Setting",
+    "SessionUsageSnapshot",
     "UiSession",
     "User",
 ]

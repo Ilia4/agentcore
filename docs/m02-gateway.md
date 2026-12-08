@@ -61,7 +61,7 @@ heartbeat и events. PostgreSQL-лимит — 30 попыток регистр�
 
 `POST /api/v1/events` принимает только `schema_version: 1` и один из типов
 `task.started`, `task.completed`, `script.completed`, `tool.searched`,
-`tool.executed`, `model.usage`, `connector.error`. Общий envelope содержит UUID
+`tool.executed`, `model.usage`, `model.session_usage`, `connector.error`. Общий envelope содержит UUID
 `event_id`, UTC `occurred_at`, необязательные `task_id`, `run_id`, `trace_id`,
 `parent_id` и типизированный `payload`. Для task-событий `task_id` обязателен.
 Время принимается от семи дней назад до пяти минут вперёд; ID родителя не может
@@ -82,3 +82,33 @@ envelope. Уникальность `(agent_id,event_id)` даёт 201 для п�
 `agent.event_accepted` создаётся один раз; API не предоставляет изменение
 или удаление событий. Два агента могут использовать одинаковый `event_id`
 независимо друг от друга.
+
+## Usage (M02.05)
+
+`model.usage` описывает **один** вызов модели. Требуются `model_call_id`,
+`provider`, `model`, `usage_source` и `usage_status`; опциональны версия модели,
+числа `input_tokens`, `output_tokens`, `total_tokens`, `cached_input_tokens`,
+`reasoning_tokens`, `duration_ms`. В envelope сохраняются подтверждённые
+`task_id` и `run_id`. Серверные `agent_id` и проект берутся из авторизации.
+Семантика cached input и reasoning задаётся `included_in_input`/
+`included_in_output`, `additional` или `unknown`: вложенные счётчики нельзя
+слепо прибавлять к основным. `usage_status` — `actual`, `estimated` или `unknown`.
+При `unknown` все счётчики равны `null`; известный usage требует хотя бы один
+счётчик. Ноль допустим только как полученное явное значение. Стоимость имеет
+`cost_status` `billed`/`estimated`/`unknown`; известная требует точной
+Decimal-суммы и трёхбуквенной валюты, неизвестная хранит оба значения как `null`.
+Суммы разных валют не объединяются.
+
+В `model_calls` запись уникальна по `(agent_id,usage_source,model_call_id)` и
+является источником истины для будущей аналитики M11. Новый `event_id` с тем же
+вызовом и теми же данными создаёт квитанцию события, но не второй model call;
+изменённые данные дают 409 и откат квитанции. Повтор того же `event_id` тоже
+не меняет сумму токенов. Ответ события содержит `usage_duplicate`.
+
+`model.session_usage` содержит накопительный снимок отдельной сессии, `session_id`,
+`generation` после reset и `snapshot_sequence`. Он хранится отдельно в
+`session_usage_snapshots`, с собственным уникальным ключом. Снимки не суммируются
+с вызовами и друг с другом; будущий отчёт может выбрать последний снимок
+поколения, пометив неизвестную полноту охвата. Если OpenClaw предоставляет
+только session-level usage, Connector обязан передать именно этот тип и не
+приписывать его отдельной задаче без подтверждённой корреляции.

@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from hashlib import sha256
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -71,13 +72,55 @@ class ToolExecuted(Contract):
     duration_ms: int | None = Field(default=None, ge=0, le=86_400_000)
 
 
-class ModelUsage(Contract):
+class UsageDetails(Contract):
+    input_tokens: int | None = Field(default=None, ge=0, le=1_000_000_000_000)
+    output_tokens: int | None = Field(default=None, ge=0, le=1_000_000_000_000)
+    total_tokens: int | None = Field(default=None, ge=0, le=1_000_000_000_000)
+    cached_input_tokens: int | None = Field(default=None, ge=0, le=1_000_000_000_000)
+    reasoning_tokens: int | None = Field(default=None, ge=0, le=1_000_000_000_000)
+    cached_input_semantics: Literal["included_in_input", "additional", "unknown"] = "unknown"
+    reasoning_semantics: Literal["included_in_output", "additional", "unknown"] = "unknown"
+    usage_status: Literal["actual", "estimated", "unknown"]
+    usage_source: str = Field(min_length=1, max_length=96, pattern=r"^[A-Za-z0-9._:-]+$")
+    cost_status: Literal["billed", "estimated", "unknown"] = "unknown"
+    cost_amount: Decimal | None = Field(default=None, ge=0, max_digits=18, decimal_places=6)
+    currency: str | None = Field(default=None, min_length=3, max_length=3, pattern=r"^[A-Z]{3}$")
+    duration_ms: int | None = Field(default=None, ge=0, le=86_400_000)
+
+    @model_validator(mode="after")
+    def validate_cost(self):
+        counts = (
+            self.input_tokens,
+            self.output_tokens,
+            self.total_tokens,
+            self.cached_input_tokens,
+            self.reasoning_tokens,
+        )
+        if self.usage_status == "unknown" and any(value is not None for value in counts):
+            raise ValueError("Unknown usage must have null token counts.")
+        if self.usage_status != "unknown" and all(value is None for value in counts):
+            raise ValueError("Known usage needs at least one token count.")
+        if self.cost_status == "unknown":
+            if self.cost_amount is not None or self.currency is not None:
+                raise ValueError("Unknown cost must have null amount and currency.")
+        elif self.cost_amount is None or self.currency is None:
+            raise ValueError("Known cost needs amount and currency.")
+        return self
+
+
+class ModelUsage(UsageDetails):
     model_call_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
     provider: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
     model: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
-    input_tokens: int | None = Field(default=None, ge=0)
-    output_tokens: int | None = Field(default=None, ge=0)
-    total_tokens: int | None = Field(default=None, ge=0)
+    model_version: str | None = Field(default=None, max_length=80, pattern=r"^[A-Za-z0-9._+-]+$")
+
+
+class SessionUsage(UsageDetails):
+    session_id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
+    generation: int = Field(ge=0, le=2_147_483_647)
+    snapshot_sequence: int = Field(ge=0, le=2_147_483_647)
+    provider: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
+    model: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9._:-]+$")
 
 
 class ConnectorError(Contract):
@@ -119,6 +162,11 @@ class ModelUsageEvent(EventBase):
     payload: ModelUsage
 
 
+class SessionUsageEvent(EventBase):
+    type: Literal["model.session_usage"]
+    payload: SessionUsage
+
+
 class ConnectorErrorEvent(EventBase):
     type: Literal["connector.error"]
     payload: ConnectorError
@@ -131,6 +179,7 @@ EventContract = Annotated[
     | ToolSearchedEvent
     | ToolExecutedEvent
     | ModelUsageEvent
+    | SessionUsageEvent
     | ConnectorErrorEvent,
     Field(discriminator="type"),
 ]
