@@ -88,3 +88,38 @@ def test_worker_and_deadline(migrated_db: SecretStr) -> None:
         assert (bad_job := db.get(Job, failing)) is not None and bad_job.status == "failed"
         assert bad_job.attempts == 2 and late_job.attempts == 0
     database.engine.dispose()
+
+
+def test_same_idempotency_key_isolated_by_owner(migrated_db: SecretStr) -> None:
+    database = Database(migrated_db)
+    deadline = datetime.now(UTC) + timedelta(minutes=2)
+    with database.session.begin() as db:
+        first = enqueue(
+            db,
+            kind="system.noop",
+            payload={},
+            idempotency_key="same",
+            deadline_at=deadline,
+            owner_scope="agent:first",
+        )
+        second = enqueue(
+            db,
+            kind="system.noop",
+            payload={},
+            idempotency_key="same",
+            deadline_at=deadline,
+            owner_scope="agent:second",
+        )
+        assert first != second
+        assert (
+            enqueue(
+                db,
+                kind="system.noop",
+                payload={},
+                idempotency_key="same",
+                deadline_at=deadline,
+                owner_scope="agent:first",
+            )
+            == first
+        )
+    database.engine.dispose()

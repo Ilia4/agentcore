@@ -31,11 +31,14 @@ def enqueue(
     deadline_at: datetime,
     max_attempts: int = 3,
     timeout_seconds: int = 30,
+    owner_scope: str = "platform",
 ) -> UUID:
     if not 1 <= len(kind) <= 64 or not 1 <= len(idempotency_key) <= 128:
         raise ValueError("Invalid job kind or idempotency key.")
     if not 1 <= max_attempts <= 10 or not 1 <= timeout_seconds <= 300:
         raise ValueError("Job limits are outside their supported range.")
+    if not 1 <= len(owner_scope) <= 128:
+        raise ValueError("Job owner scope is invalid.")
     if deadline_at.utcoffset() is None:
         raise ValueError("Use a timezone-aware job deadline.")
 
@@ -43,16 +46,21 @@ def enqueue(
         kind=kind,
         payload=payload,
         idempotency_key=idempotency_key,
+        owner_scope=owner_scope,
         deadline_at=deadline_at,
         max_attempts=max_attempts,
         timeout_seconds=timeout_seconds,
     )
     new_id = db.scalar(
-        candidate.on_conflict_do_nothing(index_elements=["idempotency_key"]).returning(Job.id)
+        candidate.on_conflict_do_nothing(
+            index_elements=["owner_scope", "idempotency_key"]
+        ).returning(Job.id)
     )
     if new_id is not None:
         return new_id
-    existing = db.scalar(select(Job).where(Job.idempotency_key == idempotency_key))
+    existing = db.scalar(
+        select(Job).where(Job.owner_scope == owner_scope, Job.idempotency_key == idempotency_key)
+    )
     if existing is None or (
         existing.kind,
         existing.payload,
