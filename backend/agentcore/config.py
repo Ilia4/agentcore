@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
     session_lifetime_seconds: int = Field(default=28800, ge=300, le=86400)
     registration_mode: Literal["closed", "approval_required", "invite_only"] = "closed"
+    telegram_enabled: bool = False
+    telegram_bot_token: SecretStr | None = None
+    telegram_admin_user_id: int | None = Field(default=None, gt=0)
+    telegram_admin_chat_id: int | None = Field(default=None, gt=0)
+    telegram_site_origin: str = ""
     artifacts_dir: Path = Path("artifacts")
     artifact_max_bytes: int = Field(default=8 * 1024 * 1024, ge=1, le=64 * 1024 * 1024)
     artifact_retention_hours: int = Field(default=336, ge=1, le=8760)

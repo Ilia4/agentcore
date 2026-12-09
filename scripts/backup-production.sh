@@ -17,7 +17,7 @@ running=$("$compose" ps --status running --services)
 restart_services() {
     status=$?
     trap - EXIT
-    for service in worker api; do
+    for service in worker api telegram; do
         if printf '%s\n' "$running" | grep -Fxq "$service"; then
             "$compose" start "$service" >&2 || status=1
         fi
@@ -27,7 +27,7 @@ restart_services() {
 trap restart_services EXIT
 trap 'exit 1' HUP INT TERM
 
-for service in api worker; do
+for service in api worker telegram; do
     if printf '%s\n' "$running" | grep -Fxq "$service"; then
         "$compose" stop "$service" >&2
     fi

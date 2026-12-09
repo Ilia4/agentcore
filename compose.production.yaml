@@ -85,6 +85,26 @@ services:
     mem_limit: 128m
     cpus: 0.25
 
+  telegram:
+    <<: *running
+    restart: on-failure:5
+    image: agentcore-backend:${AGENTCORE_RELEASE:?Set AGENTCORE_RELEASE to a checked commit SHA}
+    profiles: [telegram]
+    environment:
+      <<: *production-env
+      AGENTCORE_DATABASE_URL: ${AGENTCORE_DATABASE_URL:?Set AGENTCORE_DATABASE_URL}
+      AGENTCORE_TELEGRAM_ENABLED: ${AGENTCORE_TELEGRAM_ENABLED:-false}
+      AGENTCORE_TELEGRAM_BOT_TOKEN: ${AGENTCORE_TELEGRAM_BOT_TOKEN:-}
+      AGENTCORE_TELEGRAM_ADMIN_USER_ID: ${AGENTCORE_TELEGRAM_ADMIN_USER_ID:-}
+      AGENTCORE_TELEGRAM_ADMIN_CHAT_ID: ${AGENTCORE_TELEGRAM_ADMIN_CHAT_ID:-}
+      AGENTCORE_TELEGRAM_SITE_ORIGIN: ${AGENTCORE_TELEGRAM_SITE_ORIGIN:-}
+    command: ["python", "-m", "agentcore.identity.telegram_worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 96m
+    cpus: 0.2
+
   ui:
     <<: *running
     image: agentcore-ui:${AGENTCORE_RELEASE:?Set AGENTCORE_RELEASE to a checked commit SHA}

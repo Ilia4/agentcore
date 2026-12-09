@@ -32,6 +32,7 @@ from agentcore.gateway.limits import GatewayRate
 from agentcore.gateway.models import AgentConnection, AgentKey, Invitation
 from agentcore.gateway.usage_models import ModelCall, SessionUsageSnapshot
 from agentcore.identity.models import Role, UiSession, User
+from agentcore.identity.notifications import RegistrationNotice
 from agentcore.jobs.models import Job
 from agentcore.patterns.models import (
     AnalysisRun,
@@ -110,6 +111,7 @@ __all__ = [
     "ModelCall",
     "PatternExclusion",
     "Role",
+    "RegistrationNotice",
     "Script",
     "ScriptFingerprint",
     "ScriptGroup",

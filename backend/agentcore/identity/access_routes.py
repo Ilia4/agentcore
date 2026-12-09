@@ -20,6 +20,7 @@ from agentcore.identity.accounts import (
     review_registration,
 )
 from agentcore.identity.models import PasswordReset, RegistrationInvite, User
+from agentcore.identity.notifications import RegistrationNotice
 from agentcore.identity.passwords import USERNAME_PATTERN, password_hasher, verify_password
 from agentcore.identity.sessions import CsrfProtected, digest_token
 
@@ -122,6 +123,7 @@ def register(payload: Register, request: Request, db: DbSession) -> Registration
             invite.used_at = now
         user = lock_user(db, identity)
         audit(db, None, user, "registration_requested")
+        db.add(RegistrationNotice(user_id=identity, expires_at=now + timedelta(days=1)))
     db.commit()
     return RegistrationReceipt()
 
