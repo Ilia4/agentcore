@@ -2,6 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import DateTime, ForeignKey, Index, String
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agentcore.db.base import Base
@@ -24,3 +25,5 @@ class ScriptFingerprint(Base):
     normalizer: Mapped[str] = mapped_column(String(24))
     status: Mapped[str] = mapped_column(String(24))
     analyzed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    structural: Mapped[str | None] = mapped_column(String(64))
+    features: Mapped[dict | None] = mapped_column(JSONB)

@@ -60,7 +60,7 @@ def eligible(owner_id: UUID, project: str):
     )
 
 
-def record(db: Session, script: Script, exact: Exact) -> None:
+def record(db: Session, script: Script, exact: Exact, features: dict | None = None) -> None:
     values = dict(
         owner_id=script.owner_id,
         project_slug=script.project_slug,
@@ -68,7 +68,9 @@ def record(db: Session, script: Script, exact: Exact) -> None:
         sha256=exact.original,
         normalized=exact.normalized,
         normalizer=NORMALIZER,
-        status=exact.status,
+        status=features["status"] if features else exact.status,
+        structural=features.get("structural") if features else None,
+        features=features,
         analyzed_at=datetime.now(UTC),
     )
     db.execute(
