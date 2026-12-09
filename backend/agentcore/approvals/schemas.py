@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from agentcore.patterns.candidates import CandidateView
+from agentcore.registry.manifest import Manifest
 
 Digest = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
@@ -145,3 +146,15 @@ class PublicationView(BaseModel):
 class PublicationPage(BaseModel):
     items: list[PublicationView]
     total: int
+
+
+class PublicationPackageView(BaseModel):
+    digest: str
+    version_id: UUID
+    created_at: datetime
+    manifest: Manifest
+    source: str
+    previous_version: str | None
+    diff: list[str]
+    diff_truncated: bool
+    test_files: list[str]

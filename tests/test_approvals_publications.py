@@ -63,6 +63,10 @@ def test_publication_gate_and_independent_checks_remain_closed(catalog):
     assert pending["checks"]["independent_review"] is None
     assert pending["checks"]["mandatory_tests"] is None
     assert not pending["checks"]["safe_runtime"]
+    package = client.get(path + "/package").json()
+    assert package["digest"] == digest and package["version_id"] == version
+    assert "def run(parameters)" in package["source"]
+    assert package["test_files"] == ["tests/test_main.py"] and package["previous_version"] is None
     assert client.get(QUEUE, params={"project": "synthetic-other"}).json()["total"] == 0
     assert client.get(QUEUE, params={"project": PROJECT, "status": "pending"}).json()["total"] == 1
     data = publication_payload(version, digest)

@@ -217,6 +217,28 @@
         "title": "DecisionView",
         "type": "object"
       },
+      "Dependency": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 32,
+            "pattern": "^[0-9]+(?:\\.[0-9]+){1,3}$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "title": "Dependency",
+        "type": "object"
+      },
       "Economics": {
         "properties": {
           "basis": {
@@ -333,6 +355,38 @@
         "title": "Economics",
         "type": "object"
       },
+      "Example": {
+        "additionalProperties": false,
+        "properties": {
+          "input": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Input",
+            "type": "object"
+          },
+          "output": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Output",
+            "type": "object"
+          },
+          "title": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "input",
+          "output"
+        ],
+        "title": "Example",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -344,6 +398,238 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "JsonValue": {},
+      "Limits": {
+        "additionalProperties": false,
+        "properties": {
+          "cpu_millicores": {
+            "maximum": 2000.0,
+            "minimum": 100.0,
+            "title": "Cpu Millicores",
+            "type": "integer"
+          },
+          "memory_mib": {
+            "maximum": 1024.0,
+            "minimum": 32.0,
+            "title": "Memory Mib",
+            "type": "integer"
+          },
+          "timeout_ms": {
+            "maximum": 60000.0,
+            "minimum": 100.0,
+            "title": "Timeout Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cpu_millicores",
+          "memory_mib",
+          "timeout_ms"
+        ],
+        "title": "Limits",
+        "type": "object"
+      },
+      "Manifest": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Category",
+            "type": "string"
+          },
+          "contraindications": {
+            "items": {
+              "maxLength": 600,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Contraindications",
+            "type": "array"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "maxItems": 16,
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "entrypoint": {
+            "const": "main:run",
+            "title": "Entrypoint",
+            "type": "string"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/Example"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Examples",
+            "type": "array"
+          },
+          "input_schema": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "limitations": {
+            "items": {
+              "maxLength": 600,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Limitations",
+            "type": "array"
+          },
+          "machine_name": {
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Machine Name",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "null_policy": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Null Policy",
+            "type": "string"
+          },
+          "output_schema": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Output Schema",
+            "type": "object"
+          },
+          "purpose": {
+            "maxLength": 1800,
+            "minLength": 1,
+            "title": "Purpose",
+            "type": "string"
+          },
+          "required_permissions": {
+            "items": {
+              "enum": [
+                "artifacts:read",
+                "artifacts:write",
+                "network:egress"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Required Permissions",
+            "type": "array"
+          },
+          "resource_limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "rounding": {
+            "anyOf": [
+              {
+                "maxLength": 600,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rounding"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Tags",
+            "type": "array"
+          },
+          "tool_id": {
+            "pattern": "^[a-z][a-z0-9_]{1,63}$",
+            "title": "Tool Id",
+            "type": "string"
+          },
+          "units": {
+            "additionalProperties": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxProperties": 16,
+            "propertyNames": {
+              "maxLength": 128,
+              "minLength": 1
+            },
+            "title": "Units",
+            "type": "object"
+          },
+          "version": {
+            "maxLength": 64,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "tool_id",
+          "machine_name",
+          "name",
+          "version",
+          "description",
+          "purpose",
+          "category",
+          "tags",
+          "input_schema",
+          "output_schema",
+          "entrypoint",
+          "dependencies",
+          "required_permissions",
+          "resource_limits",
+          "examples",
+          "limitations",
+          "contraindications",
+          "null_policy"
+        ],
+        "title": "Manifest",
         "type": "object"
       },
       "MergeTarget": {
@@ -861,6 +1147,73 @@
           "reason"
         ],
         "title": "PublicationDecisionInput",
+        "type": "object"
+      },
+      "PublicationPackageView": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "diff": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Diff",
+            "type": "array"
+          },
+          "diff_truncated": {
+            "title": "Diff Truncated",
+            "type": "boolean"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "manifest": {
+            "$ref": "#/components/schemas/Manifest"
+          },
+          "previous_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Version"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "test_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Test Files",
+            "type": "array"
+          },
+          "version_id": {
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "version_id",
+          "created_at",
+          "manifest",
+          "source",
+          "previous_version",
+          "diff",
+          "diff_truncated",
+          "test_files"
+        ],
+        "title": "PublicationPackageView",
         "type": "object"
       },
       "PublicationPage": {
@@ -1528,6 +1881,49 @@
           }
         },
         "summary": "Post Publication Decision",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/approvals/publications/{publication_id}/package": {
+      "get": {
+        "operationId": "get_review_package_api_v1_approvals_publications__publication_id__package_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publication_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Publication Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationPackageView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Review Package",
         "tags": [
           "approvals"
         ]

@@ -138,3 +138,114 @@ export const evidenceLabels = {
   changed: "Обновлены",
   stale: "Устарели",
 };
+
+export type PublicationAction =
+  | "publish"
+  | "reject"
+  | "request_revision"
+  | "rerun_review"
+  | "rerun_tests";
+export type Publication = {
+  id: string;
+  project_slug: string;
+  proposal_id: string;
+  tool_id: string;
+  name: string;
+  version_id: string;
+  version: string;
+  status: string;
+  development_status: string;
+  requirements_revision: number;
+  evidence_version: number;
+  evidence_digest: string;
+  package_digest: string;
+  last_decision_id: string | null;
+  created_at: string;
+  checks: Record<string, boolean | null>;
+  blockers: string[];
+  history: ApprovalDecision[];
+};
+
+export type PublicationPackage = {
+  digest: string;
+  version_id: string;
+  created_at: string;
+  source: string;
+  previous_version: string | null;
+  diff: string[];
+  diff_truncated: boolean;
+  test_files: string[];
+  manifest: {
+    input_schema: Record<string, unknown>;
+    output_schema: Record<string, unknown>;
+    null_policy: string;
+    currency: string | null;
+    rounding: string | null;
+    units: Record<string, string>;
+    limitations: string[];
+    required_permissions: string[];
+    dependencies: { name: string; version: string }[];
+  };
+};
+
+export const publicationLabels: Record<string, string> = {
+  pending: "Ожидает публикации",
+  rejected: "Отклонено",
+  revision_requested: "На доработке",
+  published: "Опубликовано",
+};
+
+const publicationPath = (id: string) =>
+  `${base}/publications/${encodeURIComponent(id)}`;
+
+export function loadPublications(
+  query: URLSearchParams,
+  signal: AbortSignal,
+): Promise<{ items: Publication[]; total: number }> {
+  return request(`${base}/publications?${query}`, { signal }).then((response) =>
+    response.json(),
+  );
+}
+
+export function loadPublication(
+  id: string,
+  signal: AbortSignal,
+): Promise<Publication> {
+  return request(publicationPath(id), { signal }).then((response) =>
+    response.json(),
+  );
+}
+
+export function loadPublicationPackage(
+  id: string,
+  signal: AbortSignal,
+): Promise<PublicationPackage> {
+  return request(`${publicationPath(id)}/package`, { signal }).then(
+    (response) => response.json(),
+  );
+}
+
+export function decidePublication(
+  value: Publication,
+  action: PublicationAction,
+  reason: string,
+  comment: string | null,
+  key: string,
+): Promise<ApprovalDecision> {
+  return request(`${publicationPath(value.id)}/decisions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrfToken(),
+    },
+    body: JSON.stringify({
+      version_id: value.version_id,
+      package_digest: value.package_digest,
+      expected_decision_id: value.last_decision_id,
+      action,
+      reason,
+      comment,
+      request_key: key,
+    }),
+  }).then((response) => response.json());
+}
