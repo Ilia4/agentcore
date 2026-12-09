@@ -16,6 +16,7 @@ from agentcore.identity.bootstrap import bootstrap_admin
 from agentcore.identity.models import UiSession, User
 from agentcore.identity.passwords import password_hasher
 from agentcore.identity.sessions import CSRF_COOKIE, SESSION_COOKIE, Principal, require_roles
+from agentcore.jobs.healthcheck import healthy
 from agentcore.main import create_app
 
 SYNTHETIC_PASSWORD = "synthetic-only fixture password"
@@ -99,9 +100,12 @@ def test_role_and_session_expiry(
             )
         assert client.get(SESSION_URL).status_code == 401
     monkeypatch.setenv("AGENTCORE_DATABASE_URL", migrated_db.get_secret_value())
+    assert healthy()
     monkeypatch.setenv("AGENTCORE_ARTIFACTS_DIR", str(tmp_path))
     monkeypatch.setattr("sys.argv", ["cleanup"])
     run_cleanup()
     with database.session() as db:
         assert db.scalars(select(UiSession)).all() == []
     database.engine.dispose()
+    monkeypatch.delenv("AGENTCORE_DATABASE_URL")
+    assert not healthy()

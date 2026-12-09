@@ -57,7 +57,12 @@ services:
     environment: *production-env
     volumes:
       - artifacts:/var/lib/agentcore/artifacts
-    mem_limit: 160m
+    healthcheck:
+      test: ["CMD", "python", "-m", "agentcore.jobs.healthcheck"]
+      interval: 10s
+      timeout: 7s
+      retries: 6
+    mem_limit: 192m
     cpus: 0.4
 
   cleanup:

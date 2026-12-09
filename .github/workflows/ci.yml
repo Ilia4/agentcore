@@ -117,5 +117,12 @@ jobs:
           if-no-files-found: error
       - run: scripts/production-compose.sh ps --all
         if: always()
+      - run: |
+          scripts/production-compose.sh logs --no-color --tail=80 worker
+          id=$(scripts/production-compose.sh ps -q worker)
+          if [ -n "$id" ]; then
+            docker inspect "$id" --format '{{json .State.Health}}'
+          fi
+        if: failure()
       - run: scripts/production-compose.sh down --volumes --remove-orphans
         if: always()
