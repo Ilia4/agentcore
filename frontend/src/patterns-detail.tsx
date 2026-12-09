@@ -178,7 +178,7 @@ function SideBySide({
   );
 }
 
-function ScriptTab({ group }: { group: Detail }) {
+export function ScriptTab({ group }: { group: Detail }) {
   const [a, setA] = useState(group.scripts[0]?.id ?? "");
   const [b, setB] = useState(group.scripts[1]?.id ?? "");
   const left = group.scripts.find((item) => item.id === a);

@@ -1,0 +1,47 @@
+.approval-card {
+  display: grid;
+  gap: 0.6rem;
+  color: var(--text);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.approval-card:hover,
+.approval-card:focus-visible {
+  border-color: var(--accent);
+}
+
+.approval-detail {
+  overflow-wrap: anywhere;
+}
+
+.approval-detail .pattern-tabs [aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.approval-fields {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 0.85rem;
+}
+
+.approval-form textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 0.55rem;
+  border-radius: 0.5rem;
+}
+
+.approvals label.approval-check {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
