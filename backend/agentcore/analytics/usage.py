@@ -24,7 +24,9 @@ from agentcore.ai.models import AgentBridge, AIJob
 from agentcore.builder.models import BuildArtifact
 from agentcore.db.models import Agent, Event, ScriptRun
 from agentcore.gateway.usage_models import ModelCall, SessionUsageSnapshot
+from agentcore.pipeline.models import TesterRequest
 from agentcore.registry.models import SkillVersion
+from agentcore.reviewer.models import ReviewResult
 
 Purpose = Literal[
     "normal",
@@ -284,6 +286,7 @@ def snapshots(owner: UUID, project: str | None):
 
 def bridge_jobs(owner: UUID, project: str | None):
     row = AIJob
+    previous = aliased(AIJob)
     payload = row.usage
     query = (
         project_columns(
@@ -304,6 +307,13 @@ def bridge_jobs(owner: UUID, project: str | None):
             model=payload["model"].astext,
             role=row.role,
             purpose=row.role,
+            revision=select(previous.id)
+            .where(
+                previous.pipeline_id == row.pipeline_id,
+                previous.role == row.role,
+                previous.created_at < row.created_at,
+            )
+            .exists(),
             status=row.status,
             occurred_at=func.coalesce(row.finished_at, row.created_at),
             duration_ms=payload["duration_ms"].as_integer(),
@@ -325,7 +335,14 @@ def bridge_jobs(owner: UUID, project: str | None):
             & (Agent.owner_id == row.owner_id)
             & (Agent.project_slug == row.project_slug),
         )
-        .outerjoin(BuildArtifact, BuildArtifact.job_id == row.id)
+        .outerjoin(ReviewResult, ReviewResult.job_id == row.id)
+        .outerjoin(TesterRequest, TesterRequest.tester_job_id == row.id)
+        .outerjoin(
+            BuildArtifact,
+            (BuildArtifact.job_id == row.id)
+            | (BuildArtifact.id == ReviewResult.artifact_id)
+            | (BuildArtifact.id == TesterRequest.artifact_id),
+        )
         .outerjoin(
             SkillVersion,
             SkillVersion.id == BuildArtifact.version_id,
