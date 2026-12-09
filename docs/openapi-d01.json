@@ -300,6 +300,22 @@
         "title": "ModeChange",
         "type": "object"
       },
+      "ProjectList": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ProjectList",
+        "type": "object"
+      },
       "RecoverPassword": {
         "properties": {
           "password": {
@@ -435,6 +451,49 @@
           }
         },
         "title": "RegistrationReceipt",
+        "type": "object"
+      },
+      "SearchResult": {
+        "properties": {
+          "identity": {
+            "format": "uuid",
+            "title": "Identity",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "agent",
+              "script",
+              "skill",
+              "candidate",
+              "pipeline"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "identity",
+          "title",
+          "project"
+        ],
+        "title": "SearchResult",
         "type": "object"
       },
       "ValidationError": {
@@ -1031,6 +1090,93 @@
         "summary": "Register",
         "tags": [
           "access"
+        ]
+      }
+    },
+    "/api/v1/workspace/projects": {
+      "get": {
+        "operationId": "projects_api_v1_workspace_projects_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Projects",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/workspace/search": {
+      "get": {
+        "operationId": "search_api_v1_workspace_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SearchResult"
+                  },
+                  "title": "Response Search Api V1 Workspace Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search",
+        "tags": [
+          "workspace"
         ]
       }
     }

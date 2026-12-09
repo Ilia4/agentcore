@@ -1,0 +1,102 @@
+from datetime import UTC, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel
+from sqlalchemy import Select, func, select, union
+
+from agentcore.db.dependencies import DbSession
+from agentcore.db.models import Agent
+from agentcore.identity.sessions import Authenticated
+from agentcore.patterns.models import GroupMember, ScriptGroup, SkillCandidate
+from agentcore.pipeline.models import PipelineRun
+from agentcore.registry.models import Skill
+from agentcore.scripts.models import Script
+
+router = APIRouter(prefix="/api/v1/workspace", tags=["workspace"])
+SearchKind = Literal["agent", "script", "skill", "candidate", "pipeline"]
+Project = Annotated[str | None, Query(min_length=1, max_length=64)]
+
+
+class SearchResult(BaseModel):
+    kind: SearchKind
+    identity: UUID
+    title: str
+    project: str | None
+
+
+class ProjectList(BaseModel):
+    items: list[str]
+
+
+@router.get("/projects")
+def projects(actor: Authenticated, db: DbSession) -> ProjectList:
+    owner = actor.user.id
+    sources = union(
+        select(Agent.project_slug).where(Agent.owner_id == owner),
+        select(Skill.project_slug).where(Skill.owner_id == owner),
+        select(Script.project_slug).where(Script.owner_id == owner),
+        select(PipelineRun.project_slug).where(PipelineRun.owner_id == owner),
+    ).subquery()
+    slugs = db.scalars(
+        select(sources.c.project_slug)
+        .where(sources.c.project_slug.is_not(None))
+        .order_by(sources.c.project_slug)
+        .limit(100)
+    ).all()
+    return ProjectList(items=list(slugs))
+
+
+@router.get("/search")
+def search(
+    actor: Authenticated,
+    db: DbSession,
+    q: Annotated[str, Query(min_length=2, max_length=100)],
+    project: Project = None,
+) -> list[SearchResult]:
+    term = q.strip().lower()
+    if len(term) < 2:
+        return []
+    owner = actor.user.id
+    now = datetime.now(UTC)
+    scripts = select(Script.id, Script.name, Script.project_slug).where(
+        Script.owner_id == owner, Script.expires_at > now
+    )
+    skills = select(Skill.id, Skill.tool_id, Skill.project_slug).where(Skill.owner_id == owner)
+    pipelines = select(PipelineRun.id, PipelineRun.title, PipelineRun.project_slug).where(
+        PipelineRun.owner_id == owner
+    )
+    candidates = (
+        select(SkillCandidate.id, Script.name, ScriptGroup.project_slug)
+        .join(ScriptGroup, SkillCandidate.group_id == ScriptGroup.id)
+        .join(GroupMember, GroupMember.group_id == ScriptGroup.id)
+        .join(Script, GroupMember.script_id == Script.id)
+        .where(ScriptGroup.owner_id == owner, Script.owner_id == owner, Script.expires_at > now)
+    )
+    records: list[SearchResult] = []
+    agent_query = select(Agent.id, Agent.name, Agent.project_slug).where(Agent.owner_id == owner)
+    queries: list[tuple[SearchKind, Select]] = [
+        ("script", scripts),
+        ("skill", skills),
+        ("candidate", candidates),
+        ("pipeline", pipelines),
+    ]
+    if actor.user.role_name == "admin":
+        queries.insert(0, ("agent", agent_query))
+    for kind, statement in queries:
+        entity = statement.subquery()
+        identity, title, slug = tuple(entity.c)
+        query = select(identity, func.min(title).label("title"), slug).where(
+            func.lower(title).contains(term, autoescape=True)
+        )
+        if project is not None:
+            query = query.where(slug == project)
+        query = query.group_by(identity, slug).order_by(func.min(title), identity).limit(4)
+        records.extend(
+            SearchResult.model_validate(
+                {"kind": kind, "identity": record_id, "title": name, "project": project_slug}
+            )
+            for record_id, name, project_slug in db.execute(query)
+        )
+    return records

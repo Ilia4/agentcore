@@ -1,4 +1,4 @@
-import type { ComponentPropsWithoutRef, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 
 type Props = { children: ReactNode };
 
@@ -6,7 +6,7 @@ export function Button({
   variant = "default",
   className = "",
   ...props
-}: ComponentPropsWithoutRef<"button"> & {
+}: ComponentPropsWithRef<"button"> & {
   variant?: "default" | "primary" | "quiet";
 }) {
   return (
@@ -21,14 +21,14 @@ export function Button({
 export function Input({
   className = "",
   ...props
-}: ComponentPropsWithoutRef<"input">) {
+}: ComponentPropsWithRef<"input">) {
   return <input className={`control ${className}`} {...props} />;
 }
 
 export function Select({
   className = "",
   ...props
-}: ComponentPropsWithoutRef<"select">) {
+}: ComponentPropsWithRef<"select">) {
   return <select className={`control ${className}`} {...props} />;
 }
 

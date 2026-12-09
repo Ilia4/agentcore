@@ -298,10 +298,10 @@ function ScriptCard({ id }: { id: string }) {
   );
 }
 
-export function ScriptsPage() {
+export function ScriptsPage({ selection }: { selection?: string } = {}) {
   const [filter, setFilter] = useState("");
   const [page, setPage] = useState(0);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState(selection);
   const load = useCallback(
     async (signal: AbortSignal): Promise<Catalog> =>
       (

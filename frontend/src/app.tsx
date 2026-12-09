@@ -14,13 +14,14 @@ import {
   type AgentSummary,
   listAgents,
   type Profile,
+  request,
   serviceStatus,
   session,
   signIn,
   signInError,
   signOut,
 } from "./api";
-import { ApprovalsBadge, ApprovalsPage } from "./approvals";
+import { ApprovalsPage } from "./approvals";
 import { BuildPipelinePage } from "./build-pipeline";
 import { ConnectAgentPage } from "./connect-agent";
 import { PatternsPage } from "./patterns";
@@ -31,6 +32,7 @@ import { SandboxPage, TestingPage } from "./testing";
 import { Button, Input } from "./ui";
 import { useRemote } from "./use-remote";
 import { ownerSettings, UsersAccess } from "./users-access";
+import { shortcuts, WorkspaceShell } from "./workspace-shell";
 
 type Theme = "light" | "dark";
 
@@ -191,8 +193,19 @@ const agentStatuses: Record<AgentSummary["status"], string> = {
   revoked: "Отозван",
 };
 
-function AdminAgents() {
-  const { state, reload } = useRemote(listAgents);
+function AdminAgents({ identity }: { identity?: string }) {
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      if (!identity) return listAgents(signal);
+      const response = await request(
+        `/api/v1/admin/agents/${encodeURIComponent(identity)}`,
+        { signal },
+      );
+      return { items: [(await response.json()) as AgentSummary], total: 1 };
+    },
+    [identity],
+  );
+  const { state, reload } = useRemote(load);
   return (
     <section className="agents-panel" aria-labelledby="agents-title">
       <header className="page-heading">
@@ -324,22 +337,11 @@ function StatusPage({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
-const sections = [
-  ["#status", "Состояние"],
-  ["#scripts", "Scripts"],
-  ["#skills", "Skills"],
-  ["#patterns", "Patterns"],
-  ["#approvals", "Approvals"],
-  ["#build-pipeline", "Build Pipeline"],
-  ["#testing", "Testing"],
-  ["#token-analytics", "Token Analytics"],
-  ["#sandbox", "Sandbox"],
-  ["#ai-agents", "AI Agents"],
-  ["#playground", "Playground"],
-  ["#connect-agent", "Connect Agent"],
-  ["#account", "Личный кабинет"],
-  ["#users-access", "Users & Access"],
-] as const;
+const sections = new Set<string>([
+  ...shortcuts.flatMap((group) => group.items.map((item) => item.path)),
+  "#account",
+  "#system-status",
+]);
 
 function currentHash() {
   return location.hash;
@@ -347,9 +349,11 @@ function currentHash() {
 
 export function App() {
   const [hash, setHash] = useState(currentHash);
-  const section =
-    sections.find(([path]) => path === hash.split("?")[0])?.[0] ?? "#status";
+  const [route, rawQuery] = hash.split("?");
+  const section = sections.has(route) ? route : "#status";
+  const query = new URLSearchParams(rawQuery);
   const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [project, selectProject] = useState<string>();
   const {
     state: identity,
     setState: setIdentity,
@@ -396,6 +400,7 @@ export function App() {
     try {
       await signOut();
       setIdentity({ kind: "ready", value: null });
+      selectProject(undefined);
     } catch {
       setLogoutError(true);
     } finally {
@@ -427,68 +432,46 @@ export function App() {
   }
 
   return (
-    <div className="shell">
-      <aside className="sidebar">
-        <Brand />
-        <nav aria-label="Основное меню">
-          {sections
-            .filter(([path]) =>
-              path === "#users-access"
-                ? Boolean(platformAccess)
-                : !["#connect-agent", "#ai-agents", "#sandbox"].includes(
-                    path,
-                  ) || admin,
-            )
-            .map(([hash, label]) => (
-              <a
-                key={hash}
-                className={section === hash ? "nav-active" : "nav-link"}
-                href={hash}
-                aria-current={section === hash ? "page" : undefined}
-              >
-                <span className="nav-icon" />
-                {label}
-                {hash === "#approvals" && (
-                  <ApprovalsBadge key={approvalsVersion} />
-                )}
-                {hash === "#users-access" &&
-                  Boolean(platformAccess?.pending) && (
-                    <span className="pipeline-pill">
-                      {platformAccess?.pending}
-                    </span>
-                  )}
-              </a>
-            ))}
-        </nav>
-        <div className="account">
-          <span className="account-name">{identity.value.username}</span>
-          <span className="account-role">
-            {roleLabels[identity.value.role]}
-          </span>
-          {themeButton}
-          <button
-            type="button"
-            className="button"
-            onClick={logout}
-            disabled={leaving}
-          >
-            {leaving ? "Выходим…" : "Выйти"}
-          </button>
-          {logoutError && (
-            <p className="feedback error" role="alert">
-              Не удалось завершить сессию.
-            </p>
-          )}
-        </div>
-      </aside>
+    <WorkspaceShell
+      current={section}
+      profile={identity.value}
+      roleCaption={roleLabels[identity.value.role]}
+      brand={<Brand />}
+      themeButton={themeButton}
+      signOut={logout}
+      leaving={leaving}
+      logoutError={logoutError}
+      pending={platformAccess?.pending}
+      approvalsVersion={approvalsVersion}
+      project={project}
+      selectProject={selectProject}
+    >
       {section === "#connect-agent" && identity.value.role === "admin" ? (
         <ConnectAgentPage profile={identity.value} />
       ) : section === "#ai-agents" && identity.value.role === "admin" ? (
         <AiAgentsPage />
       ) : section === "#skills" ? (
-        <SkillsPage actorRole={identity.value.role} />
+        <SkillsPage
+          key={hash}
+          actorRole={identity.value.role}
+          selection={query.get("skill") ?? undefined}
+        />
       ) : section === "#scripts" ? (
-        <ScriptsPage />
+        <ScriptsPage key={hash} selection={query.get("script") ?? undefined} />
+      ) : section === "#agents" && admin ? (
+        <main className="content">
+          <h1>Agents</h1>
+          <AdminAgents identity={query.get("agent") ?? undefined} />
+        </main>
+      ) : section === "#settings" ? (
+        <main className="content pattern-stack">
+          <h1>Settings</h1>
+          <div className="pattern-card pattern-stack">
+            <a href="#account">Личный кабинет</a>
+            {platformAccess && <a href="#users-access">Users &amp; Access</a>}
+            <a href="#system-status">Состояние сервиса</a>
+          </div>
+        </main>
       ) : section === "#patterns" ? (
         <PatternsPage actorRole={identity.value.role} />
       ) : section === "#build-pipeline" ? (
@@ -553,6 +536,6 @@ export function App() {
       ) : (
         <StatusPage isAdmin={identity.value.role === "admin"} />
       )}
-    </div>
+    </WorkspaceShell>
   );
 }

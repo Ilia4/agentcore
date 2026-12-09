@@ -7,10 +7,16 @@ import { useRemote } from "./use-remote";
 
 const PAGE_SIZE = 12;
 
-export function SkillsPage({ actorRole }: { actorRole: Profile["role"] }) {
+export function SkillsPage({
+  actorRole,
+  selection,
+}: {
+  actorRole: Profile["role"];
+  selection?: string;
+}) {
   const [filter, setFilter] = useState("");
   const [offset, setOffset] = useState(0);
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState(selection);
   const load = useCallback(
     (signal: AbortSignal) =>
       registryRead<ToolPage>(

@@ -92,7 +92,9 @@ it("shows unverified examples and denies non-authorized controls in the workspac
     screen.queryByRole("button", { name: "Подтвердить эталон" }),
   ).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Test Runs" }));
-  expect(screen.getByText("Запуски этой версии отсутствуют.")).toBeTruthy();
+  expect(
+    await screen.findByText("Запуски этой версии отсутствуют."),
+  ).toBeTruthy();
   expect(
     screen.queryByRole("button", { name: "Запросить тестирование" }),
   ).toBeNull();

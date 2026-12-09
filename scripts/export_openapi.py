@@ -10,7 +10,12 @@ TARGET = ROOT / "docs" / "openapi-m09.json"
 M09_PREFIXES = ("/api/v1/ai/", "/api/v1/admin/ai/", "/api/v1/pipelines")
 M10_PREFIXES = ("/api/v1/testing/", "/api/v1/admin/sandbox/")
 M11_PREFIXES = ("/api/v1/analytics/",)
-D01_PREFIXES = ("/api/v1/admin/access/", "/api/v1/auth/registration", "/api/v1/auth/password/")
+D01_PREFIXES = (
+    "/api/v1/admin/access/",
+    "/api/v1/auth/registration",
+    "/api/v1/auth/password/",
+    "/api/v1/workspace/",
+)
 
 
 def approvals_contract(schema: dict) -> dict:
