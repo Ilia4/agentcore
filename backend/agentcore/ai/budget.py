@@ -4,18 +4,17 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, model_validator
+from pydantic import Field, model_validator
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from agentcore.ai.contracts import BridgeDeclaration, Identifier, Usage, WireModel
+from agentcore.ai.contracts import BridgeDeclaration, Usage, WireModel
 from agentcore.ai.models import AgentBridge, AIJob, BudgetPolicy, BudgetReservation, ModelPrice
+from agentcore.analytics.pricing import Amount, Currency, price_for_budget
 from agentcore.api.errors import ApiError
 from agentcore.patterns.grouping import lock_scope
 
 Positive = Annotated[int, Field(gt=0, le=100_000_000, strict=True)]
-Amount = Annotated[Decimal, Field(ge=0, max_digits=18, decimal_places=8)]
-Currency = Annotated[str, Field(pattern=r"^[A-Z]{3}$")]
 
 
 class BudgetLimits(WireModel):
@@ -39,17 +38,6 @@ class BudgetLimits(WireModel):
         if (self.max_money is None) != (self.currency is None):
             raise ValueError("A monetary cap requires a currency.")
         return self
-
-
-class PriceInput(WireModel):
-    provider: Identifier
-    model: Identifier
-    version: Annotated[str, Field(pattern=r"^[A-Za-z0-9._-]{1,40}$")]
-    currency: Currency
-    input_rate: Amount
-    output_rate: Amount
-    cached_rate: Amount | None = None
-    effective_at: AwareDatetime
 
 
 def limits_for(db: Session, owner: UUID, project: str) -> BudgetLimits:
@@ -79,17 +67,8 @@ def quote(
     bridge = db.get_one(AgentBridge, job.bridge_id)
     declaration = BridgeDeclaration.model_validate(bridge.declaration)
     price = (
-        db.scalar(
-            select(ModelPrice)
-            .where(
-                ModelPrice.owner_id == job.owner_id,
-                ModelPrice.model == declaration.model,
-                ModelPrice.provider == declaration.provider,
-                ModelPrice.effective_at <= now,
-                ModelPrice.currency == limits.currency,
-            )
-            .order_by(ModelPrice.effective_at.desc(), ModelPrice.version.desc())
-            .limit(1)
+        price_for_budget(
+            db, job.owner_id, declaration.provider, declaration.model, now, limits.currency
         )
         if limits.currency is not None
         else None
@@ -98,8 +77,18 @@ def quote(
         if limits.max_money is not None:
             stop("unknown_price")
         return None, None
-    ceiling = max(price.input_rate, price.output_rate, price.cached_rate or Decimal(0))
-    return price, ceiling * Decimal(tokens) / Decimal(1_000_000)
+    ceiling = max(
+        rate
+        for rate in (
+            price.input_rate,
+            price.output_rate,
+            price.cached_rate,
+            price.cache_write_rate,
+            price.reasoning_rate,
+        )
+        if rate is not None
+    )
+    return price, ceiling * Decimal(tokens) / Decimal(price.unit_tokens)
 
 
 def reserve(db: Session, job: AIJob, *, tokens: int, calls: int) -> BudgetReservation:

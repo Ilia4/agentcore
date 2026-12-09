@@ -5,9 +5,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from agentcore.ai.bridge_provider import permit
-from agentcore.ai.budget import BudgetLimits, PriceInput, limits_for
+from agentcore.ai.budget import BudgetLimits, limits_for
 from agentcore.ai.contracts import WireModel
 from agentcore.ai.models import BudgetPolicy, ModelPrice
+from agentcore.analytics.pricing import PriceInput, PriceView, add_price
 from agentcore.api.errors import ApiError
 from agentcore.db.dependencies import DbSession
 from agentcore.db.models import AuditLog
@@ -52,9 +53,9 @@ def change_budget(
 
 
 @router.get("/prices")
-def prices(actor: AdminRead, db: DbSession) -> list[PriceInput]:
+def prices(actor: AdminRead, db: DbSession) -> list[PriceView]:
     return [
-        PriceInput.model_validate(item, from_attributes=True)
+        PriceView.model_validate(item, from_attributes=True)
         for item in db.scalars(
             select(ModelPrice)
             .where(ModelPrice.owner_id == actor.user.id)
@@ -66,7 +67,7 @@ def prices(actor: AdminRead, db: DbSession) -> list[PriceInput]:
 
 @router.post("/prices", status_code=201)
 def price(body: PriceInput, actor: AdminWrite, db: DbSession) -> PriceInput:
-    db.add(ModelPrice(owner_id=actor.user.id, **body.model_dump()))
+    add_price(db, actor.user.id, body)
     db.add(
         AuditLog(
             actor_id=actor.user.id,

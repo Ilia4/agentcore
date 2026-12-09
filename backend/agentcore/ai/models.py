@@ -101,6 +101,17 @@ class ModelPrice(Base):
     __table_args__ = (
         UniqueConstraint("owner_id", "provider", "model", "version"),
         CheckConstraint("input_rate >= 0 AND output_rate >= 0 AND cached_rate >= 0", name="rates"),
+        CheckConstraint("unit_tokens IN (1, 1000, 1000000)", name="unit"),
+        CheckConstraint("valid_to IS NULL OR valid_to > effective_at", name="period"),
+        Index(
+            "ix_ai_price_timeline",
+            "owner_id",
+            "provider",
+            "model",
+            "currency",
+            "model_version",
+            "effective_at",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -113,6 +124,17 @@ class ModelPrice(Base):
     output_rate: Mapped[Decimal] = mapped_column(Numeric(18, 8))
     cached_rate: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
     effective_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    valid_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    model_version: Mapped[str | None] = mapped_column(String(80))
+    unit_tokens: Mapped[int] = mapped_column(server_default="1000000")
+    cache_write_rate: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+    reasoning_rate: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+    cached_input_semantics: Mapped[str | None] = mapped_column(String(24))
+    reasoning_semantics: Mapped[str | None] = mapped_column(String(24))
+    billing_mode: Mapped[str] = mapped_column(String(24), server_default="metered")
+    source: Mapped[str | None] = mapped_column(String(200))
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    author_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
 
 
 class BudgetReservation(Base):

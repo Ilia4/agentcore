@@ -2190,6 +2190,48 @@
       "PriceInput-Input": {
         "additionalProperties": false,
         "properties": {
+          "billing_mode": {
+            "default": "metered",
+            "enum": [
+              "metered",
+              "subscription",
+              "local",
+              "free_allowance",
+              "unknown"
+            ],
+            "title": "Billing Mode",
+            "type": "string"
+          },
+          "cache_write_rate": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Write Rate"
+          },
+          "cached_input_semantics": {
+            "anyOf": [
+              {
+                "enum": [
+                  "included_in_input",
+                  "additional"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cached Input Semantics"
+          },
           "cached_rate": {
             "anyOf": [
               {
@@ -2232,6 +2274,18 @@
             "title": "Model",
             "type": "string"
           },
+          "model_version": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9._+-]{1,80}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
           "output_rate": {
             "anyOf": [
               {
@@ -2248,6 +2302,83 @@
             "pattern": "^[a-zA-Z0-9._:/-]{1,128}$",
             "title": "Provider",
             "type": "string"
+          },
+          "reasoning_rate": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Rate"
+          },
+          "reasoning_semantics": {
+            "anyOf": [
+              {
+                "enum": [
+                  "included_in_output",
+                  "additional"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Semantics"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "unit_tokens": {
+            "default": 1000000,
+            "enum": [
+              1,
+              1000,
+              1000000
+            ],
+            "title": "Unit Tokens",
+            "type": "integer"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
           },
           "version": {
             "pattern": "^[A-Za-z0-9._-]{1,40}$",
@@ -2270,6 +2401,44 @@
       "PriceInput-Output": {
         "additionalProperties": false,
         "properties": {
+          "billing_mode": {
+            "default": "metered",
+            "enum": [
+              "metered",
+              "subscription",
+              "local",
+              "free_allowance",
+              "unknown"
+            ],
+            "title": "Billing Mode",
+            "type": "string"
+          },
+          "cache_write_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Write Rate"
+          },
+          "cached_input_semantics": {
+            "anyOf": [
+              {
+                "enum": [
+                  "included_in_input",
+                  "additional"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cached Input Semantics"
+          },
           "cached_rate": {
             "anyOf": [
               {
@@ -2300,6 +2469,18 @@
             "title": "Model",
             "type": "string"
           },
+          "model_version": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9._+-]{1,80}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
           "output_rate": {
             "title": "Output Rate",
             "type": "string"
@@ -2308,6 +2489,79 @@
             "pattern": "^[a-zA-Z0-9._:/-]{1,128}$",
             "title": "Provider",
             "type": "string"
+          },
+          "reasoning_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Rate"
+          },
+          "reasoning_semantics": {
+            "anyOf": [
+              {
+                "enum": [
+                  "included_in_output",
+                  "additional"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Semantics"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "unit_tokens": {
+            "default": 1000000,
+            "enum": [
+              1,
+              1000,
+              1000000
+            ],
+            "title": "Unit Tokens",
+            "type": "integer"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
           },
           "version": {
             "pattern": "^[A-Za-z0-9._-]{1,40}$",
@@ -2325,6 +2579,208 @@
           "effective_at"
         ],
         "title": "PriceInput",
+        "type": "object"
+      },
+      "PriceView": {
+        "additionalProperties": false,
+        "properties": {
+          "author_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author Id"
+          },
+          "billing_mode": {
+            "default": "metered",
+            "enum": [
+              "metered",
+              "subscription",
+              "local",
+              "free_allowance",
+              "unknown"
+            ],
+            "title": "Billing Mode",
+            "type": "string"
+          },
+          "cache_write_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Write Rate"
+          },
+          "cached_input_semantics": {
+            "anyOf": [
+              {
+                "enum": [
+                  "included_in_input",
+                  "additional"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cached Input Semantics"
+          },
+          "cached_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cached Rate"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_rate": {
+            "title": "Input Rate",
+            "type": "string"
+          },
+          "model": {
+            "pattern": "^[a-zA-Z0-9._:/-]{1,128}$",
+            "title": "Model",
+            "type": "string"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9._+-]{1,80}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "output_rate": {
+            "title": "Output Rate",
+            "type": "string"
+          },
+          "provider": {
+            "pattern": "^[a-zA-Z0-9._:/-]{1,128}$",
+            "title": "Provider",
+            "type": "string"
+          },
+          "reasoning_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Rate"
+          },
+          "reasoning_semantics": {
+            "anyOf": [
+              {
+                "enum": [
+                  "included_in_output",
+                  "additional"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Semantics"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "unit_tokens": {
+            "default": 1000000,
+            "enum": [
+              1,
+              1000,
+              1000000
+            ],
+            "title": "Unit Tokens",
+            "type": "integer"
+          },
+          "valid_to": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid To"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "version": {
+            "pattern": "^[A-Za-z0-9._-]{1,40}$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "version",
+          "currency",
+          "input_rate",
+          "output_rate",
+          "effective_at",
+          "id",
+          "author_id"
+        ],
+        "title": "PriceView",
         "type": "object"
       },
       "Requirements": {
@@ -3117,7 +3573,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/PriceInput-Output"
+                    "$ref": "#/components/schemas/PriceView"
                   },
                   "title": "Response Prices Api V1 Admin Ai Prices Get",
                   "type": "array"
