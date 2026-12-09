@@ -25,6 +25,8 @@ from agentcore.pipeline.routes import router as pipeline_router
 from agentcore.registry.routes import router as registry_router
 from agentcore.registry.search import router as registry_search_router
 from agentcore.scripts.routes import router as script_router
+from agentcore.testing.routes import router as testing_router
+from agentcore.testing.routes import sandbox_router
 
 
 def create_app(
@@ -67,4 +69,6 @@ def create_app(
     app.include_router(ai_admin_router)
     app.include_router(ai_budgets_router)
     app.include_router(pipeline_router)
+    app.include_router(testing_router)
+    app.include_router(sandbox_router)
     return app

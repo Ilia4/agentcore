@@ -1,0 +1,1832 @@
+{
+  "components": {
+    "schemas": {
+      "AddCase": {
+        "additionalProperties": false,
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/ProposedCase"
+          },
+          "expected_suite_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Suite Digest",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_suite_digest",
+          "case"
+        ],
+        "title": "AddCase",
+        "type": "object"
+      },
+      "CaseResult": {
+        "additionalProperties": false,
+        "properties": {
+          "actual": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "cpu_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Ms"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "executed": {
+            "default": false,
+            "title": "Executed",
+            "type": "boolean"
+          },
+          "peak_memory_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Memory Bytes"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "passed",
+              "failed",
+              "timeout",
+              "resource_limit",
+              "skipped",
+              "cancelled",
+              "not_run",
+              "unverified_oracle",
+              "infrastructure_error",
+              "sandbox_unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "test_id": {
+            "title": "Test Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "test_id",
+          "status"
+        ],
+        "title": "CaseResult",
+        "type": "object"
+      },
+      "ConfirmOracle": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_suite_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Suite Digest",
+            "type": "string"
+          },
+          "rationale": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Rationale",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_suite_digest",
+          "rationale"
+        ],
+        "title": "ConfirmOracle",
+        "type": "object"
+      },
+      "Exact": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison": {
+            "const": "exact",
+            "title": "Comparison",
+            "type": "string"
+          },
+          "expected": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Expected",
+            "type": "object"
+          }
+        },
+        "required": [
+          "comparison",
+          "expected"
+        ],
+        "title": "Exact",
+        "type": "object"
+      },
+      "ExpectedError": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison": {
+            "const": "error",
+            "title": "Comparison",
+            "type": "string"
+          },
+          "expected_error": {
+            "enum": [
+              "invalid_parameters",
+              "domain_error"
+            ],
+            "title": "Expected Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "comparison",
+          "expected_error"
+        ],
+        "title": "ExpectedError",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Invariant": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+            "title": "Field",
+            "type": "string"
+          },
+          "rule": {
+            "enum": [
+              "is_null",
+              "non_negative",
+              "non_empty",
+              "unique_items",
+              "sorted_ascending"
+            ],
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "rule"
+        ],
+        "title": "Invariant",
+        "type": "object"
+      },
+      "Invariants": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison": {
+            "const": "invariants",
+            "title": "Comparison",
+            "type": "string"
+          },
+          "invariants": {
+            "items": {
+              "$ref": "#/components/schemas/Invariant"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Invariants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "comparison",
+          "invariants"
+        ],
+        "title": "Invariants",
+        "type": "object"
+      },
+      "JsonValue": {},
+      "Numeric": {
+        "additionalProperties": false,
+        "properties": {
+          "absolute": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Absolute",
+            "type": "number"
+          },
+          "comparison": {
+            "const": "numeric",
+            "title": "Comparison",
+            "type": "string"
+          },
+          "expected": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Expected",
+            "type": "object"
+          },
+          "relative": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Relative",
+            "type": "number"
+          }
+        },
+        "required": [
+          "comparison",
+          "expected"
+        ],
+        "title": "Numeric",
+        "type": "object"
+      },
+      "ProposedCase": {
+        "additionalProperties": false,
+        "properties": {
+          "assertion": {
+            "discriminator": {
+              "mapping": {
+                "error": "#/components/schemas/ExpectedError",
+                "exact": "#/components/schemas/Exact",
+                "invariants": "#/components/schemas/Invariants",
+                "numeric": "#/components/schemas/Numeric"
+              },
+              "propertyName": "comparison"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Exact"
+              },
+              {
+                "$ref": "#/components/schemas/Numeric"
+              },
+              {
+                "$ref": "#/components/schemas/ExpectedError"
+              },
+              {
+                "$ref": "#/components/schemas/Invariants"
+              }
+            ],
+            "title": "Assertion"
+          },
+          "category": {
+            "enum": [
+              "normal",
+              "boundary",
+              "empty_input",
+              "invalid_input",
+              "null_handling",
+              "duplicates",
+              "numerical_precision",
+              "business_rules",
+              "regression",
+              "determinism",
+              "performance",
+              "security"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "input": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Input",
+            "type": "object"
+          },
+          "mandatory": {
+            "title": "Mandatory",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "oracle_method": {
+            "enum": [
+              "manual",
+              "reference_algorithm",
+              "fixture",
+              "invariant",
+              "formula"
+            ],
+            "title": "Oracle Method",
+            "type": "string"
+          },
+          "oracle_rationale": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Oracle Rationale",
+            "type": "string"
+          },
+          "test_id": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+            "title": "Test Id",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "maximum": 30000.0,
+            "minimum": 100.0,
+            "title": "Timeout Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "test_id",
+          "name",
+          "description",
+          "category",
+          "input",
+          "assertion",
+          "timeout_ms",
+          "mandatory",
+          "oracle_method",
+          "oracle_rationale"
+        ],
+        "title": "ProposedCase",
+        "type": "object"
+      },
+      "QueueRun": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_suite_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Suite Digest",
+            "type": "string"
+          },
+          "request_key": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+            "title": "Request Key",
+            "type": "string"
+          },
+          "suite_id": {
+            "format": "uuid",
+            "title": "Suite Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "suite_id",
+          "expected_suite_digest",
+          "request_key"
+        ],
+        "title": "QueueRun",
+        "type": "object"
+      },
+      "SandboxStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "backends": {
+            "items": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              "type": "object"
+            },
+            "title": "Backends",
+            "type": "array"
+          },
+          "mode": {
+            "enum": [
+              "disabled",
+              "trusted_fixture",
+              "isolated"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "unverified_checks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unverified Checks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "available",
+          "reason",
+          "unverified_checks",
+          "backends"
+        ],
+        "title": "SandboxStatus",
+        "type": "object"
+      },
+      "SuitePage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SuiteSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "SuitePage",
+        "type": "object"
+      },
+      "SuiteSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mandatory_count": {
+            "title": "Mandatory Count",
+            "type": "integer"
+          },
+          "package_digest": {
+            "title": "Package Digest",
+            "type": "string"
+          },
+          "pipeline_id": {
+            "format": "uuid",
+            "title": "Pipeline Id",
+            "type": "string"
+          },
+          "pipeline_status": {
+            "title": "Pipeline Status",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tool_version": {
+            "title": "Tool Version",
+            "type": "string"
+          },
+          "unverified_count": {
+            "title": "Unverified Count",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "pipeline_id",
+          "project",
+          "title",
+          "pipeline_status",
+          "digest",
+          "package_digest",
+          "version",
+          "tool_version",
+          "mandatory_count",
+          "unverified_count",
+          "created_at"
+        ],
+        "title": "SuiteSummary",
+        "type": "object"
+      },
+      "SuiteView": {
+        "additionalProperties": false,
+        "properties": {
+          "case_ids": {
+            "additionalProperties": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Case Ids",
+            "type": "object"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mandatory_count": {
+            "title": "Mandatory Count",
+            "type": "integer"
+          },
+          "package_digest": {
+            "title": "Package Digest",
+            "type": "string"
+          },
+          "pipeline_id": {
+            "format": "uuid",
+            "title": "Pipeline Id",
+            "type": "string"
+          },
+          "pipeline_status": {
+            "title": "Pipeline Status",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "suite": {
+            "$ref": "#/components/schemas/TestSuite"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tool_version": {
+            "title": "Tool Version",
+            "type": "string"
+          },
+          "unverified_count": {
+            "title": "Unverified Count",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "pipeline_id",
+          "project",
+          "title",
+          "pipeline_status",
+          "digest",
+          "package_digest",
+          "version",
+          "tool_version",
+          "mandatory_count",
+          "unverified_count",
+          "created_at",
+          "suite",
+          "case_ids"
+        ],
+        "title": "SuiteView",
+        "type": "object"
+      },
+      "TestCase": {
+        "additionalProperties": false,
+        "properties": {
+          "assertion": {
+            "discriminator": {
+              "mapping": {
+                "error": "#/components/schemas/ExpectedError",
+                "exact": "#/components/schemas/Exact",
+                "invariants": "#/components/schemas/Invariants",
+                "numeric": "#/components/schemas/Numeric"
+              },
+              "propertyName": "comparison"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Exact"
+              },
+              {
+                "$ref": "#/components/schemas/Numeric"
+              },
+              {
+                "$ref": "#/components/schemas/ExpectedError"
+              },
+              {
+                "$ref": "#/components/schemas/Invariants"
+              }
+            ],
+            "title": "Assertion"
+          },
+          "category": {
+            "enum": [
+              "normal",
+              "boundary",
+              "empty_input",
+              "invalid_input",
+              "null_handling",
+              "duplicates",
+              "numerical_precision",
+              "business_rules",
+              "regression",
+              "determinism",
+              "performance",
+              "security"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "input": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Input",
+            "type": "object"
+          },
+          "mandatory": {
+            "title": "Mandatory",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "oracle_evidence": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oracle Evidence"
+          },
+          "oracle_method": {
+            "enum": [
+              "manual",
+              "reference_algorithm",
+              "fixture",
+              "invariant",
+              "formula"
+            ],
+            "title": "Oracle Method",
+            "type": "string"
+          },
+          "oracle_rationale": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Oracle Rationale",
+            "type": "string"
+          },
+          "oracle_status": {
+            "default": "unverified",
+            "enum": [
+              "unverified",
+              "verified"
+            ],
+            "title": "Oracle Status",
+            "type": "string"
+          },
+          "package_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Package Digest",
+            "type": "string"
+          },
+          "predecessor": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predecessor"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "builder",
+              "tester",
+              "human",
+              "synthetic_fixture",
+              "regression"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "suite_id": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+            "title": "Suite Id",
+            "type": "string"
+          },
+          "test_id": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+            "title": "Test Id",
+            "type": "string"
+          },
+          "timeout_ms": {
+            "maximum": 30000.0,
+            "minimum": 100.0,
+            "title": "Timeout Ms",
+            "type": "integer"
+          },
+          "tool_version": {
+            "maxLength": 64,
+            "title": "Tool Version",
+            "type": "string"
+          },
+          "visibility": {
+            "default": "control",
+            "enum": [
+              "diagnostic",
+              "control"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "test_id",
+          "name",
+          "description",
+          "category",
+          "input",
+          "assertion",
+          "timeout_ms",
+          "mandatory",
+          "oracle_method",
+          "oracle_rationale",
+          "suite_id",
+          "source",
+          "tool_version",
+          "package_digest"
+        ],
+        "title": "TestCase",
+        "type": "object"
+      },
+      "TestRunPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TestRunView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "TestRunPage",
+        "type": "object"
+      },
+      "TestRunView": {
+        "additionalProperties": false,
+        "properties": {
+          "branch_coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch Coverage"
+          },
+          "cpu_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Ms"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "harness_version": {
+            "title": "Harness Version",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "line_coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Coverage"
+          },
+          "package_digest": {
+            "title": "Package Digest",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "peak_memory_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Memory Bytes"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "report_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Digest"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "suite_digest": {
+            "title": "Suite Digest",
+            "type": "string"
+          },
+          "suite_id": {
+            "format": "uuid",
+            "title": "Suite Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "suite_id",
+          "suite_digest",
+          "package_digest",
+          "status",
+          "reason",
+          "harness_version",
+          "environment",
+          "total",
+          "passed",
+          "failed",
+          "skipped",
+          "duration_ms",
+          "cpu_ms",
+          "peak_memory_bytes",
+          "line_coverage",
+          "branch_coverage",
+          "report_digest",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "TestRunView",
+        "type": "object"
+      },
+      "TestSuite": {
+        "additionalProperties": false,
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/TestCase"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "title": "Cases",
+            "type": "array"
+          },
+          "comparison_policy": {
+            "const": "agentcore-testing-v1",
+            "default": "agentcore-testing-v1",
+            "title": "Comparison Policy",
+            "type": "string"
+          },
+          "evidence_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Evidence Digest",
+            "type": "string"
+          },
+          "package_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Package Digest",
+            "type": "string"
+          },
+          "predecessor": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predecessor"
+          },
+          "required_categories": {
+            "items": {
+              "enum": [
+                "normal",
+                "boundary",
+                "empty_input",
+                "invalid_input",
+                "null_handling",
+                "duplicates",
+                "numerical_precision",
+                "business_rules",
+                "regression",
+                "determinism",
+                "performance",
+                "security"
+              ],
+              "type": "string"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Required Categories",
+            "type": "array"
+          },
+          "requirements_revision": {
+            "minimum": 1.0,
+            "title": "Requirements Revision",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "suite_id": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+            "title": "Suite Id",
+            "type": "string"
+          },
+          "tool_version": {
+            "maxLength": 64,
+            "title": "Tool Version",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "suite_id",
+          "version",
+          "tool_version",
+          "package_digest",
+          "requirements_revision",
+          "evidence_digest",
+          "required_categories",
+          "cases"
+        ],
+        "title": "TestSuite",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "AgentCore",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/admin/sandbox/backends": {
+      "get": {
+        "operationId": "sandbox_status_api_v1_admin_sandbox_backends_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sandbox Status",
+        "tags": [
+          "sandbox"
+        ]
+      }
+    },
+    "/api/v1/admin/sandbox/backends/{identity}": {
+      "get": {
+        "operationId": "get_sandbox_api_v1_admin_sandbox_backends__identity__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Sandbox",
+        "tags": [
+          "sandbox"
+        ]
+      }
+    },
+    "/api/v1/admin/sandbox/verifications": {
+      "get": {
+        "operationId": "sandbox_verifications_api_v1_admin_sandbox_verifications_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "$ref": "#/components/schemas/JsonValue"
+                    },
+                    "type": "object"
+                  },
+                  "title": "Response Sandbox Verifications Api V1 Admin Sandbox Verifications Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sandbox Verifications",
+        "tags": [
+          "sandbox"
+        ]
+      }
+    },
+    "/api/v1/testing/cases/{identity}/confirm-oracle": {
+      "post": {
+        "operationId": "confirm_oracle_api_v1_testing_cases__identity__confirm_oracle_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmOracle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuiteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Oracle",
+        "tags": [
+          "testing"
+        ]
+      }
+    },
+    "/api/v1/testing/runs": {
+      "get": {
+        "operationId": "test_runs_api_v1_testing_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "suite_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Suite Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 24,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestRunPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Runs",
+        "tags": [
+          "testing"
+        ]
+      },
+      "post": {
+        "operationId": "start_run_api_v1_testing_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestRunView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Run",
+        "tags": [
+          "testing"
+        ]
+      }
+    },
+    "/api/v1/testing/runs/{identity}": {
+      "get": {
+        "operationId": "get_run_api_v1_testing_runs__identity__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestRunView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Run",
+        "tags": [
+          "testing"
+        ]
+      }
+    },
+    "/api/v1/testing/runs/{identity}/cancel": {
+      "post": {
+        "operationId": "cancel_run_api_v1_testing_runs__identity__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestRunView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Run",
+        "tags": [
+          "testing"
+        ]
+      }
+    },
+    "/api/v1/testing/runs/{identity}/results": {
+      "get": {
+        "operationId": "run_results_api_v1_testing_runs__identity__results_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaseResult"
+                  },
+                  "title": "Response Run Results Api V1 Testing Runs  Identity  Results Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Results",
+        "tags": [
+          "testing"
+        ]
+      }
+    },
+    "/api/v1/testing/suites": {
+      "get": {
+        "operationId": "suites_api_v1_testing_suites_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pipeline_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pipeline Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuitePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Suites",
+        "tags": [
+          "testing"
+        ]
+      }
+    },
+    "/api/v1/testing/suites/{identity}": {
+      "get": {
+        "operationId": "get_suite_api_v1_testing_suites__identity__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuiteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Suite",
+        "tags": [
+          "testing"
+        ]
+      }
+    },
+    "/api/v1/testing/suites/{identity}/revisions": {
+      "post": {
+        "operationId": "add_case_api_v1_testing_suites__identity__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuiteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Case",
+        "tags": [
+          "testing"
+        ]
+      }
+    }
+  }
+}

@@ -31,6 +31,7 @@ PIPELINE_STATES = (
     "generating_tests",
     "validating_tests",
     "awaiting_oracle_confirmation",
+    "waiting_for_sandbox",
     "needs_revision",
     "requires_reconsideration",
     "failed",

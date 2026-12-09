@@ -54,6 +54,15 @@ from agentcore.registry.models import (
 from agentcore.reviewer.models import ReviewResult
 from agentcore.scripts.models import Script, ScriptRun, ScriptSubmission
 from agentcore.static_analysis.models import StaticRun
+from agentcore.testing.models import (
+    CaseRecord,
+    OracleEvidence,
+    ResultRecord,
+    RunRecord,
+    SandboxRecord,
+    SandboxVerification,
+    SuiteRecord,
+)
 
 __all__ = [
     "AgentBridge",
@@ -76,6 +85,13 @@ __all__ = [
     "PipelineRun",
     "PipelineStage",
     "TesterRequest",
+    "CaseRecord",
+    "OracleEvidence",
+    "ResultRecord",
+    "RunRecord",
+    "SandboxRecord",
+    "SandboxVerification",
+    "SuiteRecord",
     "PublicationReview",
     "RevisionRequest",
     "CandidateEvidence",

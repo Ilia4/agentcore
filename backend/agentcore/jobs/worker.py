@@ -18,6 +18,9 @@ from agentcore.patterns.grouping import JOB_KIND as PATTERN_JOB
 from agentcore.patterns.grouping import run_pattern_job
 from agentcore.pipeline.service import JOB_KIND as PIPELINE_JOB
 from agentcore.pipeline.service import recover_pipeline, run_tick
+from agentcore.testing.runs import JOB_KIND as TESTING_JOB
+from agentcore.testing.runs import run_tick as run_testing
+from agentcore.testing.runs import synchronize_runs
 
 
 def _run_supported_job(kind: str, payload: dict[str, Any], reply: Connection) -> None:
@@ -68,6 +71,7 @@ def run_one(database: Database, settings: Settings | None = None) -> bool:
         with database.session.begin() as db:
             lease = claim(db, exclude_kind=None if slot else JOB_KIND)
             synchronize_recovered(db)
+            synchronize_runs(db)
         if lease is None:
             return recover_pipeline(database, config)
         if lease.kind == JOB_KIND:
@@ -78,6 +82,9 @@ def run_one(database: Database, settings: Settings | None = None) -> bool:
             return True
         if lease.kind == PIPELINE_JOB:
             run_tick(database, lease, config)
+            return True
+        if lease.kind == TESTING_JOB:
+            run_testing(database, lease, config)
             return True
     if (outcome := _execute(database, lease)) is not None:
         with database.session.begin() as db:

@@ -34,12 +34,14 @@ from agentcore.static_analysis.service import (
     analyze_draft,
     static_summary,
 )
+from agentcore.testing.storage import store_suite
 from agentcore.testing.tester import collect_suite, reviewed_manifest, tester_payload
 
 JOB_KIND = "ai.pipeline"
 TERMINAL = frozenset({"failed", "cancelled", "requires_reconsideration", "needs_revision"})
 TESTER_PENDING = frozenset({"awaiting_testing", "waiting_for_tester", "generating_tests"})
-TESTER_HANDOFF = TESTER_PENDING | {"validating_tests", "awaiting_oracle_confirmation"}
+TESTER_IDLE = {"awaiting_oracle_confirmation", "waiting_for_sandbox"}
+TESTER_HANDOFF = TESTER_PENDING | TESTER_IDLE | {"validating_tests"}
 ACTIVE_STAGE = {"builder": "building", "reviewer": "reviewing", "tester": "generating_tests"}
 BUILD_STATES = {
     "queued": "queued",
@@ -391,7 +393,9 @@ def handle_result(
             return
         request, accepted = handoff
         transition(db, run, "validating_tests")
-        request.proposed_suite = collect_suite(db, job, accepted, request).model_dump(mode="json")
+        suite = collect_suite(db, job, accepted, request)
+        request.proposed_suite = suite.model_dump(mode="json")
+        store_suite(db, request, suite)
         transition(db, run, "awaiting_oracle_confirmation")
         return
     if job.role == "builder":
@@ -478,7 +482,7 @@ def drive(db: Session, run: PipelineRun, settings: Settings) -> bool:
         halt_job(db, run)
         transition(db, run, "requires_reconsideration", exc.code)
         return True
-    if run.status == "awaiting_oracle_confirmation":
+    if run.status in TESTER_IDLE:
         return False
     if run.status == "awaiting_testing" and selected_bridge(db, run) is None:
         return False

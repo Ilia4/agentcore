@@ -8,6 +8,7 @@ from agentcore.main import create_app
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "docs" / "openapi-m09.json"
 M09_PREFIXES = ("/api/v1/ai/", "/api/v1/admin/ai/", "/api/v1/pipelines")
+M10_PREFIXES = ("/api/v1/testing/", "/api/v1/admin/sandbox/")
 
 
 def approvals_contract(schema: dict) -> dict:
@@ -44,13 +45,17 @@ def select_contract(schema: dict, prefixes: tuple[str, ...], *, bearer: bool = F
 
 
 def main() -> None:
-    schema = select_contract(create_app().openapi(), M09_PREFIXES, bearer=True)
-    TARGET.write_text(
-        json.dumps(schema, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
-        encoding="utf-8",
-        newline="\n",
-    )
-    print(f"Exported {len(schema['paths'])} API paths to {TARGET.relative_to(ROOT)}")
+    schema = create_app().openapi()
+    for target, contract in (
+        (TARGET, select_contract(schema, M09_PREFIXES, bearer=True)),
+        (ROOT / "docs" / "openapi-m10.json", select_contract(schema, M10_PREFIXES)),
+    ):
+        target.write_text(
+            json.dumps(contract, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+        print(f"Exported {len(contract['paths'])} API paths to {target.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

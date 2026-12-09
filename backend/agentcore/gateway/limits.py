@@ -55,6 +55,7 @@ def install_gateway_body_limit(app: FastAPI) -> None:
             or path.startswith("/api/v1/admin/ai/")
             or path == "/api/v1/pipelines"
             or path.startswith("/api/v1/pipelines/")
+            or path.startswith("/api/v1/testing/")
             or path
             in {
                 "/api/v1/agents/enroll",

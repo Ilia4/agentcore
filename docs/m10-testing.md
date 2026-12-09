@@ -62,3 +62,33 @@ Connector сотрудника доступа к AI Jobs не даёт.
 Общий резерв Builder, Reviewer и Tester сохраняется в одном конвейере.
 Валидный ответ даёт `awaiting_oracle_confirmation`. Проверенный результат
 исполнения появляется на отдельном этапе. Коммерческие вызовы не включены.
+
+## Хранение и API
+
+Версии набора и сценарии лежат в `skill_test_suites` и `skill_tests`. Владение
+определяется по связке suite → TesterRequest → PipelineRun. Следующая версия
+создаётся под транзакционной блокировкой проекта. Подтверждение вручную
+сохраняет автора, способ подтверждения, обоснование и digest точного эталона
+в `test_oracle_evidence`. В API нет операции изменения завершённого отчёта.
+
+`test_runs` и `test_case_results` привязывают решения Harness к suite, draft,
+ревизии, Reviewer и Static Analysis. Пользователь видит вход и эталон из
+точной версии сценария, наблюдение и код ошибки из запуска. Без наблюдений
+ресурсы и покрытие равны `null`. `started_at` остаётся `null`, если гость не
+запускался. В текущем синтетическом пилоте эти данные служат историей аудита.
+Сроки хранения реальных результатов нужно определить перед пилотом на данных
+организации. `sandbox_backends` и `sandbox_verifications` отделены от
+результатов тестов. Разрешения среды через пользовательский API не выдаются.
+
+| Метод | Путь |
+|---|---|
+| GET | `/api/v1/testing/suites`, `/api/v1/testing/suites/{id}` |
+| POST | `/api/v1/testing/suites/{id}/revisions`, `/api/v1/testing/cases/{id}/confirm-oracle` |
+| GET | `/api/v1/testing/runs`, `/api/v1/testing/runs/{id}`, `/api/v1/testing/runs/{id}/results` |
+| POST | `/api/v1/testing/runs`, `/api/v1/testing/runs/{id}/cancel` |
+| GET, admin | `/api/v1/admin/sandbox/backends`, `/api/v1/admin/sandbox/backends/{id}`, `/api/v1/admin/sandbox/verifications` |
+
+Изменения требуют сессии, CSRF и полномочий администратора или ревьюера в
+своём проекте. Повторный запуск требует `request_key` и ожидаемый `suite_digest`.
+Одинаковый ключ в точной версии набора возвращает прежний запуск. Worker
+повторно проверяет полномочия, актуальность версии и lease перед записью.
