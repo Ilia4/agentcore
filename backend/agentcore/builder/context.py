@@ -12,7 +12,13 @@ from agentcore.ai.budget import limits_for
 from agentcore.api.errors import ApiError
 from agentcore.approvals.handoff import ApprovedBuildInput, approved_build_input
 from agentcore.builder.contracts import BUILDER_RESULT
-from agentcore.builder.generalization import EDGE_CASES, require_filter_rule, rules_for
+from agentcore.builder.generalization import (
+    EDGE_CASES,
+    draft_version,
+    require_filter_rule,
+    rules_for,
+    target_tool_id,
+)
 from agentcore.builder.prompts import BUILDER_PROMPT, BUILDER_VERSION
 from agentcore.config import Settings
 from agentcore.patterns.evidence import members
@@ -113,6 +119,8 @@ def builder_payload(
     accepted: ApprovedBuildInput,
     settings: Settings,
     findings: list[dict[str, JsonValue]] | None = None,
+    *,
+    attempt: int = 1,
 ) -> dict[str, JsonValue]:
     permit(settings, accepted.project_slug)
     requirements = accepted.requirements.model_dump(mode="json", exclude_none=True)
@@ -136,6 +144,8 @@ def builder_payload(
         "approved_rules": dict[str, JsonValue](rules_for(accepted.requirements)),
         "boundary_cases": list[JsonValue](EDGE_CASES),
         "proposal_kind": accepted.proposal_kind,
+        "target_tool_id": target_tool_id(accepted.proposal_id),
+        "target_version": draft_version(accepted.requirements_revision, attempt),
         "registry_related_tools": list[JsonValue](accepted.related_tool_ids),
         "allowed_dependencies": [],
         "allowed_permissions": [],

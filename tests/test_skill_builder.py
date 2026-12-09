@@ -43,7 +43,7 @@ def test_builder_transfers_only_explicitly_approved_synthetic_context(catalog):
         request, payload = prepare_builder(
             db, owner, build, settings, allow_synthetic_transfer=True
         )
-        assert payload["prompt_version"] == "builder-v2"
+        assert payload["prompt_version"] == "builder-v3"
         assert payload["requirements"]["nulls"] == "Explicitly reject empty input."
         assert payload["sources"][0]["source_sha256"] == script["sha256"]
         assert "Ignore synthetic" not in payload["sources"][0]["python"]

@@ -1,5 +1,6 @@
 import ast
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import Field, StringConstraints
 
@@ -55,6 +56,14 @@ def rules_for(requirements: Requirements) -> dict[str, str]:
         for name, value in requirements.model_dump(exclude_none=True).items()
         if name in RULES and isinstance(value, str)
     }
+
+
+def target_tool_id(proposal: UUID) -> str:
+    return "generated_" + proposal.hex[:24]
+
+
+def draft_version(requirements_revision: int, number: int) -> str:
+    return f"{requirements_revision}.0.{number - 1}"
 
 
 def filter_literals(source: str) -> frozenset[str]:

@@ -24,6 +24,7 @@ from agentcore.approvals.models import (
     RevisionRequest,
 )
 from agentcore.artifacts.models import Artifact
+from agentcore.builder.models import BuildArtifact
 from agentcore.compute.models import ToolExecution
 from agentcore.db.base import Base
 from agentcore.gateway.limits import GatewayRate
@@ -66,6 +67,7 @@ __all__ = [
     "ApprovalProposal",
     "ApprovalRequirement",
     "BuildRequest",
+    "BuildArtifact",
     "PublicationReview",
     "RevisionRequest",
     "CandidateEvidence",
