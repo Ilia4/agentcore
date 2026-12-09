@@ -6,7 +6,14 @@ from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, func, tex
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from agentcore.ai.models import AgentBridge, AIJob, RoleAssignment
+from agentcore.ai.models import (
+    AgentBridge,
+    AIJob,
+    BudgetPolicy,
+    BudgetReservation,
+    ModelPrice,
+    RoleAssignment,
+)
 from agentcore.approvals.models import (
     ApprovalDecision,
     ApprovalMode,
@@ -48,6 +55,9 @@ __all__ = [
     "AgentBridge",
     "AIJob",
     "RoleAssignment",
+    "BudgetPolicy",
+    "BudgetReservation",
+    "ModelPrice",
     "Agent",
     "AgentConnection",
     "AnalysisRun",

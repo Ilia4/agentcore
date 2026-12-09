@@ -345,6 +345,256 @@
         "title": "BridgeView",
         "type": "object"
       },
+      "BudgetLimits-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_daily_tokens": {
+            "default": 150000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Agent Daily Tokens",
+            "type": "integer"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "daily_tokens": {
+            "default": 250000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Daily Tokens",
+            "type": "integer"
+          },
+          "max_calls": {
+            "default": 6,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Max Calls",
+            "type": "integer"
+          },
+          "max_context_bytes": {
+            "default": 65536,
+            "maximum": 163840.0,
+            "minimum": 1024.0,
+            "title": "Max Context Bytes",
+            "type": "integer"
+          },
+          "max_jobs": {
+            "default": 6,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Max Jobs",
+            "type": "integer"
+          },
+          "max_money": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Money"
+          },
+          "max_package_bytes": {
+            "default": 131072,
+            "maximum": 196608.0,
+            "minimum": 1024.0,
+            "title": "Max Package Bytes",
+            "type": "integer"
+          },
+          "max_revisions": {
+            "default": 2,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Max Revisions",
+            "type": "integer"
+          },
+          "max_seconds": {
+            "default": 900,
+            "maximum": 1800.0,
+            "minimum": 15.0,
+            "title": "Max Seconds",
+            "type": "integer"
+          },
+          "max_tokens": {
+            "default": 50000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Max Tokens",
+            "type": "integer"
+          },
+          "monthly_tokens": {
+            "default": 2500000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Monthly Tokens",
+            "type": "integer"
+          },
+          "parallel_builds": {
+            "default": 1,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Parallel Builds",
+            "type": "integer"
+          },
+          "role_daily_tokens": {
+            "default": 150000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Role Daily Tokens",
+            "type": "integer"
+          }
+        },
+        "title": "BudgetLimits",
+        "type": "object"
+      },
+      "BudgetLimits-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_daily_tokens": {
+            "default": 150000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Agent Daily Tokens",
+            "type": "integer"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "daily_tokens": {
+            "default": 250000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Daily Tokens",
+            "type": "integer"
+          },
+          "max_calls": {
+            "default": 6,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Max Calls",
+            "type": "integer"
+          },
+          "max_context_bytes": {
+            "default": 65536,
+            "maximum": 163840.0,
+            "minimum": 1024.0,
+            "title": "Max Context Bytes",
+            "type": "integer"
+          },
+          "max_jobs": {
+            "default": 6,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Max Jobs",
+            "type": "integer"
+          },
+          "max_money": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Money"
+          },
+          "max_package_bytes": {
+            "default": 131072,
+            "maximum": 196608.0,
+            "minimum": 1024.0,
+            "title": "Max Package Bytes",
+            "type": "integer"
+          },
+          "max_revisions": {
+            "default": 2,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Max Revisions",
+            "type": "integer"
+          },
+          "max_seconds": {
+            "default": 900,
+            "maximum": 1800.0,
+            "minimum": 15.0,
+            "title": "Max Seconds",
+            "type": "integer"
+          },
+          "max_tokens": {
+            "default": 50000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Max Tokens",
+            "type": "integer"
+          },
+          "monthly_tokens": {
+            "default": 2500000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Monthly Tokens",
+            "type": "integer"
+          },
+          "parallel_builds": {
+            "default": 1,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Parallel Builds",
+            "type": "integer"
+          },
+          "role_daily_tokens": {
+            "default": 150000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Role Daily Tokens",
+            "type": "integer"
+          }
+        },
+        "title": "BudgetLimits",
+        "type": "object"
+      },
+      "ChangeBudget": {
+        "additionalProperties": false,
+        "properties": {
+          "limits": {
+            "$ref": "#/components/schemas/BudgetLimits-Input"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "limits"
+        ],
+        "title": "ChangeBudget",
+        "type": "object"
+      },
       "ClaimView": {
         "additionalProperties": false,
         "properties": {
@@ -661,6 +911,146 @@
         "type": "object"
       },
       "JsonValue": {},
+      "PriceInput-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "cached_rate": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cached Rate"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "input_rate": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Input Rate"
+          },
+          "model": {
+            "pattern": "^[a-zA-Z0-9._:/-]{1,128}$",
+            "title": "Model",
+            "type": "string"
+          },
+          "output_rate": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Output Rate"
+          },
+          "provider": {
+            "pattern": "^[a-zA-Z0-9._:/-]{1,128}$",
+            "title": "Provider",
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^[A-Za-z0-9._-]{1,40}$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "version",
+          "currency",
+          "input_rate",
+          "output_rate",
+          "effective_at"
+        ],
+        "title": "PriceInput",
+        "type": "object"
+      },
+      "PriceInput-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "cached_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cached Rate"
+          },
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency",
+            "type": "string"
+          },
+          "effective_at": {
+            "format": "date-time",
+            "title": "Effective At",
+            "type": "string"
+          },
+          "input_rate": {
+            "title": "Input Rate",
+            "type": "string"
+          },
+          "model": {
+            "pattern": "^[a-zA-Z0-9._:/-]{1,128}$",
+            "title": "Model",
+            "type": "string"
+          },
+          "output_rate": {
+            "title": "Output Rate",
+            "type": "string"
+          },
+          "provider": {
+            "pattern": "^[a-zA-Z0-9._:/-]{1,128}$",
+            "title": "Provider",
+            "type": "string"
+          },
+          "version": {
+            "pattern": "^[A-Za-z0-9._-]{1,40}$",
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "version",
+          "currency",
+          "input_rate",
+          "output_rate",
+          "effective_at"
+        ],
+        "title": "PriceInput",
+        "type": "object"
+      },
       "Usage": {
         "additionalProperties": false,
         "properties": {
@@ -1155,6 +1545,88 @@
         ]
       }
     },
+    "/api/v1/admin/ai/budgets": {
+      "get": {
+        "operationId": "budget_api_v1_admin_ai_budgets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetLimits-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Budget",
+        "tags": [
+          "ai-budgets"
+        ]
+      },
+      "post": {
+        "operationId": "change_budget_api_v1_admin_ai_budgets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeBudget"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetLimits-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Budget",
+        "tags": [
+          "ai-budgets"
+        ]
+      }
+    },
     "/api/v1/admin/ai/connector-package": {
       "get": {
         "operationId": "bridge_archive_api_v1_admin_ai_connector_package_get",
@@ -1215,6 +1687,70 @@
         "summary": "Invite Bridge",
         "tags": [
           "ai-admin"
+        ]
+      }
+    },
+    "/api/v1/admin/ai/prices": {
+      "get": {
+        "operationId": "prices_api_v1_admin_ai_prices_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PriceInput-Output"
+                  },
+                  "title": "Response Prices Api V1 Admin Ai Prices Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Prices",
+        "tags": [
+          "ai-budgets"
+        ]
+      },
+      "post": {
+        "operationId": "price_api_v1_admin_ai_prices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceInput-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceInput-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Price",
+        "tags": [
+          "ai-budgets"
         ]
       }
     },

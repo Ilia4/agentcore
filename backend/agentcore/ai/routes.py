@@ -21,6 +21,7 @@ from agentcore.ai.bridge_provider import (
     view_bridge,
     view_job,
 )
+from agentcore.ai.budget import settle
 from agentcore.ai.contracts import (
     BridgeDeclaration,
     BridgeKey,
@@ -195,6 +196,7 @@ def ai_job(identity: UUID, actor: AgentAuth, db: DbSession) -> JobView:
         raise ApiError(404, "ai_bridge_not_found", "Bridge was not found or is unavailable.")
     job = own_job(db, own_bridge(db, actor, bridge_id), actor, identity)
     expire_job(job, datetime.now(UTC))
+    settle(db, job)
     value = view_job(job)
     db.commit()
     return value
@@ -203,7 +205,7 @@ def ai_job(identity: UUID, actor: AgentAuth, db: DbSession) -> JobView:
 @router.post("/jobs/{identity}/heartbeat")
 def heartbeat_job(identity: UUID, body: Fence, actor: AgentAuth, db: DbSession) -> JobView:
     require_scope(actor, BRIDGE_HEARTBEAT)
-    value = pulse(own_job(db, own_bridge(db, actor, body.bridge_id), actor, identity), body)
+    value = pulse(db, own_job(db, own_bridge(db, actor, body.bridge_id), actor, identity), body)
     db.commit()
     return value
 
@@ -213,7 +215,7 @@ def finish_job(identity: UUID, body: Complete, actor: AgentAuth, db: DbSession) 
     require_scope(actor, BRIDGE_COMPLETE)
     if body.usage is not None:
         require_scope(actor, BRIDGE_USAGE)
-    value = complete(own_job(db, own_bridge(db, actor, body.bridge_id), actor, identity), body)
+    value = complete(db, own_job(db, own_bridge(db, actor, body.bridge_id), actor, identity), body)
     db.commit()
     return value
 
@@ -224,6 +226,7 @@ def usage_job(identity: UUID, body: UsageInput, actor: AgentAuth, db: DbSession)
     job = own_job(db, own_bridge(db, actor, body.bridge_id), actor, identity)
     verify_fence(job, body)
     expire_job(job, datetime.now(UTC))
+    settle(db, job)
     if job.status == "running":
         report_usage(job, body.usage)
     value = view_job(job)

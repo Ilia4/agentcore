@@ -9,6 +9,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from agentcore.ai.budget import settle
 from agentcore.ai.contracts import (
     BridgeDeclaration,
     BridgeView,
@@ -19,7 +20,7 @@ from agentcore.ai.contracts import (
     Role,
     Usage,
 )
-from agentcore.ai.models import AgentBridge, AIJob, RoleAssignment
+from agentcore.ai.models import AgentBridge, AIJob, BudgetReservation, RoleAssignment
 from agentcore.ai.provider import JobSpec
 from agentcore.api.errors import ApiError
 from agentcore.config import Settings
@@ -183,10 +184,11 @@ def verify_fence(job: AIJob, body: Fence) -> None:
         raise ApiError(409, "ai_lease_conflict", "Lease does not match the current attempt.")
 
 
-def pulse(job: AIJob, body: Fence) -> JobView:
+def pulse(db: Session, job: AIJob, body: Fence) -> JobView:
     now = datetime.now(UTC)
     verify_fence(job, body)
     expire_job(job, now)
+    settle(db, job)
     if job.status == "running":
         job.lease_expires_at = min(job.deadline, now + LEASE_TTL)
     return view_job(job)
@@ -199,7 +201,7 @@ def report_usage(job: AIJob, value: Usage) -> None:
     job.usage = encoded
 
 
-def complete(job: AIJob, body: Complete) -> JobView:
+def complete(db: Session, job: AIJob, body: Complete) -> JobView:
     verify_fence(job, body)
     checksum = digest(body.model_dump(mode="json", exclude={"lease"}))
     if job.result_digest is not None:
@@ -209,6 +211,7 @@ def complete(job: AIJob, body: Complete) -> JobView:
     now = datetime.now(UTC)
     expire_job(job, now)
     if job.status != "running":
+        settle(db, job)
         return view_job(job)
     if (body.status == "completed") != (body.result is not None):
         raise ApiError(422, "ai_invalid_result", "Result is inconsistent with the reported state.")
@@ -227,6 +230,7 @@ def complete(job: AIJob, body: Complete) -> JobView:
     job.result_digest = checksum
     job.result = body.result if job.status == "completed" else None
     job.payload = {}
+    settle(db, job)
     return view_job(job)
 
 
@@ -261,6 +265,7 @@ class AgentBridgeProvider:
             select(AIJob).where(*scope, AIJob.status == "running").limit(2).with_for_update()
         ):
             expire_job(live, now)
+            settle(db, live)
             if live.status == "running":
                 return None
         roles = db.scalars(
@@ -292,7 +297,11 @@ class AgentBridgeProvider:
         )
         for item in candidates:
             expire_job(item, now)
+            settle(db, item)
             if item.status != "queued":
+                continue
+            reservation = db.get(BudgetReservation, item.id)
+            if reservation is None or reservation.status != "reserved":
                 continue
             raw = token_urlsafe(32)
             item.lease_hash = sha256(raw.encode("ascii")).hexdigest()

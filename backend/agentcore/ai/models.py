@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from pydantic import JsonValue
@@ -8,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Numeric,
     String,
     UniqueConstraint,
     func,
@@ -82,3 +84,56 @@ class AIJob(Base):
     error: Mapped[str | None] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class BudgetPolicy(Base):
+    __tablename__ = "ai_budget_policies"
+
+    owner_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True
+    )
+    project_slug: Mapped[str] = mapped_column(String(64), primary_key=True)
+    limits: Mapped[dict[str, JsonValue]] = mapped_column(JSONB)
+
+
+class ModelPrice(Base):
+    __tablename__ = "ai_model_pricing"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "provider", "model", "version"),
+        CheckConstraint("input_rate >= 0 AND output_rate >= 0 AND cached_rate >= 0", name="rates"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
+    provider: Mapped[str] = mapped_column(String(128))
+    model: Mapped[str] = mapped_column(String(128))
+    version: Mapped[str] = mapped_column(String(40))
+    currency: Mapped[str] = mapped_column(String(3))
+    input_rate: Mapped[Decimal] = mapped_column(Numeric(18, 8))
+    output_rate: Mapped[Decimal] = mapped_column(Numeric(18, 8))
+    cached_rate: Mapped[Decimal | None] = mapped_column(Numeric(18, 8))
+    effective_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class BudgetReservation(Base):
+    __tablename__ = "ai_budget_reservations"
+    __table_args__ = (
+        CheckConstraint("status IN ('reserved', 'held', 'settled', 'released')", name="status"),
+        CheckConstraint("tokens > 0 AND calls > 0", name="limits"),
+    )
+
+    job_id: Mapped[UUID] = mapped_column(
+        ForeignKey("ai_jobs.id", ondelete="RESTRICT"), primary_key=True
+    )
+    tokens: Mapped[int]
+    calls: Mapped[int]
+    observed_tokens: Mapped[int | None]
+    observed_calls: Mapped[int | None]
+    price_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("ai_model_pricing.id", ondelete="RESTRICT")
+    )
+    estimated_ceiling: Mapped[Decimal | None] = mapped_column(Numeric(24, 12))
+    status: Mapped[str] = mapped_column(String(12), server_default="reserved")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), index=True, server_default=func.now()
+    )

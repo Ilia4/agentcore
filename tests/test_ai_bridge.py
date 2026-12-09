@@ -13,6 +13,7 @@ from test_scripts_api import catalog as catalog
 from test_scripts_api import enroll
 
 from agentcore.ai.bridge_provider import AgentBridgeProvider
+from agentcore.ai.budget import reserve
 from agentcore.ai.models import AIJob
 from agentcore.ai.provider import JobSpec
 from agentcore.db.models import User
@@ -104,6 +105,7 @@ def test_separated_bridge_scopes_and_fenced_concurrent_job(catalog):
                 {"purpose": "Synthetic median"},
             ),
         )
+        reserve(db, job, tokens=50, calls=1)
         identity = job.id
     assert (
         client.post(AI + "/jobs/claim", headers=peer, json={"bridge_id": stranger["id"]}).json()[

@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from agentcore.ai.budget_routes import router as ai_budgets_router
 from agentcore.ai.routes import admin_router as ai_admin_router
 from agentcore.ai.routes import router as ai_router
 from agentcore.api.errors import install_error_handlers
@@ -63,4 +64,5 @@ def create_app(
     app.include_router(approvals_router)
     app.include_router(ai_router)
     app.include_router(ai_admin_router)
+    app.include_router(ai_budgets_router)
     return app
