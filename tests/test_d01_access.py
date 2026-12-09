@@ -5,6 +5,7 @@ from sqlalchemy import select, update
 
 from agentcore.config import Settings
 from agentcore.db.connection import Database
+from agentcore.db.models import Agent
 from agentcore.identity.bootstrap import bootstrap_admin
 from agentcore.identity.models import PasswordReset, RegistrationInvite, User
 from agentcore.main import create_app
@@ -85,6 +86,100 @@ def test_registration_decisions_duplicate_and_role_isolation(migrated_db):
             applicant.post(second, headers=csrf(applicant), json={"status": "active"}).status_code
             == 403
         )
+    database.engine.dispose()
+
+
+def test_owner_user_management_revokes_sessions_and_keeps_project_boundaries(migrated_db):
+    database = Database(migrated_db)
+    bootstrap_admin(database, "synthetic-owner", PASSWORD)
+    app = create_app(Settings(database_url=migrated_db))
+    with TestClient(app) as admin, TestClient(app) as user:
+        assert login(admin, "synthetic-owner").status_code == 200
+        access = ADMIN + "/settings"
+        assert admin.get(access).json() == {"mode": "closed", "pending": 0}
+        assert admin.put(access, json={"mode": "approval_required"}).status_code == 403
+        assert (
+            admin.put(access, headers=csrf(admin), json={"mode": "approval_required"}).status_code
+            == 200
+        )
+        assert register(user, "synthetic-member").status_code == 202
+        assert admin.get(access).json() == {"mode": "approval_required", "pending": 1}
+        [member] = admin.get(ADMIN + "/users", params={"status": "pending"}).json()["items"]
+        identity = member["id"]
+        [owner] = admin.get(ADMIN + "/users", params={"status": "active"}).json()["items"]
+        assert owner["is_platform_owner"] is True
+        assert (
+            admin.patch(
+                f"{ADMIN}/users/{owner['id']}", headers=csrf(admin), json={"status": "suspended"}
+            ).status_code
+            == 409
+        )
+        with database.session.begin() as db:
+            owner_id = db.scalar(select(User.id).where(User.is_platform_owner.is_(True)))
+            member_id = db.scalar(select(User.id).where(User.username == "synthetic-member"))
+            db.add_all(
+                [
+                    Agent(
+                        name="Synthetic owner agent",
+                        runtime="hermes",
+                        owner_id=owner_id,
+                        project_slug="synthetic-owner-project",
+                    ),
+                    Agent(
+                        name="Synthetic member agent",
+                        runtime="hermes",
+                        owner_id=member_id,
+                        project_slug="synthetic-member-project",
+                    ),
+                ]
+            )
+        assert (
+            admin.post(
+                f"{ADMIN}/registrations/{identity}/decision",
+                headers=csrf(admin),
+                json={"status": "active"},
+            ).status_code
+            == 200
+        )
+        assert login(user, "synthetic-member").status_code == 200
+        [entry] = admin.get(ADMIN + "/users", params={"identity": identity}).json()["items"]
+        assert entry["projects"] == ["synthetic-member-project"] and entry["active_sessions"] == 1
+        assert user.get(ADMIN + "/users").status_code == 403
+        assert (
+            user.patch(
+                f"{ADMIN}/users/{identity}", headers=csrf(user), json={"role": "admin"}
+            ).status_code
+            == 403
+        )
+        assert (
+            admin.patch(
+                f"{ADMIN}/users/{identity}", headers=csrf(admin), json={"status": "suspended"}
+            ).status_code
+            == 200
+        )
+        assert user.get(SESSION).status_code == 401
+        assert login(user, "synthetic-member").status_code == 401
+        assert (
+            admin.patch(
+                f"{ADMIN}/users/{identity}",
+                headers=csrf(admin),
+                json={"status": "active", "role": "reviewer"},
+            ).status_code
+            == 200
+        )
+        assert login(user, "synthetic-member").json()["role"] == "reviewer"
+        assert (
+            admin.post(f"{ADMIN}/users/{identity}/revoke-sessions", headers=csrf(admin)).status_code
+            == 204
+        )
+        assert user.get(SESSION).status_code == 401
+        audits = admin.get(f"{ADMIN}/users/{identity}/history").json()
+        assert {entry["action"] for entry in audits} == {
+            "identity.registration_requested",
+            "identity.registration_active",
+            "identity.account_updated",
+            "identity.sessions_revoked",
+        }
     database.engine.dispose()
 
 

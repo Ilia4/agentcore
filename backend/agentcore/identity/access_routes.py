@@ -12,7 +12,9 @@ from agentcore.api.errors import ApiError
 from agentcore.config import Settings
 from agentcore.db.dependencies import DbSession
 from agentcore.identity.accounts import (
+    Mode,
     audit,
+    configured_mode,
     lock_user,
     public_mutation,
     replace_password,
@@ -27,7 +29,6 @@ from agentcore.identity.sessions import CsrfProtected, digest_token
 router = APIRouter(prefix="/api/v1", tags=["access"])
 Password = Annotated[SecretStr, Field(min_length=14, max_length=256)]
 Token = Annotated[str, StringConstraints(min_length=43, max_length=43)]
-Mode = Literal["closed", "approval_required", "invite_only"]
 
 
 class Register(BaseModel):
@@ -74,21 +75,23 @@ class IssuedToken(BaseModel):
     expires_at: datetime
 
 
-def registration_mode(request: Request) -> Mode:
+def registration_mode(request: Request, db: DbSession) -> Mode:
     settings: Settings = request.app.state.settings
-    return settings.registration_mode
+    return configured_mode(db, settings.registration_mode)
 
 
 @router.get("/auth/registration")
-def registration_options(request: Request, response: Response) -> RegistrationOptions:
+def registration_options(
+    request: Request, response: Response, db: DbSession
+) -> RegistrationOptions:
     response.headers["Cache-Control"] = "no-store"
-    return RegistrationOptions(mode=registration_mode(request))
+    return RegistrationOptions(mode=registration_mode(request, db))
 
 
 @router.post("/auth/registration", status_code=202)
 def register(payload: Register, request: Request, db: DbSession) -> RegistrationReceipt:
     public_mutation(request, db, "registration", 6)
-    mode = registration_mode(request)
+    mode = registration_mode(request, db)
     if mode == "closed":
         raise ApiError(403, "registration_closed", "Registration is currently closed.")
     invite = None

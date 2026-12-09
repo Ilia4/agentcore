@@ -1,4 +1,10 @@
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import { PasswordForm, RegistrationForm } from "./access";
 import { AiAgentsPage } from "./ai-agents";
 import { AnalyticsPage } from "./analytics";
@@ -22,6 +28,7 @@ import { ScriptsPage } from "./scripts";
 import { SkillsPage } from "./skills";
 import { SandboxPage, TestingPage } from "./testing";
 import { useRemote } from "./use-remote";
+import { ownerSettings, UsersAccess } from "./users-access";
 
 type Theme = "light" | "dark";
 
@@ -322,6 +329,7 @@ const sections = [
   ["#playground", "Playground"],
   ["#connect-agent", "Connect Agent"],
   ["#account", "Личный кабинет"],
+  ["#users-access", "Users & Access"],
 ] as const;
 
 function currentHash() {
@@ -341,6 +349,16 @@ export function App() {
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
   const [approvalsVersion, setApprovalsVersion] = useState(0);
+  const admin = identity.kind === "ready" && identity.value?.role === "admin";
+  const adminId =
+    admin && identity.kind === "ready" ? identity.value?.id : undefined;
+  const settingsLoad = useCallback(
+    (signal: AbortSignal) =>
+      adminId ? ownerSettings(signal) : Promise.resolve(null),
+    [adminId],
+  );
+  const { state: access, setState: setAccess } = useRemote(settingsLoad);
+  const platformAccess = admin && access.kind === "ready" ? access.value : null;
 
   useEffect(() => {
     const changePage = () => setHash(currentHash());
@@ -405,10 +423,12 @@ export function App() {
         <Brand />
         <nav aria-label="Основное меню">
           {sections
-            .filter(
-              ([path]) =>
-                !["#connect-agent", "#ai-agents", "#sandbox"].includes(path) ||
-                identity.value?.role === "admin",
+            .filter(([path]) =>
+              path === "#users-access"
+                ? Boolean(platformAccess)
+                : !["#connect-agent", "#ai-agents", "#sandbox"].includes(
+                    path,
+                  ) || admin,
             )
             .map(([hash, label]) => (
               <a
@@ -422,6 +442,12 @@ export function App() {
                 {hash === "#approvals" && (
                   <ApprovalsBadge key={approvalsVersion} />
                 )}
+                {hash === "#users-access" &&
+                  Boolean(platformAccess?.pending) && (
+                    <span className="pipeline-pill">
+                      {platformAccess?.pending}
+                    </span>
+                  )}
               </a>
             ))}
         </nav>
@@ -492,7 +518,7 @@ export function App() {
           actorRole={identity.value.role}
         />
       ) : section === "#account" ? (
-        <main className="dashboard">
+        <main className="content">
           <PasswordForm
             signedIn
             back={() => {
@@ -501,6 +527,20 @@ export function App() {
             }}
           />
         </main>
+      ) : section === "#users-access" && platformAccess ? (
+        <UsersAccess
+          key={hash}
+          config={platformAccess}
+          changed={() => {
+            void settingsLoad(new AbortController().signal)
+              .then((value) => setAccess({ kind: "ready", value }))
+              .catch(() => undefined);
+          }}
+          identity={
+            new URLSearchParams(hash.split("?")[1]).get("registration") ??
+            undefined
+          }
+        />
       ) : (
         <StatusPage isAdmin={identity.value.role === "admin"} />
       )}

@@ -1,6 +1,6 @@
 from datetime import UTC, datetime
 from hashlib import sha256
-from typing import Literal
+from typing import Literal, cast
 from uuid import UUID
 
 from fastapi import Request
@@ -8,11 +8,24 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from agentcore.api.errors import ApiError
-from agentcore.db.models import AuditLog
+from agentcore.db.models import AuditLog, Setting
 from agentcore.gateway.limits import rate_limit
 from agentcore.identity.models import PasswordReset, UiSession, User
 from agentcore.identity.passwords import password_hasher
 from agentcore.identity.sessions import CLIENT_HEADER, Principal
+
+Mode = Literal["closed", "approval_required", "invite_only"]
+REGISTRATION_SETTING = "identity.registration_mode"
+
+
+def configured_mode(db: Session, fallback: Mode) -> Mode:
+    record = db.get(Setting, REGISTRATION_SETTING)
+    if record is None:
+        return fallback
+    mode = record.value.get("mode")
+    if mode in ("closed", "approval_required", "invite_only"):
+        return cast(Mode, mode)
+    return "closed"
 
 
 def public_mutation(request: Request, db: Session, action: str, maximum: int) -> None:
