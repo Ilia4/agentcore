@@ -14,6 +14,7 @@ from agentcore.gateway.models import AgentConnection, AgentKey, Invitation
 from agentcore.gateway.usage_models import ModelCall, SessionUsageSnapshot
 from agentcore.identity.models import Role, UiSession, User
 from agentcore.jobs.models import Job
+from agentcore.patterns.models import ScriptFingerprint
 from agentcore.registry.models import (
     Skill,
     SkillActive,
@@ -37,6 +38,7 @@ __all__ = [
     "ModelCall",
     "Role",
     "Script",
+    "ScriptFingerprint",
     "ScriptRun",
     "ScriptSubmission",
     "Setting",
