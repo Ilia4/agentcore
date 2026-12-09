@@ -1,0 +1,88 @@
+name: agentcore-production
+
+x-production-env: &production-env
+  AGENTCORE_ENVIRONMENT: production
+  AGENTCORE_LOG_LEVEL: INFO
+  AGENTCORE_EXECUTION_MODE: disabled
+  AGENTCORE_REGISTRY_FIXTURE_MODE: "false"
+  AGENTCORE_AI_SYNTHETIC_MODE: "false"
+
+x-running: &running
+  restart: unless-stopped
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  db:
+    <<: *running
+    mem_limit: 256m
+    cpus: 0.6
+    command:
+      - postgres
+      - -c
+      - shared_buffers=48MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - max_connections=35
+
+  migrate:
+    image: agentcore-backend:${AGENTCORE_RELEASE:?Set AGENTCORE_RELEASE to a checked commit SHA}
+    environment: *production-env
+    mem_limit: 256m
+
+  api:
+    <<: *running
+    image: agentcore-backend:${AGENTCORE_RELEASE:?Set AGENTCORE_RELEASE to a checked commit SHA}
+    environment: *production-env
+    command:
+      - uvicorn
+      - agentcore.main:create_app
+      - --factory
+      - --host
+      - 0.0.0.0
+      - --no-proxy-headers
+      - --no-access-log
+    mem_limit: 224m
+    cpus: 0.6
+
+  worker:
+    <<: *running
+    image: agentcore-backend:${AGENTCORE_RELEASE:?Set AGENTCORE_RELEASE to a checked commit SHA}
+    environment: *production-env
+    volumes:
+      - artifacts:/var/lib/agentcore/artifacts
+    mem_limit: 160m
+    cpus: 0.4
+
+  cleanup:
+    image: agentcore-backend:${AGENTCORE_RELEASE:?Set AGENTCORE_RELEASE to a checked commit SHA}
+    profiles: [maintenance]
+    environment:
+      <<: *production-env
+      AGENTCORE_DATABASE_URL: ${AGENTCORE_DATABASE_URL:?Set AGENTCORE_DATABASE_URL}
+      AGENTCORE_ARTIFACTS_DIR: /var/lib/agentcore/artifacts
+      AGENTCORE_ARTIFACT_RETENTION_HOURS: ${AGENTCORE_ARTIFACT_RETENTION_HOURS:-336}
+      AGENTCORE_SCRIPT_RETENTION_HOURS: ${AGENTCORE_SCRIPT_RETENTION_HOURS:-336}
+      AGENTCORE_ARTIFACT_CLEANUP_GRACE_HOURS: ${AGENTCORE_ARTIFACT_CLEANUP_GRACE_HOURS:-24}
+    command: ["python", "-m", "agentcore.artifacts.cleanup", "--limit", "100"]
+    volumes:
+      - artifacts:/var/lib/agentcore/artifacts
+    depends_on:
+      db:
+        condition: service_healthy
+    mem_limit: 128m
+    cpus: 0.25
+
+  ui:
+    <<: *running
+    image: agentcore-ui:${AGENTCORE_RELEASE:?Set AGENTCORE_RELEASE to a checked commit SHA}
+    ports: !override
+      - "127.0.0.1:${AGENTCORE_UI_PORT:-18080}:8080"
+    mem_limit: 64m
+    cpus: 0.2

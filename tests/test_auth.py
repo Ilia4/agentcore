@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Annotated
 
 import pytest
@@ -7,6 +8,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import select, update
 
+from agentcore.artifacts.cleanup import main as run_cleanup
 from agentcore.config import Settings
 from agentcore.db.connection import Database
 from agentcore.db.models import AuditLog
@@ -33,6 +35,8 @@ def test_bootstrap_cookie_csrf_and_logout(migrated_db: SecretStr) -> None:
     app = create_app(Settings(database_url=migrated_db, environment="production"))
     credentials = {"username": "synthetic-admin", "password": SYNTHETIC_PASSWORD}
     with TestClient(app, base_url="https://testserver") as client:
+        for path in ("/docs", "/redoc", "/openapi.json"):
+            assert client.get(path).status_code == 404
         assert client.get(SESSION_URL).status_code == 401
         assert client.post(SESSION_URL, json=credentials).status_code == 403
         response = client.post(SESSION_URL, json=credentials, headers={"X-AgentCore-Request": "1"})
@@ -54,7 +58,9 @@ def test_bootstrap_cookie_csrf_and_logout(migrated_db: SecretStr) -> None:
         )
 
 
-def test_role_and_session_expiry(migrated_db: SecretStr) -> None:
+def test_role_and_session_expiry(
+    migrated_db: SecretStr, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     database = Database(migrated_db)
     with database.session.begin() as db:
         db.add(
@@ -92,4 +98,10 @@ def test_role_and_session_expiry(migrated_db: SecretStr) -> None:
                 update(UiSession).values(expires_at=datetime.now(UTC) - timedelta(seconds=1))
             )
         assert client.get(SESSION_URL).status_code == 401
+    monkeypatch.setenv("AGENTCORE_DATABASE_URL", migrated_db.get_secret_value())
+    monkeypatch.setenv("AGENTCORE_ARTIFACTS_DIR", str(tmp_path))
+    monkeypatch.setattr("sys.argv", ["cleanup"])
+    run_cleanup()
+    with database.session() as db:
+        assert db.scalars(select(UiSession)).all() == []
     database.engine.dispose()

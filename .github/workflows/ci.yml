@@ -82,3 +82,39 @@ jobs:
         if: always()
       - run: docker compose down --volumes
         if: always()
+
+  production-compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      AGENTCORE_RELEASE: ${{ github.sha }}
+      AGENTCORE_POSTGRES_PASSWORD: synthetic-production-ci-only
+      AGENTCORE_DATABASE_URL: postgresql+psycopg://agentcore:synthetic-production-ci-only@db:5432/agentcore
+      AGENTCORE_UI_PORT: 18080
+      AGENTCORE_PRODUCTION_ENV: /dev/null
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - run: |
+          sh -n scripts/server-preflight.sh
+          sh -n scripts/production-compose.sh
+          sh -n scripts/backup-production.sh
+          scripts/production-compose.sh config --quiet
+          scripts/production-compose.sh up --build --wait --wait-timeout 120
+      - run: scripts/check-production-compose.sh
+      - name: Save tested release images
+        run: |
+          mkdir -p release
+          docker image save "agentcore-backend:$AGENTCORE_RELEASE" "agentcore-ui:$AGENTCORE_RELEASE" |
+            gzip -1 > "release/agentcore-$AGENTCORE_RELEASE.tar.gz"
+          (cd release && sha256sum ./*.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: agentcore-images-${{ github.sha }}
+          path: release/
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - run: scripts/production-compose.sh ps --all
+        if: always()
+      - run: scripts/production-compose.sh down --volumes
+        if: always()

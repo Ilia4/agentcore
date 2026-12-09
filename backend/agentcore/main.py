@@ -44,7 +44,11 @@ def create_app(
             if database is not None:
                 database.engine.dispose()
 
-    app = FastAPI(title="AgentCore", lifespan=lifespan)
+    app = FastAPI(
+        title="AgentCore",
+        lifespan=lifespan,
+        openapi_url=None if settings.environment == "production" else "/openapi.json",
+    )
     app.state.settings = settings
     app.state.database = database
     app.state.artifacts = ArtifactStore(settings.artifacts_dir)
