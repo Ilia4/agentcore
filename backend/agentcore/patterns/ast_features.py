@@ -212,8 +212,18 @@ def extract(code: str) -> dict:
         if isinstance(node, ast.Return) and node.value:
             semantic("returns", type(node.value).__name__)
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-            bindings += len(locals_of(node))
+            names = locals_of(node)
+            bindings += len(names)
             parameters.add("function_arguments")
+            for statement in node.body:
+                if isinstance(statement, ast.Return) and isinstance(statement.value, ast.BinOp):
+                    expression = statement.value
+                    if isinstance(
+                        expression.op, ast.Sub | ast.Div | ast.FloorDiv | ast.Mod | ast.Pow
+                    ):
+                        semantic("formula", digest(structure(expression, names)))
+        if isinstance(node, ast.Compare):
+            semantic("comparison", ":".join(type(operator).__name__ for operator in node.ops))
         if isinstance(node, ast.Import | ast.ImportFrom):
             imports = (
                 [alias.name for alias in node.names]

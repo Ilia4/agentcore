@@ -26,3 +26,5 @@ class Settings(BaseSettings):
     execution_agent_queue: int = Field(default=8, ge=1, le=100)
     execution_project_queue: int = Field(default=24, ge=1, le=200)
     connector_archive: Path = Path("dist/agentcore-connector-0.1.0.zip")
+    pattern_threshold: float = Field(default=0.80, ge=0.5, le=1)
+    pattern_min_tasks: int = Field(default=3, ge=2, le=100)
