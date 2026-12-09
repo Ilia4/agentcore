@@ -60,6 +60,9 @@ class AIJob(Base):
             name="status",
         ),
         Index("ix_ai_jobs_bridge_status", "bridge_id", "status"),
+        Index(
+            "ix_ai_jobs_owner_project_time", "owner_id", "project_slug", "finished_at", "created_at"
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)

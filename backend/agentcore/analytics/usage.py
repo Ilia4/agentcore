@@ -148,9 +148,9 @@ def project_columns(**columns):
 
 def provenance(synthetic, status):
     return case(
+        (status == "estimated", "estimated"),
         (synthetic, "synthetic"),
         (status == "actual", "observed"),
-        (status == "estimated", "estimated"),
         else_="unknown",
     )
 
@@ -337,6 +337,10 @@ def bridge_jobs(owner: UUID, project: str | None):
 
 def usage_records(owner: UUID, project: str | None = None):
     """Project existing receipts without copying model calls or reading agent content."""
-    return union_all(
-        gateway_calls(owner, project), snapshots(owner, project), bridge_jobs(owner, project)
-    ).subquery("normalized_usage")
+    return (
+        union_all(
+            gateway_calls(owner, project), snapshots(owner, project), bridge_jobs(owner, project)
+        )
+        .cte("normalized_usage")
+        .prefix_with("NOT MATERIALIZED")
+    )
