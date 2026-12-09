@@ -1,5 +1,7 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { AiAgentsPage } from "./ai-agents";
+import { AnalyticsPage } from "./analytics";
+import { analyticsLink } from "./analytics-api";
 import {
   type AgentSummary,
   listAgents,
@@ -184,6 +186,16 @@ function AdminAgents() {
                   <span>
                     Heartbeat: {formatActivity(agent.last_heartbeat_at)}
                   </span>
+                  <a
+                    href={analyticsLink("Agents", {
+                      agent_id: agent.id,
+                      synthetic: String(
+                        agent.project_slug?.startsWith("synthetic-") ?? false,
+                      ),
+                    })}
+                  >
+                    Usage агента
+                  </a>
                 </div>
               </article>
             ))}
@@ -261,6 +273,9 @@ function StatusPage({ isAdmin }: { isAdmin: boolean }) {
         </>
       )}
       {isAdmin && <AdminAgents />}
+      <a className="button" href={analyticsLink("Overview")}>
+        Аналитика токенов
+      </a>
     </main>
   );
 }
@@ -273,6 +288,7 @@ const sections = [
   ["#approvals", "Approvals"],
   ["#build-pipeline", "Build Pipeline"],
   ["#testing", "Testing"],
+  ["#token-analytics", "Token Analytics"],
   ["#sandbox", "Sandbox"],
   ["#ai-agents", "AI Agents"],
   ["#playground", "Playground"],
@@ -421,6 +437,12 @@ export function App() {
           query={hash.split("?")[1]}
           writable={identity.value.role !== "viewer"}
           admin={identity.value.role === "admin"}
+        />
+      ) : section === "#token-analytics" ? (
+        <AnalyticsPage
+          key={hash}
+          query={hash.split("?")[1]}
+          actorRole={identity.value.role}
         />
       ) : section === "#sandbox" && identity.value.role === "admin" ? (
         <SandboxPage />

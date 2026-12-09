@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useState } from "react";
+import { analyticsLink } from "./analytics-api";
 import { ApiError } from "./api";
 import {
   ApprovalHistory,
@@ -426,7 +427,17 @@ export function PublicationDetail({
             <LinkedProposal id={value.proposal_id} tab={tab} />
           )}
           {tab === "Economics" && value.pipeline_id && (
-            <ObservedUsage pipeline={value.pipeline_id} />
+            <section className="pattern-stack">
+              <ObservedUsage pipeline={value.pipeline_id} />
+              <a
+                href={analyticsLink("Build Costs", {
+                  pipeline_id: value.pipeline_id,
+                  synthetic: "true",
+                })}
+              >
+                Подробный расход разработки
+              </a>
+            </section>
           )}
           {tab === "Parameters" && value.approved_requirements && (
             <section>

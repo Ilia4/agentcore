@@ -12,7 +12,7 @@ from agentcore.builder.models import BuildArtifact
 from agentcore.compute.models import ToolExecution
 from agentcore.jobs.models import Job
 from agentcore.pipeline.models import PipelineRun, TesterRequest
-from agentcore.registry.models import Skill, SkillVersion
+from agentcore.registry.models import Skill, SkillPackage, SkillVersion
 from agentcore.testing.models import RunRecord, SuiteRecord
 
 
@@ -228,6 +228,7 @@ def skill_cost(db: Session, owner: UUID, identity: UUID, scope: UsageFilter) -> 
                 "name": row.manifest.get("name"),
                 "status": row.status,
                 "created_at": row.created_at,
+                "package_digest": db.get_one(SkillPackage, row.package_id).digest,
             }
             for row in selected
         ],

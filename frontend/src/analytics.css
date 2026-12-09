@@ -1,0 +1,96 @@
+.analytics {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.analytics-form,
+.analytics-measures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+}
+
+.analytics-form {
+  align-items: end;
+}
+
+.analytics-measures {
+  margin: 0;
+}
+
+.analytics-measures div {
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--panel);
+}
+
+.analytics-measures dt,
+.analytics-measures small {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.analytics-measures dd {
+  margin: 0.2rem 0 0;
+  font-size: 1.18rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.analytics-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.analytics-toggle input {
+  width: auto;
+}
+.analytics-synthetic {
+  color: var(--warn);
+}
+
+.analytics-bar {
+  display: block;
+  height: 0.4rem;
+  margin-top: 0.25rem;
+  max-width: 100%;
+  border-radius: 0.2rem;
+  background: var(--accent);
+}
+
+.analytics-bar.baseline {
+  background: var(--muted);
+}
+
+.analytics-chart-row {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.analytics-legend,
+.analytics-row,
+.analytics-money > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+}
+.analytics-row {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.45rem;
+}
+.analytics-legend span:first-child {
+  color: var(--muted);
+}
+.analytics-legend span:last-child {
+  color: var(--accent);
+}
+
+@media (max-width: 600px) {
+  .analytics-measures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

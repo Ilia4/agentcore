@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { analyticsLink } from "./analytics-api";
 import { ApiError } from "./api";
 import { Facts } from "./approval-proposal";
 import { pipelineLink } from "./pipeline-api";
@@ -501,6 +502,14 @@ function SuiteWorkspace({
       )}
       <footer className="pattern-actions">
         <a href={pipelineLink(suite.pipeline_id)}>Перейти к Build Pipeline</a>
+        <a
+          href={analyticsLink("Build Costs", {
+            pipeline_id: suite.pipeline_id,
+            synthetic: "true",
+          })}
+        >
+          Расход Tester и разработки
+        </a>
         {writable && pipeline.kind === "ready" && (
           <a
             href={`#approvals?candidate=${encodeURIComponent(pipeline.value.proposal_id)}`}

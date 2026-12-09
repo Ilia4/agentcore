@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { analyticsLink } from "./analytics-api";
 import type { Profile } from "./api";
 import { RequirementFacts } from "./approval-proposal";
 import { showDate } from "./patterns-api";
@@ -409,6 +410,15 @@ export function PipelineWorkspace({
             </div>
           </header>
           <div className="pattern-actions pipeline-controls">
+            <a
+              className="button"
+              href={analyticsLink("Build Costs", {
+                pipeline_id: id,
+                synthetic: "true",
+              })}
+            >
+              Затраты разработки
+            </a>
             <a
               className="button"
               href={`#approvals?candidate=${encodeURIComponent(state.value.detail.proposal_id)}`}

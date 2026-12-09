@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { analyticsLink } from "./analytics-api";
 import type { Profile } from "./api";
 import {
   type RegistryAction,
@@ -544,6 +545,15 @@ function ToolPanels({
             {current.tool_id} · {current.project_slug}
           </p>
           <h2>{current.name}</h2>
+          <a
+            href={analyticsLink("Skill Economics", {
+              skill_id: current.id,
+              project: current.project_slug,
+              synthetic: String(current.project_slug.startsWith("synthetic-")),
+            })}
+          >
+            Экономика инструмента
+          </a>
         </div>
         {role === "admin" && current.enabled && current.status !== "draft" && (
           <button
