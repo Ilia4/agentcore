@@ -1,0 +1,109 @@
+from datetime import datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, StringConstraints
+
+from agentcore.patterns.candidates import CandidateView
+
+Digest = Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=400)]
+Comment = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+Reason = Literal[
+    "reviewed",
+    "different_rules",
+    "insufficient_evidence",
+    "existing_tool",
+    "later",
+    "requirements_change",
+    "same_purpose",
+    "new_evidence",
+    "other",
+]
+
+
+class Requirements(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rules_reviewed: bool = False
+    filtering: ShortText | None = None
+    parameters: ShortText | None = None
+    units: ShortText | None = None
+    currency: ShortText | None = None
+    rounding: ShortText | None = None
+    nulls: ShortText | None = None
+    duplicates: ShortText | None = None
+    changes: ShortText | None = None
+    constraints: ShortText | None = None
+
+
+class EvidenceMatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    evidence_version: int
+    evidence_digest: Digest
+    expected_decision_id: UUID | None
+
+
+class MergeTarget(EvidenceMatch):
+    candidate_id: UUID
+
+
+class ProposalDecisionInput(EvidenceMatch):
+    action: Literal["approve", "reject", "defer", "request_changes", "merge", "restore"]
+    request_key: UUID
+    reason: Reason
+    comment: Comment | None = None
+    requirements: Requirements | None = None
+    target: MergeTarget | None = None
+
+
+class DecisionView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    proposal_id: UUID
+    publication_id: UUID | None
+    actor_id: UUID
+    actor_role: str
+    project_slug: str
+    stage: str
+    evidence_version: int
+    evidence_digest: str
+    version_id: UUID | None
+    package_digest: str | None
+    action: str
+    reason: str
+    comment: str | None
+    previous_status: str
+    new_status: str
+    created_at: datetime
+
+
+class BuildView(BaseModel):
+    id: UUID
+    status: str
+    requirements_revision: int
+    requires_reconsideration: bool
+
+
+class ProposalView(BaseModel):
+    id: UUID
+    project_slug: str
+    group_id: UUID | None
+    decision_status: str
+    status: str
+    evidence_status: Literal["current", "changed", "stale"]
+    evidence_version: int
+    evidence_digest: str
+    last_decision_id: UUID | None
+    updated_at: datetime
+    candidate: CandidateView | None
+    build: BuildView | None
+    requirements: Requirements | None
+    history: list[DecisionView] | None = None
+
+
+class ProposalPage(BaseModel):
+    items: list[ProposalView]
+    total: int
