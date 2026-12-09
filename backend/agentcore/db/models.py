@@ -14,6 +14,7 @@ from agentcore.ai.models import (
     ModelPrice,
     RoleAssignment,
 )
+from agentcore.analytics.models import EconomicMeasurement
 from agentcore.approvals.models import (
     ApprovalDecision,
     ApprovalMode,
@@ -101,6 +102,7 @@ __all__ = [
     "AuditLog",
     "Base",
     "Event",
+    "EconomicMeasurement",
     "GatewayRate",
     "GroupMember",
     "Job",
