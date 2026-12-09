@@ -224,7 +224,7 @@ export function TestingPage({
 }) {
   const suite = new URLSearchParams(query).get("suite");
   return (
-    <main className="pipeline pattern-stack testing">
+    <main className="content patterns pipeline pattern-stack testing">
       {(suite || admin) && (
         <nav className="pattern-actions" aria-label="Навигация Testing">
           {suite && <a href="#testing">К списку тестов</a>}
@@ -244,7 +244,7 @@ export function SandboxPage() {
   );
   const { state, reload } = useRemote(load);
   return (
-    <main className="pipeline pattern-stack testing">
+    <main className="content patterns pipeline pattern-stack testing">
       <header className="pattern-section-header">
         <div>
           <h1>Sandbox</h1>

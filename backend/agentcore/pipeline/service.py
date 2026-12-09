@@ -266,7 +266,13 @@ def authorized_claim(db: Session, job: AIJob, settings: Settings) -> bool:
     try:
         if job.role == "tester":
             handoff = tester_input(db, run, settings)
-            if handoff is None or handoff[0].tester_job_id != job.id:
+            assigned = db.get(RoleAssignment, (run.owner_id, run.project_slug, "tester"))
+            if (
+                handoff is None
+                or handoff[0].tester_job_id != job.id
+                or assigned is None
+                or assigned.bridge_id != job.bridge_id
+            ):
                 raise ApiError(409, "tester_input_changed", "Tester handoff is no longer current.")
         else:
             current_input(db, run, settings)
@@ -399,6 +405,8 @@ def handle_result(
         transition(db, run, "failed", job.error or "ai_result_missing")
         return
     if job.role == "tester":
+        if not authorized_claim(db, job, settings):
+            return
         handoff = tester_input(db, run, settings)
         if handoff is None or handoff[0].tester_job_id != job.id:
             transition(db, run, "requires_reconsideration", "tester_input_changed")

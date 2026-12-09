@@ -17,6 +17,7 @@ from connector.hermes.bridge.worker import deliver
 from test_ai_bridge import connect_bridge
 from test_ai_pipeline import API, draft, launch, prepare, tick
 from test_ai_reviewer import synthetic_review
+from test_independent_tester import synthetic_answer
 from test_scripts_api import catalog as catalog
 
 
@@ -41,7 +42,9 @@ def serve_app(app):
             thread.join(6)
 
 
-def pipeline_pilot(client, database, python, checkout, stop, *, text_cleanup, separate_agents):
+def pipeline_pilot(
+    client, database, python, checkout, stop, *, text_cleanup, separate_agents, with_tester=False
+):
     requests = []
 
     class LocalProvider(BaseHTTPRequestHandler):
@@ -65,6 +68,9 @@ def pipeline_pilot(client, database, python, checkout, stop, *, text_cleanup, se
             )
             if role == "builder":
                 result = draft(sent, changed=revised, text_cleanup=text_cleanup)
+            elif role == "tester":
+                assert not {"sources", "package", "review_findings"} & sent.keys()
+                result = synthetic_answer(sent["package_digest"], text_cleanup=text_cleanup)
             else:
                 verdict = (
                     "changes_required" if len(requests) == 2 and not text_cleanup else "passed"
@@ -100,8 +106,16 @@ def pipeline_pilot(client, database, python, checkout, stop, *, text_cleanup, se
         else {}
     )
     _, approval = prepare(client, database, project=project, **args)
-    bridge = connect_bridge(client, project, ["builder"] if separate_agents else None)
+    roles = (
+        ["builder"]
+        if separate_agents
+        else ["builder", "reviewer"] + (["tester"] if with_tester else [])
+    )
+    bridge = connect_bridge(client, project, roles)
     reviewer = connect_bridge(client, project, ["reviewer"]) if separate_agents else bridge
+    tester = (
+        connect_bridge(client, project, ["tester"]) if with_tester and separate_agents else bridge
+    )
     launched = launch(client, approval)
     assert launched.status_code == 201, launched.text
     url = f"{API}/{launched.json()['id']}"
@@ -114,11 +128,18 @@ def pipeline_pilot(client, database, python, checkout, stop, *, text_cleanup, se
         try:
             runtime = HermesAdapter(python, checkout, f"http://127.0.0.1:{provider.server_port}")
             sequence = [bridge, reviewer] if text_cleanup else [bridge, reviewer, bridge, reviewer]
+            if with_tester:
+                sequence.append(tester)
             for agent in sequence:
-                assert tick(client, database)
                 binding, headers = agent
                 transport = BridgeClient(origin, headers["Authorization"].split()[1], local=True)
                 transport.heartbeat(binding["id"])
+                if with_tester and agent is reviewer and tester is not reviewer:
+                    tester_transport = BridgeClient(
+                        origin, tester[1]["Authorization"].split()[1], local=True
+                    )
+                    tester_transport.heartbeat(tester[0]["id"])
+                assert tick(client, database)
                 job = transport.claim(binding["id"])
                 assert job is not None, client.get(url).json()
                 deliver(transport, runtime, job, stop)
@@ -127,13 +148,21 @@ def pipeline_pilot(client, database, python, checkout, stop, *, text_cleanup, se
             thread.join(3)
     assert tick(client, database)
     run = client.get(url).json()
-    assert run["status"] == "awaiting_testing", run
+    assert run["status"] == (
+        "awaiting_oracle_confirmation" if with_tester else "awaiting_testing"
+    ), run
     observed = client.get(url + "/usage").json()
     sessions = {meter["usage"]["session_id"] for meter in observed["meters"]}
     assert len(sessions) == len(sequence) == len(requests)
     assert observed["observed_tokens"] == 15 * len(sequence)
     assert all(users == 1 and not tools for _, users, tools, _ in requests)
     assert requests[0][3] and requests[1][3] and requests[0][3] != requests[1][3]
+    if with_tester:
+        assert requests[-1][0] == "tester" and requests[-1][3] not in {
+            requests[0][3],
+            requests[1][3],
+        }
+        assert observed["tester_dispatched"] is True
     assert [row["verdict"] for row in client.get(url + "/reviews").json()] == (
         ["passed"] if text_cleanup else ["changes_required", "passed"]
     )
@@ -141,6 +170,10 @@ def pipeline_pilot(client, database, python, checkout, stop, *, text_cleanup, se
         "pipeline_id": run["id"],
         "synthetic_turns": len(sequence),
         "tokens": observed["observed_tokens"],
+        "tester_tokens": next(
+            (row["usage"]["total_tokens"] for row in observed["meters"] if row["role"] == "tester"),
+            None,
+        ),
     }
 
 
