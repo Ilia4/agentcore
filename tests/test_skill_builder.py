@@ -9,8 +9,15 @@ from test_scripts_api import catalog as catalog
 from agentcore.ai.contracts import Usage
 from agentcore.ai.provider import FakeAgentProvider, SyntheticAnswer
 from agentcore.api.errors import ApiError
+from agentcore.approvals.schemas import Requirements
 from agentcore.builder.context import prepare_builder
 from agentcore.builder.contracts import Clarification, parse_builder
+from agentcore.builder.generalization import (
+    EDGE_CASES,
+    GeneralizationPlan,
+    require_filter_rule,
+    validate_plan,
+)
 from agentcore.db.models import User
 
 
@@ -36,7 +43,7 @@ def test_builder_transfers_only_explicitly_approved_synthetic_context(catalog):
         request, payload = prepare_builder(
             db, owner, build, settings, allow_synthetic_transfer=True
         )
-        assert payload["prompt_version"] == "builder-v1"
+        assert payload["prompt_version"] == "builder-v2"
         assert payload["requirements"]["nulls"] == "Explicitly reject empty input."
         assert payload["sources"][0]["source_sha256"] == script["sha256"]
         assert "Ignore synthetic" not in payload["sources"][0]["python"]
@@ -64,3 +71,28 @@ def test_structured_builder_rejects_raw_commands_and_accepts_explicit_clarificat
                 "command": "synthetic forbidden field",
             }
         )
+
+
+def test_f25_requires_explicit_filter_and_plan_keeps_approved_business_rules():
+    sources = [
+        f'def keep(row):\n    return row["status"] != "{state}"\n'
+        for state in ("returned", "draft")
+    ]
+    with pytest.raises(ApiError, match="generalization_clarification_required"):
+        require_filter_rule(sources, Requirements(rules_reviewed=True))
+    rules = Requirements(
+        rules_reviewed=True, filtering="Exclude returned orders.", nulls="Reject null."
+    )
+    require_filter_rule(sources, rules)
+    plan = GeneralizationPlan.model_validate(
+        {
+            "parameters": [{"name": "rows", "description": "Synthetic rows"}],
+            "rules": {"filtering": "Exclude returned orders.", "nulls": "Reject null."},
+            "edge_cases": dict.fromkeys(EDGE_CASES, "documented"),
+        }
+    )
+    validate_plan(plan, rules)
+    with pytest.raises(ApiError, match="builder_rule_conflict"):
+        validate_plan(plan.model_copy(update={"rules": {"filtering": "Exclude drafts."}}), rules)
+    with pytest.raises(ApiError, match="builder_edge_cases_missing"):
+        validate_plan(plan.model_copy(update={"edge_cases": {}}), rules)

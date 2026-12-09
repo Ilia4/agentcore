@@ -4,6 +4,7 @@ from pydantic import Field, JsonValue, StringConstraints, TypeAdapter, Validatio
 
 from agentcore.ai.contracts import WireModel
 from agentcore.api.errors import ApiError
+from agentcore.builder.generalization import GeneralizationPlan
 
 Text = Annotated[str, StringConstraints(min_length=1, max_length=1500, strip_whitespace=True)]
 NoteList = Annotated[list[Text], Field(max_length=16)]
@@ -21,6 +22,7 @@ class BuildPackage(WireModel):
     dependency_justification: NoteList
     required_permissions: NoteList
     test_scenarios: NoteList
+    plan: GeneralizationPlan
     files: Annotated[dict[str, str], Field(min_length=5, max_length=12)]
 
 
