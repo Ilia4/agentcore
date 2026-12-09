@@ -1,7 +1,7 @@
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Index, String
+from sqlalchemy import DateTime, ForeignKey, Index, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -27,3 +27,73 @@ class ScriptFingerprint(Base):
     analyzed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     structural: Mapped[str | None] = mapped_column(String(64))
     features: Mapped[dict | None] = mapped_column(JSONB)
+
+
+class AnalysisRun(Base):
+    __tablename__ = "pattern_analysis_runs"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "project_slug", "request_key", name="uq_pattern_request"),
+        Index("ix_pattern_runs_scope_created", "owner_id", "project_slug", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    project_slug: Mapped[str] = mapped_column(String(64))
+    job_id: Mapped[UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), unique=True)
+    request_key: Mapped[UUID]
+    refresh: Mapped[bool]
+    algorithm: Mapped[str] = mapped_column(String(32))
+    threshold: Mapped[float]
+    min_tasks: Mapped[int]
+    examined: Mapped[int | None]
+    failed: Mapped[int | None]
+    remaining: Mapped[int | None]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ScriptGroup(Base):
+    __tablename__ = "script_groups"
+    __table_args__ = (Index("ix_script_groups_scope", "owner_id", "project_slug"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    project_slug: Mapped[str] = mapped_column(String(64))
+    algorithm: Mapped[str] = mapped_column(String(32))
+    locked: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    analyzed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+
+    script_id: Mapped[UUID] = mapped_column(
+        ForeignKey("scripts.id", ondelete="CASCADE"), primary_key=True
+    )
+    group_id: Mapped[UUID] = mapped_column(
+        ForeignKey("script_groups.id", ondelete="CASCADE"), index=True
+    )
+
+
+class PatternExclusion(Base):
+    __tablename__ = "pattern_exclusions"
+
+    script_id: Mapped[UUID] = mapped_column(
+        ForeignKey("scripts.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class SimilarityResult(Base):
+    __tablename__ = "similarity_results"
+
+    left_id: Mapped[UUID] = mapped_column(
+        ForeignKey("scripts.id", ondelete="CASCADE"), primary_key=True
+    )
+    right_id: Mapped[UUID] = mapped_column(
+        ForeignKey("scripts.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    algorithm: Mapped[str] = mapped_column(String(32), primary_key=True)
+    details: Mapped[dict] = mapped_column(JSONB)

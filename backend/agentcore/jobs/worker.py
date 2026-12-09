@@ -14,6 +14,8 @@ from agentcore.compute.working import execution_slot, run_execution, synchronize
 from agentcore.config import Settings
 from agentcore.db.connection import Database
 from agentcore.jobs.queue import Lease, Outcome, claim, finish, still_owned
+from agentcore.patterns.grouping import JOB_KIND as PATTERN_JOB
+from agentcore.patterns.grouping import run_pattern_job
 
 
 def _run_supported_job(kind: str, payload: dict[str, Any], reply: Connection) -> None:
@@ -68,6 +70,9 @@ def run_one(database: Database, settings: Settings | None = None) -> bool:
             return False
         if lease.kind == JOB_KIND:
             run_execution(database, config, lease)
+            return True
+        if lease.kind == PATTERN_JOB:
+            run_pattern_job(database, lease)
             return True
     if (outcome := _execute(database, lease)) is not None:
         with database.session.begin() as db:

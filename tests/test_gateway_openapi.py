@@ -11,7 +11,9 @@ def test_checked_in_openapi_matches_gateway_contract() -> None:
     compute = json.loads((root / "docs" / "openapi-m05.json").read_text(encoding="utf-8"))
     assert compute["paths"].keys() <= generated["paths"].keys()
     connector = json.loads((root / "docs" / "openapi-m06.json").read_text(encoding="utf-8"))
-    assert connector == generated
+    assert connector["paths"].keys() <= generated["paths"].keys()
+    patterns = json.loads((root / "docs" / "openapi-m07.json").read_text(encoding="utf-8"))
+    assert patterns == generated
     registry = json.loads((root / "docs" / "openapi-m04.json").read_text(encoding="utf-8"))
     assert registry["paths"].keys() <= generated["paths"].keys()
     current = json.loads((root / "docs" / "openapi-m03.json").read_text(encoding="utf-8"))

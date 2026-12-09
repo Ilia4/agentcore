@@ -6,7 +6,7 @@ from pathlib import Path
 from agentcore.main import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / "docs" / "openapi-m06.json"
+TARGET = ROOT / "docs" / "openapi-m07.json"
 
 
 def main() -> None:

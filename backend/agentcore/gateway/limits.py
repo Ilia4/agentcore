@@ -49,6 +49,7 @@ def install_gateway_body_limit(app: FastAPI) -> None:
             scripts
             or execution
             or path.startswith("/api/v1/admin/tools/")
+            or path.startswith("/api/v1/patterns/")
             or path
             in {
                 "/api/v1/agents/enroll",

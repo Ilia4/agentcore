@@ -14,7 +14,14 @@ from agentcore.gateway.models import AgentConnection, AgentKey, Invitation
 from agentcore.gateway.usage_models import ModelCall, SessionUsageSnapshot
 from agentcore.identity.models import Role, UiSession, User
 from agentcore.jobs.models import Job
-from agentcore.patterns.models import ScriptFingerprint
+from agentcore.patterns.models import (
+    AnalysisRun,
+    GroupMember,
+    PatternExclusion,
+    ScriptFingerprint,
+    ScriptGroup,
+    SimilarityResult,
+)
 from agentcore.registry.models import (
     Skill,
     SkillActive,
@@ -27,18 +34,23 @@ from agentcore.scripts.models import Script, ScriptRun, ScriptSubmission
 __all__ = [
     "Agent",
     "AgentConnection",
+    "AnalysisRun",
     "AgentKey",
     "Artifact",
     "AuditLog",
     "Base",
     "Event",
     "GatewayRate",
+    "GroupMember",
     "Job",
     "Invitation",
     "ModelCall",
+    "PatternExclusion",
     "Role",
     "Script",
     "ScriptFingerprint",
+    "ScriptGroup",
+    "SimilarityResult",
     "ScriptRun",
     "ScriptSubmission",
     "Setting",
