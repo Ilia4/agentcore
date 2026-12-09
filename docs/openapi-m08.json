@@ -692,6 +692,62 @@
         "title": "MergeTarget",
         "type": "object"
       },
+      "ModeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "manual",
+              "observation",
+              "semi_auto"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "ModeInput",
+        "type": "object"
+      },
+      "ModeView": {
+        "properties": {
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "project_slug": {
+            "title": "Project Slug",
+            "type": "string"
+          },
+          "semi_auto_available": {
+            "const": false,
+            "default": false,
+            "title": "Semi Auto Available",
+            "type": "boolean"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "project_slug",
+          "mode",
+          "updated_at"
+        ],
+        "title": "ModeView",
+        "type": "object"
+      },
       "Proposal": {
         "properties": {
           "agent_count": {
@@ -963,6 +1019,10 @@
       },
       "ProposalView": {
         "properties": {
+          "approval_mode": {
+            "title": "Approval Mode",
+            "type": "string"
+          },
           "build": {
             "anyOf": [
               {
@@ -1084,6 +1144,7 @@
         "required": [
           "id",
           "project_slug",
+          "approval_mode",
           "group_id",
           "decision_status",
           "status",
@@ -2055,6 +2116,102 @@
           }
         },
         "summary": "Approval History",
+        "tags": [
+          "approvals"
+        ]
+      }
+    },
+    "/api/v1/approvals/modes/{project}": {
+      "get": {
+        "operationId": "get_mode_api_v1_approvals_modes__project__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "pattern": "[a-z][a-z0-9-]{0,62}[a-z0-9]$|[a-z]$",
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Mode",
+        "tags": [
+          "approvals"
+        ]
+      },
+      "post": {
+        "operationId": "change_mode_api_v1_approvals_modes__project__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "pattern": "[a-z][a-z0-9-]{0,62}[a-z0-9]$|[a-z]$",
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Mode",
         "tags": [
           "approvals"
         ]

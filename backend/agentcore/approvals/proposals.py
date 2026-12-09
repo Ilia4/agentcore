@@ -14,6 +14,7 @@ from agentcore.approvals.models import (
     BuildRequest,
     RevisionRequest,
 )
+from agentcore.approvals.modes import current_mode, require_manual
 from agentcore.approvals.schemas import (
     BuildView,
     DecisionView,
@@ -141,6 +142,7 @@ def view_proposal(
     return ProposalView(
         id=identity,
         project_slug=project,
+        approval_mode=current_mode(db, owner, project),
         group_id=group.id if group else None,
         decision_status=decision,
         status=status,
@@ -287,6 +289,8 @@ def prior_decision(
 
 
 def approve(db: Session, view: ProposalView, body: ProposalDecisionInput) -> None:
+    record = db.get_one(ApprovalProposal, view.id)
+    require_manual(db, record.owner_id, view.project_slug)
     candidate = live_candidate(view)
     assert candidate.proposal is not None
     if candidate.status == "existing_tool":

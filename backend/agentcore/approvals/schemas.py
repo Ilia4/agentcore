@@ -103,6 +103,7 @@ class RevisionView(BaseModel):
 class ProposalView(BaseModel):
     id: UUID
     project_slug: str
+    approval_mode: str
     group_id: UUID | None
     decision_status: str
     status: str
@@ -179,3 +180,16 @@ class PublicationPackageView(BaseModel):
     diff: list[str]
     diff_truncated: bool
     test_files: list[str]
+
+
+class ModeInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["manual", "observation", "semi_auto"]
+
+
+class ModeView(BaseModel):
+    project_slug: str
+    mode: str
+    updated_at: datetime | None
+    semi_auto_available: Literal[False] = False

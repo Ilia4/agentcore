@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from agentcore.api.errors import install_error_handlers
 from agentcore.api.observability import install_observability
 from agentcore.api.routes import api_v1, health_routes
+from agentcore.approvals.mode_routes import router as approval_modes_router
 from agentcore.approvals.publication_routes import router as publications_router
 from agentcore.approvals.routes import router as approvals_router
 from agentcore.artifacts.routes import router as artifact_router
@@ -56,5 +57,6 @@ def create_app(
     app.include_router(compute_router)
     app.include_router(patterns_router)
     app.include_router(publications_router)
+    app.include_router(approval_modes_router)
     app.include_router(approvals_router)
     return app

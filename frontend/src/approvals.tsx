@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useState } from "react";
 import type { Profile } from "./api";
+import { ProjectMode } from "./approval-mode";
 import {
   ApprovalHistory,
   ProposalCard,
@@ -396,6 +397,14 @@ export function ApprovalsPage({
               setOffset(0);
             }}
           />
+          {actorRole === "admin" && (
+            <ProjectMode
+              changed={() => {
+                changed();
+                reload();
+              }}
+            />
+          )}
           {state.kind === "loading" && (
             <p role="status" className="feedback">
               Загружаем очередь…

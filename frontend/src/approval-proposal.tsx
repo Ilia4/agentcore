@@ -400,7 +400,13 @@ export function ProposalDetail({
   const canDecide = ["pending", "changes_requested"].includes(proposal.status);
   const available: ProposalAction[] = [];
   if (canDecide) {
-    if (fresh && !value?.conflicts.length) available.push("approve");
+    if (
+      fresh &&
+      !value?.conflicts.length &&
+      (!proposal.approval_mode || proposal.approval_mode === "manual")
+    ) {
+      available.push("approve");
+    }
     available.push("reject", "defer", "request_changes");
     if (fresh) available.push("merge");
   } else if (proposal.status === "approved") {
@@ -430,6 +436,11 @@ export function ProposalDetail({
       {proposal.evidence_status === "stale" && (
         <p className="feedback">
           Доказательства устарели. Запустите анализ повторно.
+        </p>
+      )}
+      {proposal.approval_mode === "observation" && (
+        <p className="feedback">
+          Проект в режиме наблюдения. Одобрение разработки недоступно.
         </p>
       )}
       {proposal.status === "changes_requested" && proposal.revision && (

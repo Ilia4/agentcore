@@ -63,6 +63,7 @@ export type ApprovalDecision = {
 export type Approval = {
   id: string;
   project_slug: string;
+  approval_mode?: "manual" | "observation" | "semi_auto";
   group_id: string | null;
   decision_status: ApprovalState;
   status: ApprovalState;
@@ -85,6 +86,34 @@ export type Approval = {
 
 const base = "/api/v1/approvals";
 const path = (id: string) => `${base}/${encodeURIComponent(id)}`;
+
+export type ApprovalMode = {
+  project_slug: string;
+  mode: "manual" | "observation" | "semi_auto";
+  updated_at: string | null;
+  semi_auto_available: false;
+};
+
+const modePath = (project: string) =>
+  `${base}/modes/${encodeURIComponent(project)}`;
+
+export function loadMode(project: string): Promise<ApprovalMode> {
+  return request(modePath(project)).then((response) => response.json());
+}
+
+export function setMode(
+  project: string,
+  mode: "manual" | "observation",
+): Promise<ApprovalMode> {
+  return request(modePath(project), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrfToken(),
+    },
+    body: JSON.stringify({ mode }),
+  }).then((response) => response.json());
+}
 
 export function loadProposals(
   query: URLSearchParams,
