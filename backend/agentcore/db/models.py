@@ -50,6 +50,7 @@ from agentcore.registry.models import (
     SkillPermission,
     SkillVersion,
 )
+from agentcore.reviewer.models import ReviewResult
 from agentcore.scripts.models import Script, ScriptRun, ScriptSubmission
 
 __all__ = [
@@ -68,6 +69,7 @@ __all__ = [
     "ApprovalRequirement",
     "BuildRequest",
     "BuildArtifact",
+    "ReviewResult",
     "PublicationReview",
     "RevisionRequest",
     "CandidateEvidence",
