@@ -105,6 +105,7 @@ class RevisionRequest(Base):
             ondelete="RESTRICT",
         ),
         UniqueConstraint("proposal_id", "requirements_revision"),
+        state_constraint("status", ("awaiting_builder", "consumed", "cancelled")),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -114,6 +115,7 @@ class RevisionRequest(Base):
         ForeignKey("approval_publications.id", ondelete="RESTRICT")
     )
     reason: Mapped[str] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(24), server_default="awaiting_builder")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

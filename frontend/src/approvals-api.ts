@@ -17,6 +17,16 @@ export type Requirements = Partial<
   Record<keyof typeof requirementLabels, string | null>
 > & {
   rules_reviewed: boolean;
+  operator_comment?: string | null;
+};
+
+export type Revision = {
+  id: string;
+  publication_id: string | null;
+  requirements_revision: number;
+  reason: string;
+  status: string;
+  created_at: string;
 };
 
 export type ApprovalState =
@@ -69,6 +79,7 @@ export type Approval = {
     requires_reconsideration: boolean;
   } | null;
   requirements: Requirements | null;
+  revision?: Revision | null;
   history: ApprovalDecision[] | null;
 };
 
@@ -186,6 +197,8 @@ export type Publication = {
   checks: Record<string, boolean | null>;
   blockers: string[];
   history: ApprovalDecision[];
+  approved_requirements?: Requirements | null;
+  revision?: Revision | null;
 };
 
 export type PublicationPackage = {
@@ -253,6 +266,7 @@ export function decidePublication(
   reason: string,
   comment: string | null,
   key: string,
+  requirements: Requirements | null = null,
 ): Promise<ApprovalDecision> {
   return request(`${publicationPath(value.id)}/decisions`, {
     method: "POST",
@@ -267,6 +281,7 @@ export function decidePublication(
       action,
       reason,
       comment,
+      requirements,
       request_key: key,
     }),
   }).then((response) => response.json());

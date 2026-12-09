@@ -235,6 +235,29 @@ export function RequirementFields({
   );
 }
 
+export function RequirementFacts({ value }: { value: Requirements }) {
+  return (
+    <Facts
+      values={[
+        ...Object.entries(requirementLabels).map(
+          ([field, label]): [string, string | null] => [
+            label,
+            value[field as keyof typeof requirementLabels] ?? null,
+          ],
+        ),
+        ...(value.operator_comment
+          ? [
+              ["Комментарий к требованиям", value.operator_comment] as [
+                string,
+                string,
+              ],
+            ]
+          : []),
+      ]}
+    />
+  );
+}
+
 export function requirementsFrom(form: FormData): Requirements {
   const data: Requirements = { rules_reviewed: form.has("rules_reviewed") };
   for (const field of Object.keys(
@@ -409,6 +432,12 @@ export function ProposalDetail({
           Доказательства устарели. Запустите анализ повторно.
         </p>
       )}
+      {proposal.status === "changes_requested" && proposal.revision && (
+        <p>
+          Доработка ожидает Builder · требования версии{" "}
+          {proposal.revision.requirements_revision}
+        </p>
+      )}
       {writable && (
         <div className="pattern-actions">
           {available.map((item) => (
@@ -510,16 +539,7 @@ export function ProposalDetail({
             пустых значений.
           </p>
           {proposal.requirements && (
-            <Facts
-              values={Object.entries(requirementLabels).map(
-                ([field, label]): [string, string | null] => [
-                  label,
-                  proposal.requirements?.[
-                    field as keyof typeof requirementLabels
-                  ] ?? null,
-                ],
-              )}
-            />
+            <RequirementFacts value={proposal.requirements} />
           )}
         </section>
       )}

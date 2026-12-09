@@ -12,6 +12,7 @@ from agentcore.approvals.models import (
     ApprovalProposal,
     ApprovalRequirement,
     BuildRequest,
+    RevisionRequest,
 )
 from agentcore.approvals.schemas import (
     BuildView,
@@ -20,6 +21,7 @@ from agentcore.approvals.schemas import (
     ProposalDecisionInput,
     ProposalView,
     Requirements,
+    RevisionView,
 )
 from agentcore.approvals.workflow import proposal_transition
 from agentcore.config import Settings
@@ -58,6 +60,18 @@ def latest_requirements(db: Session, identity: UUID) -> ApprovalRequirement | No
         .order_by(ApprovalRequirement.revision.desc())
         .limit(1)
     )
+
+
+def latest_revision(
+    db: Session,
+    identity: UUID,
+    publication_id: UUID | None = None,
+) -> RevisionView | None:
+    query = select(RevisionRequest).where(RevisionRequest.proposal_id == identity)
+    if publication_id is not None:
+        query = query.where(RevisionRequest.publication_id == publication_id)
+    record = db.scalar(query.order_by(RevisionRequest.requirements_revision.desc()).limit(1))
+    return RevisionView.model_validate(record) if record is not None else None
 
 
 def view_proposal(
@@ -111,6 +125,7 @@ def view_proposal(
             requires_reconsideration=(
                 evidence_status != "current"
                 or decision != "approved"
+                or request.status in ("revision_requested", "cancelled")
                 or candidate is None
                 or candidate.status == "existing_tool"
                 or pinned.evidence_digest != checksum
@@ -137,6 +152,7 @@ def view_proposal(
         candidate=candidate,
         build=build,
         requirements=Requirements.model_validate(latest.details) if latest else None,
+        revision=latest_revision(db, identity) if detail and record else None,
         history=decision_history(db, identity) if detail else None,
     )
 
@@ -201,19 +217,57 @@ def live_candidate(view: ProposalView) -> CandidateView:
     return candidate
 
 
-def store_requirements(db: Session, view: ProposalView, requirements: Requirements) -> int:
-    previous = latest_requirements(db, view.id)
+def store_requirements(
+    db: Session,
+    identity: UUID,
+    evidence_version: int,
+    evidence_digest: str,
+    requirements: Requirements,
+) -> int:
+    previous = latest_requirements(db, identity)
     revision = previous.revision + 1 if previous else 1
+    details = dict(previous.details) if previous is not None else {}
+    details.update(requirements.model_dump(mode="json", exclude_unset=True))
     db.add(
         ApprovalRequirement(
-            proposal_id=view.id,
+            proposal_id=identity,
             revision=revision,
-            evidence_version=view.evidence_version,
-            evidence_digest=view.evidence_digest,
-            details=requirements.model_dump(mode="json"),
+            evidence_version=evidence_version,
+            evidence_digest=evidence_digest,
+            details=details,
         )
     )
     db.flush()
+    return revision
+
+
+def request_revision(
+    db: Session,
+    identity: UUID,
+    evidence_version: int,
+    evidence_digest: str,
+    reason: str,
+    comment: str | None,
+    requirements: Requirements | None,
+    publication_id: UUID | None = None,
+) -> int:
+    updates = (requirements or Requirements()).model_dump(
+        exclude_unset=True, exclude={"rules_reviewed"}
+    )
+    if not comment and not any(value is not None for value in updates.values()):
+        raise ApiError(422, "approval_revision_required", "Describe the requested changes.")
+    changed = Requirements.model_validate(
+        {**updates, "rules_reviewed": False, "operator_comment": comment}
+    )
+    revision = store_requirements(db, identity, evidence_version, evidence_digest, changed)
+    db.add(
+        RevisionRequest(
+            proposal_id=identity,
+            requirements_revision=revision,
+            reason=reason,
+            publication_id=publication_id,
+        )
+    )
     return revision
 
 
@@ -249,7 +303,13 @@ def approve(db: Session, view: ProposalView, body: ProposalDecisionInput) -> Non
         raise ApiError(
             409, "approval_evidence_stale", "One or more sources are no longer available."
         )
-    revision = store_requirements(db, view, body.requirements)
+    revision = store_requirements(
+        db,
+        view.id,
+        view.evidence_version,
+        view.evidence_digest,
+        body.requirements,
+    )
     build = db.scalar(select(BuildRequest).where(BuildRequest.proposal_id == view.id))
     if build is None:
         db.add(BuildRequest(proposal_id=view.id, requirements_revision=revision))
@@ -303,7 +363,13 @@ def decide_proposal(
     lock_scope(db, owner, initial.project_slug)
     db.expire_all()
     view = view_proposal(db, owner, identity, settings)
-    checksum = digest(body.model_dump(mode="json", exclude={"request_key"}))
+    payload = body.model_dump(mode="json", exclude={"request_key"})
+    if (
+        payload["requirements"] is not None
+        and payload["requirements"].get("operator_comment") is None
+    ):
+        payload["requirements"].pop("operator_comment")
+    checksum = digest(payload)
     if prior := prior_decision(db, identity, body.request_key, checksum):
         return prior
     checked_snapshot(view, body)
@@ -327,11 +393,22 @@ def decide_proposal(
         )
         db.add(record)
         db.flush()
+    revision = None
     if body.action == "approve":
         approve(db, view, body)
     elif body.action == "request_changes":
-        if body.requirements is not None:
-            store_requirements(db, view, body.requirements)
+        revision = request_revision(
+            db,
+            identity,
+            view.evidence_version,
+            view.evidence_digest,
+            body.reason,
+            body.comment,
+            body.requirements,
+        )
+        build = db.scalar(select(BuildRequest).where(BuildRequest.proposal_id == identity))
+        if build is not None and build.status in ("awaiting_builder", "awaiting_publication"):
+            build.status = "revision_requested"
     related = merge(db, owner, view, body, settings) if body.action == "merge" else None
     decision = ApprovalDecision(
         id=uuid4(),
@@ -355,6 +432,7 @@ def decide_proposal(
             "source_count": len(view.candidate.source_ids) if view.candidate is not None else 0,
             "registry_checked": body.action == "approve",
             "merged_into": str(related) if related else None,
+            "requirements_revision": revision,
         },
     )
     db.add(decision)

@@ -1061,6 +1061,16 @@
               }
             ]
           },
+          "revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RevisionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -1152,6 +1162,16 @@
             "format": "uuid",
             "title": "Request Key",
             "type": "string"
+          },
+          "requirements": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Requirements"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "version_id": {
             "format": "uuid",
@@ -1260,6 +1280,16 @@
       },
       "PublicationView": {
         "properties": {
+          "approved_requirements": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Requirements"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "blockers": {
             "items": {
               "type": "string"
@@ -1342,6 +1372,16 @@
           "requirements_revision": {
             "title": "Requirements Revision",
             "type": "integer"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RevisionView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "title": "Status",
@@ -1509,6 +1549,19 @@
             ],
             "title": "Nulls"
           },
+          "operator_comment": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator Comment"
+          },
           "parameters": {
             "anyOf": [
               {
@@ -1555,6 +1608,54 @@
           }
         },
         "title": "Requirements",
+        "type": "object"
+      },
+      "RevisionView": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "publication_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publication Id"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "requirements_revision": {
+            "title": "Requirements Revision",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "publication_id",
+          "requirements_revision",
+          "reason",
+          "status",
+          "created_at"
+        ],
+        "title": "RevisionView",
         "type": "object"
       },
       "ValidationError": {

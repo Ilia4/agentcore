@@ -102,3 +102,33 @@ def test_foreign_draft_cannot_enter_approved_project(catalog):
     with pytest.raises(ApiError, match="publication_not_found"):
         synthetic_draft(database, detail(client, view), "synthetic-other")
     assert client.get(QUEUE).json()["total"] == 0
+
+
+def test_revision_versions_requirements_without_replacing_draft(catalog):
+    client, database = catalog
+    identity, version, digest = ready_draft(client, database)
+    path = f"{QUEUE}/{identity}"
+    data = publication_payload(version, digest, "request_revision")
+    reply = client.post(path + "/decisions", headers=csrf(client), json=data)
+    assert reply.status_code == 422 and reply.json()["code"] == "approval_revision_required"
+    data.update(
+        comment="Keep synthetic order",
+        reason="requirements_change",
+        requirements={"nulls": "Skip empty cells", "constraints": "Keep row order"},
+    )
+    saved = client.post(path + "/decisions", headers=csrf(client), json=data)
+    assert saved.status_code == 200 and saved.json()["new_status"] == "revision_requested"
+    repeat = client.post(path + "/decisions", headers=csrf(client), json=data)
+    assert repeat.json()["id"] == saved.json()["id"]
+    reviewed = client.get(path).json()
+    assert reviewed["revision"]["status"] == "awaiting_builder"
+    assert reviewed["revision"]["requirements_revision"] == 2
+    assert reviewed["approved_requirements"]["nulls"] is None
+    assert client.get(path + "/package").json()["digest"] == digest
+    proposal = client.get(API + "/" + reviewed["proposal_id"]).json()
+    assert proposal["requirements"]["operator_comment"] == "Keep synthetic order"
+    assert proposal["requirements"]["nulls"] == "Skip empty cells"
+    assert proposal["requirements"]["rules_reviewed"] is False
+    assert proposal["build"]["requires_reconsideration"]
+    with database.session() as db:
+        assert len(db.scalars(select(SkillVersion)).all()) == 1

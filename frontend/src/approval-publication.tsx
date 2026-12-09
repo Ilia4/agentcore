@@ -5,6 +5,9 @@ import {
   Economics,
   Facts,
   ProposalSources,
+  RequirementFacts,
+  RequirementFields,
+  requirementsFrom,
 } from "./approval-proposal";
 import {
   decidePublication,
@@ -14,7 +17,6 @@ import {
   type PublicationAction,
   type PublicationPackage,
   publicationLabels,
-  requirementLabels,
 } from "./approvals-api";
 import { showDate } from "./patterns-api";
 import { PythonCode } from "./scripts";
@@ -211,20 +213,6 @@ function LinkedProposal({ id, tab }: { id: string; tab: Page }) {
     );
   if (tab === "Economics")
     return <Economics value={state.value.candidate?.proposal?.economics} />;
-  if (tab === "Parameters") {
-    const requirements = state.value.requirements;
-    return (
-      <section>
-        <h3>Требования, согласованные владельцем</h3>
-        <Facts
-          values={Object.entries(requirementLabels).map(([field, label]) => [
-            label,
-            requirements?.[field as keyof typeof requirementLabels] ?? null,
-          ])}
-        />
-      </section>
-    );
-  }
   return <ProposalSources proposal={state.value} />;
 }
 
@@ -267,6 +255,7 @@ function PublicationForm({
         String(values.get("reason")),
         String(values.get("comment") ?? "").trim() || null,
         key,
+        action === "request_revision" ? requirementsFrom(values) : null,
       );
       saved();
     } catch (issue) {
@@ -310,6 +299,12 @@ function PublicationForm({
           Комментарий
           <textarea name="comment" rows={3} maxLength={1000} />
         </label>
+        {action === "request_revision" && (
+          <RequirementFields
+            value={value.approved_requirements ?? null}
+            confirm={false}
+          />
+        )}
         <button type="submit" className="button primary">
           {pending ? "Сохраняем…" : "Подтвердить решение"}
         </button>
@@ -400,9 +395,15 @@ export function PublicationDetail({
               )}
             </section>
           )}
-          {(["Source Scripts", "Economics", "Parameters"] as Page[]).includes(
-            tab,
-          ) && <LinkedProposal id={value.proposal_id} tab={tab} />}
+          {(["Source Scripts", "Economics"] as Page[]).includes(tab) && (
+            <LinkedProposal id={value.proposal_id} tab={tab} />
+          )}
+          {tab === "Parameters" && value.approved_requirements && (
+            <section>
+              <h3>Утверждённые требования пакета</h3>
+              <RequirementFacts value={value.approved_requirements} />
+            </section>
+          )}
           {tab === "Security" && <GateChecks value={value} />}
           {packagePages.has(tab) &&
             (writable ? (
@@ -433,6 +434,12 @@ export function PublicationDetail({
           )}
           {tab === "Approval History" && (
             <ApprovalHistory history={value.history} />
+          )}
+          {tab === "Build History" && value.revision && (
+            <p>
+              Доработка ожидает Builder · требования версии{" "}
+              {value.revision.requirements_revision}
+            </p>
           )}
           {writable && value.status === "pending" && (
             <div className="pattern-actions">

@@ -36,6 +36,7 @@ class Requirements(BaseModel):
     duplicates: ShortText | None = None
     changes: ShortText | None = None
     constraints: ShortText | None = None
+    operator_comment: Comment | None = None
 
 
 class EvidenceMatch(BaseModel):
@@ -88,6 +89,17 @@ class BuildView(BaseModel):
     requires_reconsideration: bool
 
 
+class RevisionView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    publication_id: UUID | None
+    requirements_revision: int
+    reason: str
+    status: str
+    created_at: datetime
+
+
 class ProposalView(BaseModel):
     id: UUID
     project_slug: str
@@ -102,6 +114,7 @@ class ProposalView(BaseModel):
     candidate: CandidateView | None
     build: BuildView | None
     requirements: Requirements | None
+    revision: RevisionView | None = None
     history: list[DecisionView] | None = None
 
 
@@ -125,6 +138,7 @@ class PublicationDecisionInput(BaseModel):
     package_digest: Digest
     reason: Reason
     comment: Comment | None = None
+    requirements: Requirements | None = None
 
 
 class PublicationView(BaseModel):
@@ -146,6 +160,8 @@ class PublicationView(BaseModel):
     checks: dict[str, bool | None]
     blockers: list[str]
     history: list[DecisionView]
+    approved_requirements: Requirements | None = None
+    revision: RevisionView | None = None
 
 
 class PublicationPage(BaseModel):

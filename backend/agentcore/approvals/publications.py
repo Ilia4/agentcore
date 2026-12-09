@@ -12,8 +12,14 @@ from agentcore.approvals.models import (
     BuildRequest,
     PublicationReview,
 )
-from agentcore.approvals.proposals import decision_history, prior_decision, view_proposal
-from agentcore.approvals.schemas import PublicationDecisionInput, PublicationView
+from agentcore.approvals.proposals import (
+    decision_history,
+    latest_revision,
+    prior_decision,
+    request_revision,
+    view_proposal,
+)
+from agentcore.approvals.schemas import PublicationDecisionInput, PublicationView, Requirements
 from agentcore.config import Settings
 from agentcore.db.models import AuditLog
 from agentcore.identity.models import User
@@ -173,6 +179,8 @@ def public_view(
         checks=checks,
         blockers=blockers,
         history=[entry for entry in history if entry.publication_id == review.id],
+        approved_requirements=Requirements.model_validate(pinned.details) if detail else None,
+        revision=latest_revision(db, record.id, review.id) if detail else None,
     )
 
 
@@ -185,7 +193,10 @@ def decide_publication(
     db.expire_all()
     item = publication(db, actor.id, identity)
     view = public_view(db, item, settings)
-    request_digest = digest([str(identity), body.model_dump(mode="json", exclude={"request_key"})])
+    payload = body.model_dump(mode="json", exclude={"request_key"})
+    if payload["requirements"] is None:
+        payload.pop("requirements")
+    request_digest = digest([str(identity), payload])
     if prior := prior_decision(db, view.proposal_id, body.request_key, request_digest):
         return prior
     if (view.version_id, view.package_digest) != (body.version_id, body.package_digest):
@@ -205,6 +216,22 @@ def decide_publication(
             409, "approval_transition_conflict", "The draft is no longer awaiting a decision."
         )
     target = "rejected" if body.action == "reject" else "revision_requested"
+    revision = None
+    if body.action == "request_revision":
+        revision = request_revision(
+            db,
+            item.proposal.id,
+            view.evidence_version,
+            view.evidence_digest,
+            body.reason,
+            body.comment,
+            body.requirements,
+            item.review.id,
+        )
+    elif body.requirements is not None:
+        raise ApiError(
+            422, "approval_unexpected_requirements", "This action does not accept requirements."
+        )
     result = ApprovalDecision(
         id=uuid4(),
         proposal_id=item.proposal.id,
@@ -225,7 +252,7 @@ def decide_publication(
         comment=body.comment,
         previous_status=item.review.status,
         new_status=target,
-        checks={**view.checks},
+        checks={**view.checks, "requirements_revision": revision},
     )
     item.review.status = target
     item.review.last_decision_id = result.id
