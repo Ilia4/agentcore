@@ -411,7 +411,16 @@ def decide_proposal(
             body.requirements,
         )
         build = db.scalar(select(BuildRequest).where(BuildRequest.proposal_id == identity))
-        if build is not None and build.status in ("awaiting_builder", "awaiting_publication"):
+        if build is not None and build.status in (
+            "awaiting_builder",
+            "queued",
+            "building",
+            "reviewing",
+            "awaiting_testing",
+            "awaiting_publication",
+            "failed",
+            "cancelled",
+        ):
             build.status = "revision_requested"
     related = merge(db, owner, view, body, settings) if body.action == "merge" else None
     decision = ApprovalDecision(

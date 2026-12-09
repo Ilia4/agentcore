@@ -25,6 +25,9 @@ class ApprovedBuildInput(BaseModel):
     source_ids: list[UUID]
     proposal_kind: str
     related_tool_ids: list[str]
+    title: str
+    category: str
+    purpose: str
 
 
 def approved_build_input(
@@ -32,6 +35,8 @@ def approved_build_input(
     owner: UUID,
     request_id: UUID,
     settings: Settings,
+    *,
+    for_pipeline: bool = False,
 ) -> ApprovedBuildInput:
     """Resolve the approved input inside the caller's claim transaction."""
     row = db.execute(
@@ -47,8 +52,13 @@ def approved_build_input(
     db.refresh(build)
     require_manual(db, owner, record.project_slug)
     view = view_proposal(db, owner, record.id, settings)
+    allowed = (
+        {"awaiting_builder", "queued", "building", "reviewing", "awaiting_testing"}
+        if for_pipeline
+        else {"awaiting_builder"}
+    )
     if (
-        build.status != "awaiting_builder"
+        build.status not in allowed
         or build.job_id is not None
         or view.build is None
         or view.build.requires_reconsideration
@@ -78,4 +88,7 @@ def approved_build_input(
         source_ids=candidate.source_ids,
         proposal_kind=candidate.proposal.proposal_kind,
         related_tool_ids=[value.tool_id for value in candidate.proposal.related_tools],
+        title=candidate.proposal.name,
+        category=candidate.proposal.category,
+        purpose=candidate.proposal.purpose,
     )

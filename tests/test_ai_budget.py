@@ -1,6 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import pytest
 from sqlalchemy import select
@@ -16,6 +16,8 @@ from agentcore.ai.models import BudgetReservation
 from agentcore.ai.provider import JobSpec
 from agentcore.api.errors import ApiError
 from agentcore.db.models import User
+from agentcore.pipeline.models import PipelineRun
+from agentcore.pipeline.service import start
 
 
 def setup(client, db_factory):
@@ -23,9 +25,11 @@ def setup(client, db_factory):
     bridge, bearer = connect_bridge(client, roles=["builder"])
     observed_proposal(client, db_factory, PROJECT)
     approved = approve(client, proposals(client, project=PROJECT)["items"][0])
-    with db_factory.session() as db:
+    with db_factory.session.begin() as db:
         owner = db.scalars(select(User.id)).one()
-    return bridge, bearer, owner, UUID(approved["build"]["id"])
+        build = UUID(approved["build"]["id"])
+        run = start(db, owner, build, client.app.state.settings, allow_synthetic_transfer=True)
+        return bridge, bearer, owner, build, run.id
 
 
 def policy(client, **limits):
@@ -56,14 +60,14 @@ def reserve_job(database, owner, build, bridge, pipeline, *, tokens=75):
             ),
         )
         reserve(db, job, tokens=tokens, calls=1)
+        db.get_one(PipelineRun, pipeline).active_job_id = job.id
         return job.id
 
 
 def test_concurrent_budget_reservation_and_unknown_result_hold(catalog):
     client, database = catalog
-    bridge, bearer, owner, build = setup(client, database)
+    bridge, bearer, owner, build, pipeline = setup(client, database)
     policy(client, max_tokens=100)
-    pipeline = uuid4()
 
     def schedule(_):
         try:
@@ -99,8 +103,7 @@ def test_concurrent_budget_reservation_and_unknown_result_hold(catalog):
 
 def test_decimal_cost_gate_and_synthetic_usage_bound(catalog):
     client, database = catalog
-    bridge, bearer, owner, build = setup(client, database)
-    pipeline = uuid4()
+    bridge, bearer, owner, build, pipeline = setup(client, database)
     policy(client, max_money="0.0001", currency="USD")
     with pytest.raises(ApiError, match="unknown_price"):
         reserve_job(database, owner, build, bridge, pipeline)

@@ -46,7 +46,9 @@ class HermesAdapter:
                 for name, value in os.environ.items()
                 if name in {"PATH", "Path", "SystemRoot", "SYSTEMROOT", "WINDIR", "LANG", "LC_ALL"}
             }
-            env.update({"HERMES_HOME": root, "TEMP": root, "TMP": root, "TMPDIR": root})
+            env.update(
+                {"HOME": root, "HERMES_HOME": root, "TEMP": root, "TMP": root, "TMPDIR": root}
+            )
             if os.name == "nt":
                 env["USERPROFILE"] = root
             process = subprocess.Popen(

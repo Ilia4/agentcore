@@ -18,6 +18,7 @@ DEVELOPMENT_STATES = (
     "reviewing",
     "testing",
     "awaiting_publication",
+    "awaiting_testing",
     "revision_requested",
     "failed",
     "cancelled",

@@ -43,6 +43,7 @@ from agentcore.patterns.models import (
     SimilarityResult,
     SkillCandidate,
 )
+from agentcore.pipeline.models import PipelineRun, PipelineStage, TesterRequest
 from agentcore.registry.models import (
     Skill,
     SkillActive,
@@ -72,6 +73,9 @@ __all__ = [
     "BuildArtifact",
     "ReviewResult",
     "StaticRun",
+    "PipelineRun",
+    "PipelineStage",
+    "TesterRequest",
     "PublicationReview",
     "RevisionRequest",
     "CandidateEvidence",

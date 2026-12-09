@@ -21,6 +21,7 @@ from agentcore.gateway.limits import install_gateway_body_limit
 from agentcore.gateway.routes import router as gateway_router
 from agentcore.identity.routes import router as auth_router
 from agentcore.patterns.routes import router as patterns_router
+from agentcore.pipeline.routes import router as pipeline_router
 from agentcore.registry.routes import router as registry_router
 from agentcore.registry.search import router as registry_search_router
 from agentcore.scripts.routes import router as script_router
@@ -65,4 +66,5 @@ def create_app(
     app.include_router(ai_router)
     app.include_router(ai_admin_router)
     app.include_router(ai_budgets_router)
+    app.include_router(pipeline_router)
     return app

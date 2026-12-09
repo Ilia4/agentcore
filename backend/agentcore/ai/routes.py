@@ -50,6 +50,8 @@ from agentcore.gateway.limits import rate_limit
 from agentcore.gateway.registry import create_invitation
 from agentcore.gateway.routes import AdminRead, AdminWrite, AgentAuth, InvitationOutput
 from agentcore.identity.models import User
+from agentcore.patterns.grouping import lock_scope
+from agentcore.pipeline.service import authorized_claim, job_claimed, notify_result
 
 router = APIRouter(prefix="/api/v1/ai", tags=["ai-bridge"])
 admin_router = APIRouter(prefix="/api/v1/admin/ai", tags=["ai-admin"])
@@ -182,7 +184,18 @@ def claim_job(
     require_scope(actor, BRIDGE_CLAIM)
     permit(request.app.state.settings, actor.agent.project_slug or "")
     rate_limit(db, subject=str(actor.agent.id), action="bridge_claim", maximum=60)
-    job = provider.claim(db, own_bridge(db, actor, body.bridge_id, lock=True), actor)
+    owner, project = actor.agent.owner_id, actor.agent.project_slug
+    if owner is None or project is None:
+        raise ApiError(403, "ai_scope_forbidden", "Bridge lacks a project scope.")
+    lock_scope(db, owner, project)
+    job = provider.claim(
+        db,
+        own_bridge(db, actor, body.bridge_id, lock=True),
+        actor,
+        authorize=lambda item: authorized_claim(db, item, request.app.state.settings),
+    )
+    if job is not None:
+        job_claimed(db, job.pipeline_id, job.role)
     db.commit()
     response.headers["Cache-Control"] = "no-store"
     return ClaimView(job=job)
@@ -211,11 +224,26 @@ def heartbeat_job(identity: UUID, body: Fence, actor: AgentAuth, db: DbSession) 
 
 
 @router.post("/jobs/{identity}/complete")
-def finish_job(identity: UUID, body: Complete, actor: AgentAuth, db: DbSession) -> JobView:
+def finish_job(
+    identity: UUID,
+    body: Complete,
+    actor: AgentAuth,
+    db: DbSession,
+    request: Request,
+) -> JobView:
     require_scope(actor, BRIDGE_COMPLETE)
     if body.usage is not None:
         require_scope(actor, BRIDGE_USAGE)
-    value = complete(db, own_job(db, own_bridge(db, actor, body.bridge_id), actor, identity), body)
+    owner, project = actor.agent.owner_id, actor.agent.project_slug
+    if owner is None or project is None:
+        raise ApiError(403, "ai_scope_forbidden", "Bridge lacks a project scope.")
+    lock_scope(db, owner, project)
+    job = own_job(db, own_bridge(db, actor, body.bridge_id), actor, identity)
+    verify_fence(job, body)
+    if job.status == "running":
+        authorized_claim(db, job, request.app.state.settings)
+    value = complete(db, job, body)
+    notify_result(db, job)
     db.commit()
     return value
 

@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from hmac import compare_digest
@@ -254,7 +255,14 @@ class AgentBridgeProvider:
     def result(self, db: Session, job_id: UUID) -> AIJob | None:
         return db.get(AIJob, job_id)
 
-    def claim(self, db: Session, bridge: AgentBridge, principal: AgentPrincipal) -> JobLease | None:
+    def claim(
+        self,
+        db: Session,
+        bridge: AgentBridge,
+        principal: AgentPrincipal,
+        *,
+        authorize: Callable[[AIJob], bool],
+    ) -> JobLease | None:
         now = datetime.now(UTC)
         scope = (
             AIJob.bridge_id == bridge.id,
@@ -302,6 +310,8 @@ class AgentBridgeProvider:
                 continue
             reservation = db.get(BudgetReservation, item.id)
             if reservation is None or reservation.status != "reserved":
+                continue
+            if not authorize(item):
                 continue
             raw = token_urlsafe(32)
             item.lease_hash = sha256(raw.encode("ascii")).hexdigest()

@@ -1,6 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from uuid import UUID, uuid4
+from uuid import UUID
 from zipfile import ZipFile
 
 from connector.distribution import BRIDGE_FILES, PACKAGE, build
@@ -17,6 +17,7 @@ from agentcore.ai.budget import reserve
 from agentcore.ai.models import AIJob
 from agentcore.ai.provider import JobSpec
 from agentcore.db.models import User
+from agentcore.pipeline.service import start
 
 AI = "/api/v1/ai"
 ADMIN = "/api/v1/admin/ai"
@@ -92,13 +93,21 @@ def test_separated_bridge_scopes_and_fenced_concurrent_job(catalog):
     approved = approve(client, proposals(client, project=PROJECT)["items"][0])
     with database.session.begin() as db:
         owner = db.scalars(select(User.id)).one()
+        build = UUID(approved["build"]["id"])
+        pipeline = start(
+            db,
+            owner,
+            build,
+            client.app.state.settings,
+            allow_synthetic_transfer=True,
+        )
         job = AgentBridgeProvider().create_job(
             db,
             JobSpec(
                 owner,
                 PROJECT,
-                uuid4(),
-                UUID(approved["build"]["id"]),
+                pipeline.id,
+                build,
                 UUID(worker["id"]),
                 "builder",
                 datetime.now(UTC) + timedelta(minutes=2),
@@ -106,6 +115,7 @@ def test_separated_bridge_scopes_and_fenced_concurrent_job(catalog):
             ),
         )
         reserve(db, job, tokens=50, calls=1)
+        pipeline.active_job_id = job.id
         identity = job.id
     assert (
         client.post(AI + "/jobs/claim", headers=peer, json={"bridge_id": stranger["id"]}).json()[
