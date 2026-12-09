@@ -27,6 +27,10 @@ PIPELINE_STATES = (
     "reviewing",
     "revision",
     "awaiting_testing",
+    "waiting_for_tester",
+    "generating_tests",
+    "validating_tests",
+    "awaiting_oracle_confirmation",
     "needs_revision",
     "requires_reconsideration",
     "failed",
@@ -113,4 +117,8 @@ class TesterRequest(Base):
         ForeignKey("ai_static_runs.id", ondelete="RESTRICT")
     )
     digest: Mapped[str] = mapped_column(String(64))
+    tester_job_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("ai_jobs.id", ondelete="RESTRICT"), unique=True
+    )
+    proposed_suite: Mapped[dict[str, JsonValue] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -28,10 +28,19 @@ from agentcore.pipeline.models import PipelineRun, PipelineStage, TesterRequest
 from agentcore.reviewer.models import ReviewResult
 from agentcore.reviewer.service import reviewer_payload, store_review
 from agentcore.static_analysis.models import StaticRun
-from agentcore.static_analysis.service import analyze_draft, static_summary
+from agentcore.static_analysis.service import (
+    ANALYZER_VERSION,
+    POLICY_VERSION,
+    analyze_draft,
+    static_summary,
+)
+from agentcore.testing.tester import collect_suite, reviewed_manifest, tester_payload
 
 JOB_KIND = "ai.pipeline"
 TERMINAL = frozenset({"failed", "cancelled", "requires_reconsideration", "needs_revision"})
+TESTER_PENDING = frozenset({"awaiting_testing", "waiting_for_tester", "generating_tests"})
+TESTER_HANDOFF = TESTER_PENDING | {"validating_tests", "awaiting_oracle_confirmation"}
+ACTIVE_STAGE = {"builder": "building", "reviewer": "reviewing", "tester": "generating_tests"}
 BUILD_STATES = {
     "queued": "queued",
     "waiting_for_agent": "queued",
@@ -60,8 +69,7 @@ def transition(
         return
     now = datetime.now(UTC)
     run.status, run.error, run.updated_at = state, reason, now
-    if state in TERMINAL or state == "awaiting_testing":
-        run.finished_at = now
+    run.finished_at = now if state in TERMINAL else None
     if state in BUILD_STATES:
         build = db.get_one(BuildRequest, run.build_request_id)
         if build.requirements_revision == run.requirements_revision:
@@ -167,10 +175,10 @@ def tester_input(
     run: PipelineRun,
     settings: Settings,
 ) -> tuple[TesterRequest, ApprovedBuildInput] | None:
-    """Resolve the current digest-bound handoff for a future Tester without scheduling it."""
+    """Resolve the current reviewed draft and live approval under the project lock."""
     lock_scope(db, run.owner_id, run.project_slug)
     db.refresh(run)
-    if run.status != "awaiting_testing":
+    if run.status not in TESTER_HANDOFF:
         return None
     try:
         accepted = current_input(db, run, settings)
@@ -196,11 +204,19 @@ def tester_input(
             ReviewResult.artifact_id == BuildArtifact.id,
             ReviewResult.digest == TesterRequest.digest,
             StaticRun.status == "clear",
+            StaticRun.policy_version == POLICY_VERSION,
+            StaticRun.analyzer_version == ANALYZER_VERSION,
             StaticRun.artifact_id == BuildArtifact.id,
             StaticRun.digest == TesterRequest.digest,
         )
     ).scalar_one_or_none()
-    return (row, accepted) if row is not None else None
+    if row is None:
+        return None
+    try:
+        reviewed_manifest(db, accepted, row)
+    except ApiError:
+        return None
+    return row, accepted
 
 
 def active_job(db: Session, run: PipelineRun) -> AIJob | None:
@@ -234,7 +250,12 @@ def authorized_claim(db: Session, job: AIJob, settings: Settings) -> bool:
         halt_job(db, run)
         return False
     try:
-        current_input(db, run, settings)
+        if job.role == "tester":
+            handoff = tester_input(db, run, settings)
+            if handoff is None or handoff[0].tester_job_id != job.id:
+                raise ApiError(409, "tester_input_changed", "Tester handoff is no longer current.")
+        else:
+            current_input(db, run, settings)
     except ApiError as exc:
         halt_job(db, run)
         transition(db, run, "requires_reconsideration", exc.code)
@@ -244,7 +265,7 @@ def authorized_claim(db: Session, job: AIJob, settings: Settings) -> bool:
 
 def job_claimed(db: Session, pipeline_id: UUID, role: str) -> None:
     run = db.get_one(PipelineRun, pipeline_id)
-    transition(db, run, "building" if role == "builder" else "reviewing")
+    transition(db, run, ACTIVE_STAGE[role])
 
 
 def notify_result(db: Session, job: AIJob) -> None:
@@ -295,22 +316,32 @@ def queue_stage(
 ) -> None:
     bridge = selected_bridge(db, run)
     if bridge is None:
-        transition(db, run, "waiting_for_agent", "agent_unavailable")
+        state = "waiting_for_tester" if run.next_role == "tester" else "waiting_for_agent"
+        transition(db, run, state, "agent_unavailable")
         return
     limits = limits_for(db, run.owner_id, run.project_slug)
+    handoff = None
     if run.next_role == "builder":
         if run.attempts > limits.max_revisions:
             transition(db, run, "needs_revision", "revision_limit_exceeded")
             return
         payload = builder_payload(db, accepted, settings, run.feedback, attempt=run.attempts + 1)
         quote = min(8000, limits.max_tokens)
-    else:
+    elif run.next_role == "reviewer":
         artifact = db.get_one(BuildArtifact, run.artifact_id)
         static = analyze_draft(db, artifact)
         if static.status != "clear":
             transition(db, run, "failed", "static_check_blocked")
             return
         payload = reviewer_payload(db, accepted, artifact, static_summary(static), settings)
+        quote = min(6000, limits.max_tokens)
+    else:
+        value = tester_input(db, run, settings)
+        if value is None or value[0].tester_job_id is not None:
+            transition(db, run, "requires_reconsideration", "tester_input_changed")
+            return
+        handoff, accepted = value
+        payload = tester_payload(db, accepted, handoff)
         quote = min(6000, limits.max_tokens)
     with db.begin_nested():
         job = AgentBridgeProvider().create_job(
@@ -329,7 +360,9 @@ def queue_stage(
         reserve(db, job, tokens=quote, calls=1)
     run.active_job_id = job.id
     run.attempts += int(run.next_role == "builder")
-    transition(db, run, "queued", assigned=True)
+    if handoff is not None:
+        handoff.tester_job_id = job.id
+    transition(db, run, "waiting_for_tester" if handoff else "queued", assigned=True)
 
 
 def revision(db: Session, run: PipelineRun, reason: str) -> None:
@@ -350,6 +383,16 @@ def handle_result(
 ) -> None:
     if job.status != "completed" or job.result is None:
         transition(db, run, "failed", job.error or "ai_result_missing")
+        return
+    if job.role == "tester":
+        handoff = tester_input(db, run, settings)
+        if handoff is None or handoff[0].tester_job_id != job.id:
+            transition(db, run, "requires_reconsideration", "tester_input_changed")
+            return
+        request, accepted = handoff
+        transition(db, run, "validating_tests")
+        request.proposed_suite = collect_suite(db, job, accepted, request).model_dump(mode="json")
+        transition(db, run, "awaiting_oracle_confirmation")
         return
     if job.role == "builder":
         transition(db, run, "validating")
@@ -417,6 +460,7 @@ def handle_result(
                 digest=artifact.digest,
             )
         )
+        run.next_role = "tester"
         transition(db, run, "awaiting_testing")
 
 
@@ -427,14 +471,16 @@ def drive(db: Session, run: PipelineRun, settings: Settings) -> bool:
     now = datetime.now(UTC)
     if run.status in TERMINAL:
         return False
-    run.next_probe_at = now + timedelta(seconds=5 if run.status == "awaiting_testing" else 1)
+    run.next_probe_at = now + timedelta(seconds=5 if run.status in TESTER_HANDOFF else 1)
     try:
         accepted = current_input(db, run, settings)
     except ApiError as exc:
         halt_job(db, run)
         transition(db, run, "requires_reconsideration", exc.code)
         return True
-    if run.status == "awaiting_testing":
+    if run.status == "awaiting_oracle_confirmation":
+        return False
+    if run.status == "awaiting_testing" and selected_bridge(db, run) is None:
         return False
     if run.deadline <= now:
         halt_job(db, run)
@@ -447,10 +493,11 @@ def drive(db: Session, run: PipelineRun, settings: Settings) -> bool:
         if job.status == "queued":
             selected = selected_bridge(db, run)
             if selected is None or selected.id != job.bridge_id:
-                transition(db, run, "waiting_for_agent", "agent_unavailable")
+                state = "waiting_for_tester" if job.role == "tester" else "waiting_for_agent"
+                transition(db, run, state, "agent_unavailable")
             return False
         if job.status == "running":
-            transition(db, run, "building" if job.role == "builder" else "reviewing")
+            transition(db, run, ACTIVE_STAGE[job.role])
             return before[0] != run.status
         try:
             with db.begin_nested():
@@ -459,7 +506,9 @@ def drive(db: Session, run: PipelineRun, settings: Settings) -> bool:
             transition(db, run, "failed", exc.code)
         job.result = None
         run.active_job_id = None
-        if run.status in TERMINAL or run.status == "awaiting_testing":
+        if run.status in TERMINAL or run.status == "awaiting_oracle_confirmation":
+            return True
+        if run.status == "awaiting_testing" and selected_bridge(db, run) is None:
             return True
     try:
         queue_stage(db, run, accepted, settings)
@@ -468,7 +517,7 @@ def drive(db: Session, run: PipelineRun, settings: Settings) -> bool:
             "needs_revision" if exc.code == "generalization_clarification_required" else "failed"
         )
         if exc.code == "agent_unavailable":
-            state = "waiting_for_agent"
+            state = "waiting_for_tester" if run.next_role == "tester" else "waiting_for_agent"
         transition(db, run, state, exc.code)
     return before != (run.status, run.active_job_id, run.attempts, run.error)
 
