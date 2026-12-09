@@ -9,6 +9,9 @@ server {
     ssl_session_tickets off;
     server_tokens off;
     access_log off;
+    resolver 127.0.0.11 valid=5s ipv6=off;
+    resolver_timeout 3s;
+    set $agentcore_ui http://ui:8080;
 
     allow @OPERATOR_IP@;
     deny all;
@@ -36,10 +39,10 @@ server {
 
     location ~ ^/api/v1/auth/(session|registration|password)(/|$) {
         limit_req zone=agentcore_identity burst=8 nodelay;
-        proxy_pass http://ui:8080;
+        proxy_pass $agentcore_ui;
     }
 
     location / {
-        proxy_pass http://ui:8080;
+        proxy_pass $agentcore_ui;
     }
 }
