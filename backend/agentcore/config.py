@@ -1,11 +1,17 @@
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, PrivateAttr, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+if TYPE_CHECKING:
+    from agentcore.testing.sandbox import SandboxBackend
 
 
 class Settings(BaseSettings):
+    # Only trusted application composition can install the Supervisor adapter.
+    # Environment variables and API payloads cannot select a transport.
+    _sandbox_backend: "SandboxBackend | None" = PrivateAttr(default=None)
     model_config = SettingsConfigDict(
         env_prefix="AGENTCORE_", env_ignore_empty=True, hide_input_in_errors=True
     )
@@ -30,3 +36,7 @@ class Settings(BaseSettings):
     pattern_min_tasks: int = Field(default=3, ge=2, le=100)
     ai_synthetic_mode: bool = False
     ai_bridge_archive: Path = Path("dist/agentcore-bridge-0.1.0.zip")
+
+    @property
+    def sandbox_backend(self) -> "SandboxBackend | None":
+        return self._sandbox_backend if self.execution_mode == "isolated" else None

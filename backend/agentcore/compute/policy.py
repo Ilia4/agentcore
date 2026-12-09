@@ -21,6 +21,7 @@ class TrustedInvocation:
     parameters: dict
     output_schema: dict
     timeout_ms: int
+    isolated_digest: str | None = None
 
 
 def permission_valid(db: Session, execution: ToolExecution) -> bool:
@@ -72,4 +73,5 @@ def prepare(db: Session, settings: Settings, execution: ToolExecution) -> Truste
         parameters=execution.parameters,
         output_schema=manifest.output_schema,
         timeout_ms=manifest.resource_limits.timeout_ms,
+        isolated_digest=package.digest if version.origin != "trusted_fixture" else None,
     )

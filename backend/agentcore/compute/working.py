@@ -8,16 +8,20 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from agentcore.api.errors import ApiError
+from agentcore.builder.context import safe_text
 from agentcore.compute.contracts import ERROR_MESSAGES
 from agentcore.compute.models import ToolExecution
-from agentcore.compute.policy import permission_valid, prepare
+from agentcore.compute.policy import TrustedInvocation, permission_valid, prepare
 from agentcore.compute.runner import RunnerResult, run_fixture
 from agentcore.compute.service import JOB_KIND, execution_enabled
 from agentcore.config import Settings
 from agentcore.db.connection import Database
 from agentcore.jobs.models import Job
 from agentcore.jobs.queue import Lease, Outcome, cancel, finish, lease_matches
+from agentcore.registry.manifest import bounded_json, validate_payload
 from agentcore.registry.models import Skill, SkillActive, SkillVersion
+from agentcore.testing.gate import eligible_generated
+from agentcore.testing.sandbox import Invocation, SandboxBackend
 
 SLOT_NAMESPACE = 1094927181
 
@@ -84,7 +88,11 @@ def current_allowed(db: Session, settings: Settings, item: ToolExecution, *, loc
         and active.version_id == item.version_id
         and version
         and version.status == "published"
-        and version.origin == "trusted_fixture"
+        and (
+            settings.execution_mode == "trusted_fixture"
+            if version.origin == "trusted_fixture"
+            else eligible_generated(db, settings, skill, version)
+        )
     )
 
 
@@ -129,7 +137,11 @@ def run_execution(database: Database, settings: Settings, lease: Lease) -> None:
 
         remaining = (lease.deadline_at - datetime.now(UTC)).total_seconds()
         started = monotonic()
-        outcome = run_fixture(invocation, seconds=min(remaining, lease.timeout_seconds), stop=stop)
+        seconds = min(remaining, lease.timeout_seconds)
+        if invocation.isolated_digest is None:
+            outcome = run_fixture(invocation, seconds=seconds, stop=stop)
+        else:
+            outcome = run_isolated_tool(settings.sandbox_backend, invocation, seconds, stop)
         duration_ms = round((monotonic() - started) * 1000)
 
     with database.session.begin() as db:
@@ -158,3 +170,48 @@ def run_execution(database: Database, settings: Settings, lease: Lease) -> None:
         execution.output_validated = outcome.output_validated
         execution.duration_ms = duration_ms
         execution.cpu_ms = outcome.cpu_ms
+
+
+def run_isolated_tool(
+    backend: SandboxBackend | None, item: TrustedInvocation, seconds: float, stop
+) -> RunnerResult:
+    if backend is None or item.isolated_digest is None:
+        return RunnerResult(error="sandbox_unavailable")
+    if stop():
+        return RunnerResult(error="cancelled")
+    limits = backend.environment.limits
+    max_ms = min(int(seconds * 1000), item.timeout_ms, limits.time_ms)
+    if max_ms < 100:
+        return RunnerResult(error="execution_timeout")
+    try:
+        bounded_json(item.parameters, max_bytes=limits.input_bytes, nodes=1000, depth=16)
+    except ValueError:
+        return RunnerResult(error="invalid_parameters")
+    try:
+        result = backend.execute(
+            Invocation(
+                package_digest=item.isolated_digest,
+                source=item.source,
+                parameters=item.parameters,
+                timeout_ms=max_ms,
+            ),
+            lambda: bool(stop()),
+        )
+    except (OSError, ValueError):
+        return RunnerResult(error="sandbox_unavailable")
+    if stop():
+        return RunnerResult(error="cancelled")
+    if result.status != "succeeded":
+        code = {
+            "timeout": "execution_timeout",
+            "resource_limit": "resource_limit",
+            "cancelled": "cancelled",
+        }.get(result.status, "execution_failed")
+        return RunnerResult(error=code)
+    try:
+        bounded_json(result.actual, max_bytes=limits.output_bytes, nodes=3500, depth=20)
+        validate_payload(item.output_schema, result.actual)
+        safe_text(str(result.actual))
+    except (ApiError, ValueError):
+        return RunnerResult(error="invalid_output", output_validated=False)
+    return RunnerResult(result=result.actual, cpu_ms=result.cpu_ms, output_validated=True)

@@ -1,10 +1,12 @@
 from datetime import UTC, datetime, timedelta
+from time import monotonic
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agentcore.api.errors import ApiError
+from agentcore.approvals.publications import register_publication
 from agentcore.builder.models import BuildArtifact
 from agentcore.config import Settings
 from agentcore.db.connection import Database
@@ -16,10 +18,12 @@ from agentcore.pipeline.models import PipelineRun, TesterRequest
 from agentcore.pipeline.service import revision, schedule_tick, tester_input, transition
 from agentcore.registry.lifecycle import checked_package
 from agentcore.registry.models import SkillVersion
-from agentcore.testing.harness import HARNESS_VERSION, CaseResult, run_suite
+from agentcore.testing.admission import admitted_environment
+from agentcore.testing.harness import HARNESS_VERSION, CaseResult, all_mandatory_passed, run_suite
+from agentcore.testing.harness import Outcome as TestOutcome
 from agentcore.testing.models import RunRecord, SuiteRecord
 from agentcore.testing.regression import revision_feedback
-from agentcore.testing.sandbox import unavailable_reason
+from agentcore.testing.sandbox import SandboxBackend, unavailable_reason
 from agentcore.testing.specification import TestSuite
 from agentcore.testing.storage import (
     audit_testing,
@@ -115,6 +119,9 @@ def enqueue_run(
 
 
 def run_tick(database: Database, lease: Lease, settings: Settings) -> None:
+    backend = settings.sandbox_backend
+    if backend is not None and run_isolated(database, lease, settings, backend):
+        return
     with database.session.begin() as db:
         run = db.get(RunRecord, UUID(lease.payload["run_id"]))
         if run is None:
@@ -130,7 +137,8 @@ def run_tick(database: Database, lease: Lease, settings: Settings) -> None:
         with db.begin_nested() as savepoint:
             outcome: Outcome = "failed"
             try:
-                process_run(db, run, record, request, pipeline, settings)
+                with db.begin_nested():
+                    process_run(db, run, record, request, pipeline, settings)
                 outcome = "succeeded"
             except ApiError as exc:
                 # The worker may record a safe terminal diagnostic, never a partial success.
@@ -143,14 +151,128 @@ def run_tick(database: Database, lease: Lease, settings: Settings) -> None:
                 savepoint.rollback()
 
 
-def process_run(
+def run_isolated(
+    database: Database, lease: Lease, settings: Settings, backend: SandboxBackend
+) -> bool:
+    run_id = UUID(lease.payload["run_id"])
+    with database.session.begin() as db:
+        run = db.get(RunRecord, run_id)
+        if run is None:
+            return False
+        record = db.get_one(SuiteRecord, run.suite_id)
+        request = db.get_one(TesterRequest, record.request_id)
+        pipeline = db.get_one(PipelineRun, request.pipeline_id)
+        lock_scope(db, pipeline.owner_id, pipeline.project_slug)
+        db.refresh(run)
+        if run.status != "queued" or run.job_id != lease.job_id or not still_owned(db, lease):
+            return True
+        try:
+            suite, version = run_input(db, run, record, request, pipeline, settings)
+        except ApiError:
+            return False  # The ordinary path persists the safe diagnostic.
+        admission = admitted_environment(
+            db, settings, pipeline.owner_id, pipeline.project_slug, lock=True
+        )
+        if suite.unverified_mandatory or admission is None or suite.digest != run.suite_digest:
+            return False
+        stored, verification = admission
+        owner, project, verify_id, pipeline_id = (
+            pipeline.owner_id,
+            pipeline.project_slug,
+            stored.id,
+            pipeline.id,
+        )
+        version_id = version.id
+        package = checked_package(db, version)
+        run.status, run.started_at = "running", datetime.now(UTC)
+        run.verification_id, run.environment = (
+            verify_id,
+            verification.environment.model_dump(mode="json"),
+        )
+        transition(db, pipeline, "testing")
+
+    def stop() -> bool:
+        with database.session() as db:
+            if not still_owned(db, lease):
+                return True
+            live = admitted_environment(db, settings, owner, project)
+            pipeline = db.get_one(PipelineRun, pipeline_id)
+            accepted = tester_input(db, pipeline, settings)
+            return live is None or live[0].id != verify_id or accepted is None
+
+    started = monotonic()
+    try:
+        results = run_suite(
+            suite,
+            suite.digest,
+            package.files,
+            mode="isolated",
+            backend=backend,
+            verification=verification,
+            stop=stop,
+        )
+    except ApiError:
+        results = [
+            CaseResult(
+                test_id=case.test_id, status="infrastructure_error", error="test_integrity_failed"
+            )
+            for case in suite.cases
+        ]
+
+    with database.session.begin() as db:
+        lock_scope(db, owner, project)
+        if not still_owned(db, lease):
+            return True
+        run = db.get_one(RunRecord, run_id)
+        if run.status != "running":
+            return True
+        pipeline = db.get_one(PipelineRun, pipeline_id)
+        record = db.get_one(SuiteRecord, run.suite_id)
+        request = db.get_one(TesterRequest, record.request_id)
+        try:
+            run_input(db, run, record, request, pipeline, settings)
+            live = admitted_environment(db, settings, owner, project, lock=True)
+            if live is None or live[0].id != verify_id:
+                raise ApiError(409, "sandbox_admission_changed", "The Sandbox admission changed.")
+        except ApiError as exc:
+            results = [CaseResult(test_id=case.test_id, status="not_run") for case in suite.cases]
+            complete_run(db, run, record, suite, results, "infrastructure_error", exc.code)
+            transition(db, pipeline, "publication_blocked", exc.code)
+            finish(db, lease, "failed")
+            return True
+        status: TestOutcome = "passed" if all_mandatory_passed(suite, results) else "failed"
+        run.duration_ms = round((monotonic() - started) * 1000)
+        complete_run(
+            db,
+            run,
+            record,
+            suite,
+            results,
+            status,
+            None if status == "passed" else "mandatory_test_failed",
+        )
+        audit_testing(db, run.user_id, "run_completed", pipeline, run.id)
+        if status == "passed":
+            transition(db, pipeline, "awaiting_publication")
+            register_publication(
+                db, owner, pipeline.build_request_id, version_id, test_run_id=run.id
+            )
+        elif not revise_after_failure(db, run, record, request, pipeline, results, settings):
+            if pipeline.status == "testing":
+                transition(db, pipeline, "publication_blocked", "test_run_blocked")
+        if not finish(db, lease, "succeeded"):
+            db.rollback()
+    return True
+
+
+def run_input(
     db: Session,
     run: RunRecord,
     record: SuiteRecord,
     request: TesterRequest,
     pipeline: PipelineRun,
     settings: Settings,
-) -> None:
+) -> tuple[TestSuite, SkillVersion]:
     user = db.get(User, run.user_id)
     if (
         user is None
@@ -168,7 +290,19 @@ def process_run(
             409, "test_oracle_integrity_failed", "Independent oracle evidence was changed."
         )
     artifact = db.get_one(BuildArtifact, request.artifact_id)
-    package = checked_package(db, db.get_one(SkillVersion, artifact.version_id))
+    return suite, db.get_one(SkillVersion, artifact.version_id)
+
+
+def process_run(
+    db: Session,
+    run: RunRecord,
+    record: SuiteRecord,
+    request: TesterRequest,
+    pipeline: PipelineRun,
+    settings: Settings,
+) -> None:
+    suite, version = run_input(db, run, record, request, pipeline, settings)
+    package = checked_package(db, version)
     if suite.unverified_mandatory:
         results = [
             CaseResult(
@@ -192,7 +326,7 @@ def process_run(
             unavailable_reason(settings.execution_mode),
         )
         transition(db, pipeline, "waiting_for_sandbox", "sandbox_unavailable")
-    audit_testing(db, user.id, "run_completed", pipeline, run.id)
+    audit_testing(db, run.user_id, "run_completed", pipeline, run.id)
 
 
 def synchronize_runs(db: Session) -> None:

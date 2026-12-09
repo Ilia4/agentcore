@@ -15,6 +15,7 @@ from agentcore.registry.lifecycle import fixtures_enabled
 from agentcore.registry.manifest import Manifest, Permission, StrictModel
 from agentcore.registry.models import Skill, SkillPackage, SkillVersion
 from agentcore.registry.routes import RegistryAccess, visible_query
+from agentcore.testing.gate import generated_ids
 
 router = APIRouter(prefix="/api/v1/tools", tags=["registry"])
 Category = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{1,63}$")]
@@ -64,10 +65,11 @@ def search(
         True,
         False,
         fixtures_enabled(settings),
+        generated_ids(db, settings, principal.agent.owner_id, principal.agent.project_slug),
     )
     if (
         not body.query.strip()
-        or not scope.fixtures
+        or not (scope.fixtures or scope.generated)
         or scope.owner_id is None
         or scope.project is None
     ):

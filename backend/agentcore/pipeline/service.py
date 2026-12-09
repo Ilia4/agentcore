@@ -39,9 +39,17 @@ from agentcore.testing.storage import store_suite
 from agentcore.testing.tester import collect_suite, reviewed_manifest, tester_payload
 
 JOB_KIND = "ai.pipeline"
-TERMINAL = frozenset({"failed", "cancelled", "requires_reconsideration", "needs_revision"})
+TERMINAL = frozenset(
+    {"failed", "cancelled", "requires_reconsideration", "needs_revision", "published"}
+)
 TESTER_PENDING = frozenset({"awaiting_testing", "waiting_for_tester", "generating_tests"})
-TESTER_IDLE = {"awaiting_oracle_confirmation", "waiting_for_sandbox"}
+TESTER_IDLE = {
+    "awaiting_oracle_confirmation",
+    "waiting_for_sandbox",
+    "testing",
+    "awaiting_publication",
+    "publication_blocked",
+}
 TESTER_HANDOFF = TESTER_PENDING | TESTER_IDLE | {"validating_tests"}
 ACTIVE_STAGE = {"builder": "building", "reviewer": "reviewing", "tester": "generating_tests"}
 BUILD_STATES = {
@@ -54,6 +62,8 @@ BUILD_STATES = {
     "reviewing": "reviewing",
     "awaiting_testing": "awaiting_testing",
     "tests_failed": "awaiting_testing",
+    "awaiting_publication": "awaiting_publication",
+    "published": "published",
     "requires_reconsideration": "revision_requested",
     "needs_revision": "revision_requested",
     "failed": "failed",

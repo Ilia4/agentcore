@@ -53,7 +53,14 @@ def approved_build_input(
     require_manual(db, owner, record.project_slug)
     view = view_proposal(db, owner, record.id, settings)
     allowed = (
-        {"awaiting_builder", "queued", "building", "reviewing", "awaiting_testing"}
+        {
+            "awaiting_builder",
+            "queued",
+            "building",
+            "reviewing",
+            "awaiting_testing",
+            "awaiting_publication",
+        }
         if for_pipeline
         else {"awaiting_builder"}
     )

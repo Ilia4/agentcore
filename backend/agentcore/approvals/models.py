@@ -93,6 +93,9 @@ class PublicationReview(Base):
     package_digest: Mapped[str] = mapped_column(String(64))
     status: Mapped[str] = mapped_column(String(24), server_default="pending")
     last_decision_id: Mapped[UUID | None]
+    test_run_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("test_runs.id", ondelete="RESTRICT")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

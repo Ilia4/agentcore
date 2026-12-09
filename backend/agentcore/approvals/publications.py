@@ -25,8 +25,16 @@ from agentcore.db.models import AuditLog
 from agentcore.identity.models import User
 from agentcore.patterns.ast_features import digest
 from agentcore.patterns.grouping import lock_scope
+from agentcore.pipeline.service import transition
 from agentcore.registry.lifecycle import checked_package, lock_owned_tool
-from agentcore.registry.models import Skill, SkillPackage, SkillPermission, SkillVersion
+from agentcore.registry.models import (
+    Skill,
+    SkillActive,
+    SkillPackage,
+    SkillPermission,
+    SkillVersion,
+)
+from agentcore.testing.gate import release_checks, reviewed_draft
 
 
 def scoped_publications(owner: UUID):
@@ -65,7 +73,7 @@ def publication(db: Session, owner: UUID, identity: UUID) -> Publication:
 
 
 def register_publication(
-    db: Session, owner: UUID, build_id: UUID, version_id: UUID
+    db: Session, owner: UUID, build_id: UUID, version_id: UUID, *, test_run_id: UUID | None = None
 ) -> PublicationReview:
     """Bind the future Builder handoff to an existing, separately stored draft."""
     row = db.execute(
@@ -96,12 +104,15 @@ def register_publication(
             raise ApiError(
                 409, "publication_version_conflict", "This draft belongs to another request."
             )
+        if test_run_id is not None and previous.status == "pending":
+            previous.test_run_id = test_run_id
         return previous
     review = PublicationReview(
         build_request_id=build.id,
         version_id=version.id,
         requirements_revision=build.requirements_revision,
         package_digest=checked_package(db, version).digest,
+        test_run_id=test_run_id,
     )
     db.add(review)
     db.flush()
@@ -157,8 +168,9 @@ def public_view(
         "safe_runtime": False,
         "no_blocking_findings": None,
     }
+    if reviewed_draft(db, version) is not None:
+        checks.update(release_checks(db, settings, skill, version, review, publishing=True))
     blockers = [name for name, passed in checks.items() if passed is not True]
-    blockers.insert(0, "publication_gate_unavailable")
     history = decision_history(db, record.id) if detail else []
     return PublicationView(
         id=review.id,
@@ -205,8 +217,25 @@ def decide_publication(
         )
     if view.last_decision_id != body.expected_decision_id:
         raise ApiError(409, "approval_decision_changed", "Reload the draft review.")
+    binding = None
     if body.action == "publish":
-        raise ApiError(409, "publication_blocked", "The technical publication gate is unavailable.")
+        locked_actor = db.get(
+            User, actor.id, with_for_update={"read": True}, populate_existing=True
+        )
+        if (
+            locked_actor is None
+            or not locked_actor.is_active
+            or locked_actor.role_name not in {"admin", "reviewer"}
+        ):
+            raise ApiError(403, "forbidden", "Publication permission is no longer valid.")
+        binding = reviewed_draft(db, item.version)
+        checks = release_checks(
+            db, settings, item.skill, item.version, item.review, publishing=True, lock=True
+        )
+        if binding is None or view.blockers or not all(value is True for value in checks.values()):
+            raise ApiError(
+                409, "publication_blocked", "This version has outstanding publication checks."
+            )
     if body.action in {"rerun_review", "rerun_tests"}:
         raise ApiError(
             409, "approval_checks_unavailable", "Independent review and testing are unavailable."
@@ -215,7 +244,7 @@ def decide_publication(
         raise ApiError(
             409, "approval_transition_conflict", "The draft is no longer awaiting a decision."
         )
-    target = "rejected" if body.action == "reject" else "revision_requested"
+    target = {"publish": "published", "reject": "rejected"}.get(body.action, "revision_requested")
     revision = None
     if body.action == "request_revision":
         revision = request_revision(
@@ -256,7 +285,17 @@ def decide_publication(
     )
     item.review.status = target
     item.review.last_decision_id = result.id
-    item.build.status = "cancelled" if target == "rejected" else "revision_requested"
+    if binding is not None and body.action == "publish":
+        pipeline, _ = binding
+        item.version.status = "published"
+        active = db.get(SkillActive, item.skill.id)
+        if active is None:
+            db.add(SkillActive(skill_id=item.skill.id, version_id=item.version.id))
+        else:
+            active.version_id = item.version.id
+        transition(db, pipeline, "published")
+    else:
+        item.build.status = "cancelled" if target == "rejected" else "revision_requested"
     db.add(result)
     db.add(
         AuditLog(

@@ -18,6 +18,7 @@ from agentcore.jobs.queue import enqueue
 from agentcore.registry import lifecycle
 from agentcore.registry.manifest import Manifest, bounded_json, check_version, validate_payload
 from agentcore.registry.models import Skill, SkillActive, SkillVersion
+from agentcore.testing.gate import eligible_generated
 
 JOB_KIND = "tool.execute"
 
@@ -35,7 +36,9 @@ class Caller:
 
 
 def execution_enabled(settings: Settings) -> bool:
-    return settings.execution_mode == "trusted_fixture" and lifecycle.fixtures_enabled(settings)
+    return settings.sandbox_backend is not None or (
+        settings.execution_mode == "trusted_fixture" and lifecycle.fixtures_enabled(settings)
+    )
 
 
 def package_verified(db, settings, skill, version, digest):
@@ -47,18 +50,22 @@ def package_verified(db, settings, skill, version, digest):
         or version.status != "published"
         or active is None
         or active.version_id != version.id
-        or version.origin != "trusted_fixture"
     ):
         raise ApiError(404, "tool_unavailable", "This exact tool version is unavailable.")
     try:
         package = lifecycle.checked_package(db, version)
     except ApiError:
         raise ApiError(409, "integrity_failed", "The package did not pass verification.") from None
-    if (
-        package.digest != digest
-        or (skill.tool_id, version.version, digest) not in lifecycle.TRUSTED_PACKAGES
-    ):
+    if package.digest != digest:
         raise ApiError(409, "integrity_failed", "The package did not pass verification.")
+    if version.origin == "trusted_fixture":
+        if (
+            settings.execution_mode != "trusted_fixture"
+            or (skill.tool_id, version.version, digest) not in lifecycle.TRUSTED_PACKAGES
+        ):
+            raise ApiError(409, "integrity_failed", "The package did not pass verification.")
+    elif not eligible_generated(db, settings, skill, version):
+        raise ApiError(404, "tool_unavailable", "This exact tool version is unavailable.")
     manifest = Manifest.model_validate(version.manifest)
     if manifest.dependencies or manifest.required_permissions:
         raise ApiError(403, "permission_denied", "The package requires unavailable permissions.")

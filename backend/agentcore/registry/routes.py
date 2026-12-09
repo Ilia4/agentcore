@@ -31,6 +31,7 @@ from agentcore.registry.lifecycle import (
 from agentcore.registry.manifest import Manifest, StrictModel, check_version
 from agentcore.registry.models import Skill, SkillActive, SkillPackage, SkillVersion
 from agentcore.registry.packages import MAX_FILES, check_package, create_version
+from agentcore.testing.gate import eligible_generated, generated_ids
 
 router = APIRouter(prefix="/api/v1", tags=["registry"])
 Bearer = Annotated[HTTPAuthorizationCredentials | None, Depends(BEARER)]
@@ -43,6 +44,7 @@ class RegistryAccess:
     agent: bool
     source: bool
     fixtures: bool
+    generated: tuple[UUID, ...] = ()
 
 
 def registry_access(request: Request, db: DbSession, authorization: Bearer) -> RegistryAccess:
@@ -50,8 +52,14 @@ def registry_access(request: Request, db: DbSession, authorization: Bearer) -> R
     if request.headers.get("authorization") is not None:
         identity = authenticate_agent(db, authorization.credentials if authorization else None)
         require_scope(identity, "tools:search")
+        owner, project = identity.agent.owner_id, identity.agent.project_slug
         return RegistryAccess(
-            identity.agent.owner_id, identity.agent.project_slug, True, False, enabled
+            owner,
+            project,
+            True,
+            False,
+            enabled,
+            generated_ids(db, request.app.state.settings, owner, project),
         )
     user = authenticated(request, db).user
     return RegistryAccess(user.id, None, False, user.role_name in {"admin", "reviewer"}, enabled)
@@ -88,9 +96,17 @@ def visible_query(access: RegistryAccess):
         .where(Skill.owner_id == access.owner_id)
     )
     if access.agent:
-        if not access.fixtures or access.owner_id is None or access.project is None:
+        if access.owner_id is None or access.project is None:
             return query.where(false())
-        return query.where(Skill.project_slug == access.project, available_clause())
+        return query.where(
+            Skill.project_slug == access.project,
+            or_(
+                available_clause() if access.fixtures else false(),
+                and_(
+                    SkillVersion.id.in_(access.generated), SkillVersion.id == SkillActive.version_id
+                ),
+            ),
+        )
     return query
 
 
@@ -182,7 +198,7 @@ class RollbackInput(StrictModel):
 def summarize(row, access: RegistryAccess) -> ToolSummary:
     skill, version, digest, active_id, call_count = row
     doc = version.manifest
-    available = (
+    available = (version.id in access.generated and version.id == active_id) or (
         access.fixtures
         and skill.enabled
         and synthetic_project(skill.project_slug)
@@ -358,9 +374,18 @@ def disable(tool_id: UUID, admin: AdminWrite, db: DbSession) -> None:
 
 
 @router.post("/admin/tools/{tool_id}/rollback", status_code=204)
-def rollback(tool_id: UUID, body: RollbackInput, admin: AdminWrite, db: DbSession) -> None:
+def rollback(
+    tool_id: UUID, body: RollbackInput, admin: AdminWrite, db: DbSession, request: Request
+) -> None:
     skill = lock_owned_tool(db, admin.user.id, tool_id)
-    rollback_tool(db, skill, exact_version(db, skill, body.version))
+    target = exact_version(db, skill, body.version)
+    if target.origin != "trusted_fixture" and not eligible_generated(
+        db, request.app.state.settings, skill, target
+    ):
+        raise ApiError(
+            409, "rollback_not_allowed", "The previous version has no active runtime admission."
+        )
+    rollback_tool(db, skill, target)
     db.commit()
 
 
