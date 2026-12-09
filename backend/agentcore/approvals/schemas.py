@@ -107,3 +107,41 @@ class ProposalView(BaseModel):
 class ProposalPage(BaseModel):
     items: list[ProposalView]
     total: int
+
+
+class PublicationDecisionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["publish", "reject", "request_revision", "rerun_review", "rerun_tests"]
+    request_key: UUID
+    expected_decision_id: UUID | None
+    version_id: UUID
+    package_digest: Digest
+    reason: Reason
+    comment: Comment | None = None
+
+
+class PublicationView(BaseModel):
+    id: UUID
+    project_slug: str
+    proposal_id: UUID
+    tool_id: str
+    name: str
+    version_id: UUID
+    version: str
+    status: str
+    development_status: str
+    requirements_revision: int
+    evidence_version: int
+    evidence_digest: str
+    package_digest: str
+    last_decision_id: UUID | None
+    created_at: datetime
+    checks: dict[str, bool | None]
+    blockers: list[str]
+    history: list[DecisionView]
+
+
+class PublicationPage(BaseModel):
+    items: list[PublicationView]
+    total: int
