@@ -444,6 +444,10 @@
       "SandboxStatus": {
         "additionalProperties": false,
         "properties": {
+          "active": {
+            "title": "Active",
+            "type": "integer"
+          },
           "available": {
             "title": "Available",
             "type": "boolean"
@@ -467,6 +471,10 @@
             "title": "Mode",
             "type": "string"
           },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -484,7 +492,9 @@
           "available",
           "reason",
           "unverified_checks",
-          "backends"
+          "backends",
+          "queued",
+          "active"
         ],
         "title": "SandboxStatus",
         "type": "object"
@@ -1686,6 +1696,37 @@
                 }
               ],
               "title": "Pipeline Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "newest",
+              "enum": [
+                "newest",
+                "oldest"
+              ],
+              "title": "Sort",
+              "type": "string"
             }
           },
           {

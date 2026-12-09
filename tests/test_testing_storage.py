@@ -94,6 +94,9 @@ def test_cancel_is_fenced_and_requires_csrf(catalog):
     client, db = catalog
     suite = create_suite(client, db)
     record = queue(client, suite).json()
+    sandbox = client.get("/api/v1/admin/sandbox/backends")
+    assert sandbox.status_code == 200 and sandbox.json()["queued"] == 1
+    assert sandbox.json()["available"] is False and sandbox.json()["active"] == 0
     endpoint = TESTING + "/runs/" + record["id"] + "/cancel"
     assert client.post(endpoint).status_code == 403
     cancelled = client.post(endpoint, headers=csrf(client)).json()

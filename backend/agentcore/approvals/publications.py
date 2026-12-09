@@ -168,7 +168,8 @@ def public_view(
         "safe_runtime": False,
         "no_blocking_findings": None,
     }
-    if reviewed_draft(db, version) is not None:
+    binding = reviewed_draft(db, version)
+    if binding is not None:
         checks.update(release_checks(db, settings, skill, version, review, publishing=True))
     blockers = [name for name, passed in checks.items() if passed is not True]
     history = decision_history(db, record.id) if detail else []
@@ -188,6 +189,8 @@ def public_view(
         package_digest=review.package_digest,
         created_at=review.created_at,
         last_decision_id=review.last_decision_id,
+        pipeline_id=binding[0].id if binding else None,
+        test_run_id=review.test_run_id,
         checks=checks,
         blockers=blockers,
         history=[entry for entry in history if entry.publication_id == review.id],

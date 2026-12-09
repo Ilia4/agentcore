@@ -11,6 +11,7 @@ from agentcore.ai.contracts import WireModel
 from agentcore.api.errors import ApiError
 from agentcore.approvals.routes import writable
 from agentcore.builder.context import safe_text
+from agentcore.config import Settings
 from agentcore.db.dependencies import DbSession
 from agentcore.gateway.routes import AdminRead
 from agentcore.identity.sessions import Authenticated, CsrfProtected
@@ -18,6 +19,7 @@ from agentcore.jobs.queue import cancel
 from agentcore.patterns.grouping import lock_scope
 from agentcore.pipeline.models import PipelineRun, TesterRequest
 from agentcore.pipeline.service import tester_input
+from agentcore.testing.admission import admitted_environment
 from agentcore.testing.harness import CaseResult
 from agentcore.testing.models import (
     CaseRecord,
@@ -129,6 +131,8 @@ class SandboxStatus(WireModel):
     reason: str
     unverified_checks: list[str]
     backends: list[dict[str, JsonValue]]
+    queued: int
+    active: int
 
 
 def owned_suite(
@@ -174,6 +178,8 @@ def suites(
     project: Annotated[str | None, Query(max_length=64)] = None,
     search: Annotated[str | None, Query(max_length=128)] = None,
     pipeline_id: UUID | None = None,
+    status: Annotated[str | None, Query(max_length=32)] = None,
+    sort: Literal["newest", "oldest"] = "newest",
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
 ) -> SuitePage:
@@ -189,10 +195,11 @@ def suites(
         query = query.where(PipelineRun.title.icontains(search, autoescape=True))
     if pipeline_id:
         query = query.where(PipelineRun.id == pipeline_id)
+    if status:
+        query = query.where(PipelineRun.status == status)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
-    rows = db.execute(
-        query.order_by(SuiteRecord.created_at.desc(), SuiteRecord.id).limit(limit).offset(offset)
-    )
+    order = SuiteRecord.created_at.desc() if sort == "newest" else SuiteRecord.created_at.asc()
+    rows = db.execute(query.order_by(order, SuiteRecord.id).limit(limit).offset(offset))
     return SuitePage(
         items=[summary(record, pipeline, load_suite(db, record)) for record, _, pipeline in rows],
         total=total,
@@ -398,23 +405,15 @@ def run_results(identity: UUID, actor: Authenticated, db: DbSession) -> list[Cas
 
 @sandbox_router.get("/backends")
 def sandbox_status(actor: AdminRead, db: DbSession, request: Request) -> SandboxStatus:
-    mode = request.app.state.settings.execution_mode
-    rows = db.scalars(
-        select(SandboxRecord)
-        .where(SandboxRecord.owner_id == actor.user.id)
-        .order_by(SandboxRecord.identity)
-        .limit(50)
+    rows = list(
+        db.scalars(
+            select(SandboxRecord)
+            .where(SandboxRecord.owner_id == actor.user.id)
+            .order_by(SandboxRecord.identity)
+            .limit(50)
+        )
     )
-    return SandboxStatus(
-        mode=mode,
-        available=False,
-        reason=unavailable_reason(mode),
-        unverified_checks=sorted(REQUIRED_DIAGNOSTICS),
-        backends=[
-            {"id": str(row.id), "project": row.project_slug, "environment": row.environment}
-            for row in rows
-        ],
-    )
+    return sandbox_view(db, request.app.state.settings, actor.user.id, rows)
 
 
 @sandbox_router.get("/backends/{identity}")
@@ -426,13 +425,44 @@ def get_sandbox(identity: UUID, actor: AdminRead, db: DbSession, request: Reques
     )
     if row is None:
         raise ApiError(404, "sandbox_not_found", "Sandbox backend was not found.")
-    mode = request.app.state.settings.execution_mode
+    return sandbox_view(db, request.app.state.settings, actor.user.id, [row])
+
+
+def sandbox_view(
+    db: DbSession, settings: Settings, owner: UUID, rows: list[SandboxRecord]
+) -> SandboxStatus:
+    backends: list[dict[str, JsonValue]] = []
+    for row in rows:
+        admission = admitted_environment(db, settings, owner, row.project_slug)
+        verification = admission[1] if admission and admission[0].sandbox_id == row.id else None
+        backends.append(
+            {
+                "id": str(row.id),
+                "project": row.project_slug,
+                "environment": row.environment,
+                "verification": verification.model_dump(mode="json") if verification else None,
+            }
+        )
+    available = any(backend["verification"] is not None for backend in backends)
+    counts = {
+        status: count
+        for status, count in db.execute(
+            select(RunRecord.status, func.count())
+            .join(SuiteRecord)
+            .join(TesterRequest)
+            .join(PipelineRun)
+            .where(PipelineRun.owner_id == owner, RunRecord.status.in_(("queued", "running")))
+            .group_by(RunRecord.status)
+        )
+    }
     return SandboxStatus(
-        mode=mode,
-        available=False,
-        reason=unavailable_reason(mode),
-        unverified_checks=sorted(REQUIRED_DIAGNOSTICS),
-        backends=[{"id": str(row.id), "project": row.project_slug, "environment": row.environment}],
+        mode=settings.execution_mode,
+        available=available,
+        reason="active_admission" if available else unavailable_reason(settings.execution_mode),
+        unverified_checks=[] if available else sorted(REQUIRED_DIAGNOSTICS),
+        backends=backends,
+        queued=counts.get("queued", 0),
+        active=counts.get("running", 0),
     )
 
 

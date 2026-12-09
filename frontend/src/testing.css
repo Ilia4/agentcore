@@ -1,0 +1,35 @@
+.testing,
+.testing-detail,
+.testing-json {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.testing-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.testing-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+}
+
+.testing-comparison pre {
+  max-height: 18rem;
+  overflow: auto;
+}
+
+.testing-checks {
+  column-width: 13rem;
+  color: var(--muted);
+}
+
+.testing [data-status="unverified_oracle"],
+.testing [data-status="sandbox_unavailable"],
+.testing [data-status="publication_blocked"] {
+  color: var(--warn);
+}

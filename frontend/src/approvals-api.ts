@@ -225,6 +225,8 @@ export type Publication = {
   created_at: string;
   checks: Record<string, boolean | null>;
   blockers: string[];
+  pipeline_id?: string | null;
+  test_run_id?: string | null;
   history: ApprovalDecision[];
   approved_requirements?: Requirements | null;
   revision?: Revision | null;

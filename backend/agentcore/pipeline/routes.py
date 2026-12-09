@@ -161,7 +161,7 @@ class PipelineBudget(WireModel):
     observed_tokens: int | None
     attempts_with_tokens: int
     attempted_jobs: int
-    tester_dispatched: Literal[False] = False
+    tester_dispatched: bool = False
 
 
 class PipelineReview(WireModel):
@@ -474,6 +474,9 @@ def usage(identity: UUID, actor: Authenticated, db: DbSession) -> PipelineBudget
         observed_tokens=sum(known) if known else None,
         attempts_with_tokens=len(known),
         attempted_jobs=sum(job.lease_hash is not None for job, _, _ in rows),
+        tester_dispatched=any(
+            job.role == "tester" and job.lease_hash is not None for job, _, _ in rows
+        ),
     )
 
 

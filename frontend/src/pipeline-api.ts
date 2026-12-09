@@ -18,6 +18,16 @@ export const pipelineStates = {
   reviewing: "Ревью",
   revision: "Доработка",
   awaiting_testing: "Ожидает Tester",
+  waiting_for_tester: "Ожидает агента Tester",
+  generating_tests: "Формируются тесты",
+  validating_tests: "Проверяются сценарии",
+  awaiting_oracle_confirmation: "Ожидает подтверждения эталонов",
+  waiting_for_sandbox: "Ожидает Sandbox",
+  testing: "Тестируется",
+  tests_failed: "Тесты не пройдены",
+  awaiting_publication: "На рассмотрении публикации",
+  publication_blocked: "Публикация заблокирована",
+  published: "Опубликовано",
   needs_revision: "Требуется доработка",
   requires_reconsideration: "Повторное рассмотрение",
   failed: "Ошибка",
@@ -41,7 +51,7 @@ const reasonLabels: Record<string, string> = {
 
 export const pipelineReason = (code: string) => reasonLabels[code] ?? code;
 export const terminal = new Set<PipelineStatus>([
-  "awaiting_testing",
+  "published",
   "needs_revision",
   "requires_reconsideration",
   "failed",
@@ -167,7 +177,7 @@ export type PipelineBudget = {
   observed_tokens: number | null;
   attempts_with_tokens: number;
   attempted_jobs: number;
-  tester_dispatched: false;
+  tester_dispatched: boolean;
 };
 
 type Finding = {

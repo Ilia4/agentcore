@@ -17,6 +17,7 @@ import { PatternsPage } from "./patterns";
 import { PlaygroundPage } from "./playground";
 import { ScriptsPage } from "./scripts";
 import { SkillsPage } from "./skills";
+import { SandboxPage, TestingPage } from "./testing";
 import { useRemote } from "./use-remote";
 
 type Theme = "light" | "dark";
@@ -271,6 +272,8 @@ const sections = [
   ["#patterns", "Patterns"],
   ["#approvals", "Approvals"],
   ["#build-pipeline", "Build Pipeline"],
+  ["#testing", "Testing"],
+  ["#sandbox", "Sandbox"],
   ["#ai-agents", "AI Agents"],
   ["#playground", "Playground"],
   ["#connect-agent", "Connect Agent"],
@@ -359,7 +362,7 @@ export function App() {
           {sections
             .filter(
               ([path]) =>
-                !["#connect-agent", "#ai-agents"].includes(path) ||
+                !["#connect-agent", "#ai-agents", "#sandbox"].includes(path) ||
                 identity.value?.role === "admin",
             )
             .map(([hash, label]) => (
@@ -413,6 +416,14 @@ export function App() {
           query={hash.split("?")[1]}
           actorRole={identity.value.role}
         />
+      ) : section === "#testing" ? (
+        <TestingPage
+          query={hash.split("?")[1]}
+          writable={identity.value.role !== "viewer"}
+          admin={identity.value.role === "admin"}
+        />
+      ) : section === "#sandbox" && identity.value.role === "admin" ? (
+        <SandboxPage />
       ) : section === "#approvals" ? (
         <ApprovalsPage
           key={hash}

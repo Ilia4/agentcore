@@ -20,6 +20,8 @@ import {
 } from "./approvals-api";
 import { showDate } from "./patterns-api";
 import { PythonCode } from "./scripts";
+import { loadTestRun, testingLink } from "./testing-api";
+import { ObservedUsage, RunFacts } from "./testing-detail";
 import { useRemote } from "./use-remote";
 
 const pages = [
@@ -50,6 +52,9 @@ const checks: Record<string, string> = {
   dependency_review: "Проверка зависимостей",
   safe_runtime: "Безопасная среда исполнения",
   no_blocking_findings: "Отсутствие блокирующих замечаний",
+  live_approval: "Действующее одобрение и источники",
+  manifest_validation: "Проверка манифеста",
+  verified_oracles: "Подтверждённые эталоны",
 };
 
 export function PublicationCard({
@@ -227,6 +232,22 @@ function GateChecks({ value }: { value: Publication }) {
   );
 }
 
+function PublicationTests({ run }: { run: string }) {
+  const { state } = useRemote(
+    useCallback((signal) => loadTestRun(run, signal), [run]),
+  );
+  if (state.kind === "loading")
+    return <p role="status">Загружаем отчёт Harness…</p>;
+  if (state.kind === "error")
+    return <p role="alert">Отчёт Harness недоступен.</p>;
+  return (
+    <section className="pattern-stack">
+      <RunFacts value={state.value} />
+      <a href={testingLink(state.value.suite_id)}>Открыть отчёт в Testing</a>
+    </section>
+  );
+}
+
 function PublicationForm({
   value,
   action,
@@ -279,14 +300,19 @@ function PublicationForm({
     >
       <fieldset className="pattern-stack" disabled={pending || conflict}>
         <legend>
-          {action === "reject"
-            ? "Отклонить версию"
-            : "Запросить доработку версии"}
+          {action === "publish"
+            ? "Одобрить публикацию точной версии"
+            : action === "reject"
+              ? "Отклонить версию"
+              : "Запросить доработку версии"}
         </legend>
         <label>
           Причина
           <select name="reason" required defaultValue="">
             <option value="">Выберите причину</option>
+            {action === "publish" && (
+              <option value="reviewed">Проверки и пакет приняты</option>
+            )}
             <option value="requirements_change">
               Требования нужно уточнить
             </option>
@@ -395,8 +421,12 @@ export function PublicationDetail({
               )}
             </section>
           )}
-          {(["Source Scripts", "Economics"] as Page[]).includes(tab) && (
+          {(tab === "Source Scripts" ||
+            (tab === "Economics" && !value.pipeline_id)) && (
             <LinkedProposal id={value.proposal_id} tab={tab} />
+          )}
+          {tab === "Economics" && value.pipeline_id && (
+            <ObservedUsage pipeline={value.pipeline_id} />
           )}
           {tab === "Parameters" && value.approved_requirements && (
             <section>
@@ -405,7 +435,11 @@ export function PublicationDetail({
             </section>
           )}
           {tab === "Security" && <GateChecks value={value} />}
+          {tab === "Tests" && value.test_run_id && (
+            <PublicationTests run={value.test_run_id} />
+          )}
           {packagePages.has(tab) &&
+            !(tab === "Tests" && value.test_run_id) &&
             (writable ? (
               <PackageTab id={value.id} tab={tab} />
             ) : (
@@ -446,8 +480,13 @@ export function PublicationDetail({
               <button
                 type="button"
                 className="button"
-                disabled
-                title="Не пройдены обязательные проверки"
+                disabled={value.blockers.length > 0}
+                title={
+                  value.blockers.length
+                    ? "Не пройдены обязательные проверки"
+                    : undefined
+                }
+                onClick={() => setAction("publish")}
               >
                 Опубликовать
               </button>

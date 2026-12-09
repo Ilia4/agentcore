@@ -1421,6 +1421,18 @@
             "title": "Package Digest",
             "type": "string"
           },
+          "pipeline_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipeline Id"
+          },
           "project_slug": {
             "title": "Project Slug",
             "type": "string"
@@ -1447,6 +1459,18 @@
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "test_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Run Id"
           },
           "tool_id": {
             "title": "Tool Id",

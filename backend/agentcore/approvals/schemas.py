@@ -157,6 +157,8 @@ class PublicationView(BaseModel):
     evidence_digest: str
     package_digest: str
     last_decision_id: UUID | None
+    pipeline_id: UUID | None = None
+    test_run_id: UUID | None = None
     created_at: datetime
     checks: dict[str, bool | None]
     blockers: list[str]

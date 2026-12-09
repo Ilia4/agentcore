@@ -1096,7 +1096,6 @@
             "title": "Observed Tokens"
           },
           "tester_dispatched": {
-            "const": false,
             "default": false,
             "title": "Tester Dispatched",
             "type": "boolean"
