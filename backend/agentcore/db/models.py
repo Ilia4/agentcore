@@ -6,6 +6,15 @@ from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, func, tex
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from agentcore.approvals.models import (
+    ApprovalDecision,
+    ApprovalMode,
+    ApprovalProposal,
+    ApprovalRequirement,
+    BuildRequest,
+    PublicationReview,
+    RevisionRequest,
+)
 from agentcore.artifacts.models import Artifact
 from agentcore.compute.models import ToolExecution
 from agentcore.db.base import Base
@@ -38,6 +47,13 @@ __all__ = [
     "Agent",
     "AgentConnection",
     "AnalysisRun",
+    "ApprovalDecision",
+    "ApprovalMode",
+    "ApprovalProposal",
+    "ApprovalRequirement",
+    "BuildRequest",
+    "PublicationReview",
+    "RevisionRequest",
     "CandidateEvidence",
     "CandidateSource",
     "AgentKey",
