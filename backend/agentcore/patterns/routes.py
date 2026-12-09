@@ -127,6 +127,7 @@ class MemberView(BaseModel):
 
 
 class ChangeView(BaseModel):
+    id: UUID
     action: str
     reason: str
     occurred_at: datetime
@@ -452,7 +453,10 @@ def group_detail(
         candidate=candidate_view(db, group, request.app.state.settings),
         history=[
             ChangeView(
-                action=item.action, reason=item.details["reason"], occurred_at=item.created_at
+                id=item.id,
+                action=item.action,
+                reason=item.details["reason"],
+                occurred_at=item.created_at,
             )
             for item in audited
         ],

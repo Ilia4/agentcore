@@ -671,6 +671,11 @@
             "title": "Action",
             "type": "string"
           },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "occurred_at": {
             "format": "date-time",
             "title": "Occurred At",
@@ -682,6 +687,7 @@
           }
         },
         "required": [
+          "id",
           "action",
           "reason",
           "occurred_at"

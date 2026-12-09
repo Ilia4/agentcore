@@ -10,6 +10,7 @@ import {
   signOut,
 } from "./api";
 import { ConnectAgentPage } from "./connect-agent";
+import { PatternsPage } from "./patterns";
 import { PlaygroundPage } from "./playground";
 import { ScriptsPage } from "./scripts";
 import { SkillsPage } from "./skills";
@@ -264,6 +265,7 @@ const sections = [
   ["#status", "Состояние"],
   ["#scripts", "Scripts"],
   ["#skills", "Skills"],
+  ["#patterns", "Patterns"],
   ["#playground", "Playground"],
   ["#connect-agent", "Connect Agent"],
 ] as const;
@@ -391,6 +393,8 @@ export function App() {
         <SkillsPage actorRole={identity.value.role} />
       ) : section === "#scripts" ? (
         <ScriptsPage />
+      ) : section === "#patterns" ? (
+        <PatternsPage actorRole={identity.value.role} />
       ) : section === "#playground" ? (
         <PlaygroundPage
           key={hash}
