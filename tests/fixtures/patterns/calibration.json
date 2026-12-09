@@ -1,0 +1,174 @@
+{
+  "synthetic": true,
+  "labels": "Manual tuning pairs T01-T08, separate from final holdout.",
+  "pairs": [
+    {
+      "id": "T01",
+      "compatible": true,
+      "reason": "Тот же подсчёт количества с другими именами",
+      "left": {
+        "code": "import json\ndef item_count(data):\n return len(data)\n",
+        "description": "count rows",
+        "io": [
+          "json",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import json\ndef item_count(items):\n return len(items)\n",
+        "description": "count rows",
+        "io": [
+          "json",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "T02",
+      "compatible": true,
+      "reason": "Синонимы назначения на русском и английском",
+      "left": {
+        "code": "import itertools\ndef total(data):\n return sum(data)\n",
+        "description": "sum quantity",
+        "io": [
+          "json",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import itertools\ndef total(values):\n return sum(values)\n",
+        "description": "сумма количества",
+        "io": [
+          "json",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "T03",
+      "compatible": false,
+      "reason": "Дробь и целое частное несовместимы",
+      "left": {
+        "code": "import math\ndef fraction(a,b):\n return a / b\n",
+        "description": "ratio",
+        "io": [
+          "json",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef fraction(a,b):\n return a // b\n",
+        "description": "ratio",
+        "io": [
+          "json",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "T04",
+      "compatible": false,
+      "reason": "Нет одинакового правила округления",
+      "left": {
+        "code": "import math\ndef scale(data):\n return round(max(data),3)\n",
+        "description": "round maximum",
+        "io": [
+          "json",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef scale(data):\n return round(max(data),5)\n",
+        "description": "round maximum",
+        "io": [
+          "json",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "T05",
+      "compatible": true,
+      "reason": "Те же токены при другом форматировании",
+      "left": {
+        "code": "def normalize(data):\n return data.strip()\n",
+        "description": "clean keys",
+        "io": [
+          "json",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "def normalize(data):\r\n    return data . strip ( )\r\n",
+        "description": "clean keys",
+        "io": [
+          "json",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "T06",
+      "compatible": false,
+      "reason": "Сравнение с учётом знака и сравнение модуля имеют разные условия",
+      "left": {
+        "code": "import math\ndef verify(x):\n return x < 5\n",
+        "description": "compare values",
+        "io": [
+          "json",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef verify(x):\n return abs(x) > 5\n",
+        "description": "compare values",
+        "io": [
+          "json",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "T07",
+      "compatible": false,
+      "reason": "Операции min и max расходятся, несмотря на общую терминосистему",
+      "left": {
+        "code": "import statistics\ndef bound(x):\n return max(x)\n",
+        "description": "validate range",
+        "io": [
+          "json",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import statistics\ndef bound(x):\n return min(x)\n",
+        "description": "validate range",
+        "io": [
+          "json",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "T08",
+      "compatible": true,
+      "reason": "Эквивалентный функциональный подсчёт выражен через присваивание",
+      "left": {
+        "code": "import itertools\ndef count_values(x):\n return len(x)\n",
+        "description": "count rows",
+        "io": [
+          "json",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import itertools\ndef count_values(items):\n size=len(items)\n return size\n",
+        "description": "count rows",
+        "io": [
+          "json",
+          "json"
+        ]
+      }
+    }
+  ]
+}

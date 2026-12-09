@@ -180,6 +180,7 @@ def _assign(db: Session, run: AnalysisRun, incoming: list[Member]) -> set[UUID]:
         if prior := assigned.get(item.id):
             prior.analyzed_at = datetime.now(UTC)
             if run.refresh:
+                prior.algorithm = ALGORITHM
                 touched.add(prior.id)
             continue
         strengths: dict[UUID, int] = defaultdict(int)

@@ -294,6 +294,92 @@ function CandidatePanel({ candidate }: { candidate: Candidate | null }) {
               <li key={text}>{text}</li>
             ))}
           </ul>
+          <details>
+            <summary>Состав доказательств</summary>
+            <dl className="pattern-facts">
+              <div>
+                <dt>Категория</dt>
+                <dd>{proposal.category}</dd>
+              </div>
+              <div>
+                <dt>Агенты</dt>
+                <dd>{proposal.agent_count}</dd>
+              </div>
+              <div>
+                <dt>Дни наблюдения</dt>
+                <dd>{proposal.observed_window_days}</dd>
+              </div>
+              <div>
+                <dt>Поддерживаемые задачи</dt>
+                <dd>{showList(proposal.supported_tasks)}</dd>
+              </div>
+              <div>
+                <dt>Структурные признаки</dt>
+                <dd>{showList(proposal.structural_features)}</dd>
+              </div>
+              <div>
+                <dt>Противоречия</dt>
+                <dd>{showList(proposal.conflicts)}</dd>
+              </div>
+              <div>
+                <dt>Разрешения</dt>
+                <dd>
+                  {proposal.required_permissions === null
+                    ? "Неизвестно"
+                    : showList(proposal.required_permissions)}
+                </dd>
+              </div>
+              <div>
+                <dt>Потенциальная польза</dt>
+                <dd>
+                  {proposal.potential_benefit === "reuse_observed_operation"
+                    ? "Повторное использование операции"
+                    : proposal.potential_benefit}
+                </dd>
+              </div>
+            </dl>
+            <p>Исходники доказательств</p>
+            <ul className="pattern-members">
+              {candidate.source_ids.map((id) => (
+                <li key={id}>
+                  <code>{id}</code>
+                </li>
+              ))}
+            </ul>
+          </details>
+          <details>
+            <summary>Телеметрия и прогнозы</summary>
+            <dl className="pattern-facts">
+              {(
+                [
+                  [
+                    "Задачи с телеметрией",
+                    proposal.economics.tasks_with_telemetry,
+                  ],
+                  ["Стоимость создания", proposal.economics.creation_cost],
+                  ["Токены Builder", proposal.economics.builder_tokens],
+                  ["Токены Reviewer", proposal.economics.reviewer_tokens],
+                  ["Токены Tester", proposal.economics.tester_tokens],
+                  ["Ожидаемая экономия", proposal.economics.estimated_savings],
+                  ["Окупаемость", proposal.economics.estimated_break_even],
+                  ["Основание расчёта", proposal.economics.basis],
+                  [
+                    "Расчётная оценка",
+                    proposal.economics.estimated === null
+                      ? null
+                      : proposal.economics.estimated
+                        ? "Да"
+                        : "Нет",
+                  ],
+                ] as const
+              ).map(([name, value]) => (
+                <div key={name}>
+                  <dt>{name}</dt>
+                  <dd>{value ?? "Неизвестно"}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
         </>
       )}
     </section>
@@ -510,6 +596,11 @@ function Contents({ tab, group }: { tab: Tab; group: Detail }) {
                 {tool.relation === "reuse"
                   ? "Потенциальное покрытие"
                   : "Возможное расширение"}
+              </p>
+              <p>
+                {tool.reason === "operations_and_schema"
+                  ? "Совпадают операции и схема"
+                  : "Правила обработки требуют проверки"}
               </p>
               <code>{tool.digest}</code>
               <a href="#skills">Открыть Skills</a>

@@ -84,6 +84,7 @@ export type Related = {
   name: string;
   digest: string;
   relation: string;
+  reason: string;
 };
 export type Candidate = {
   id: string;
@@ -94,6 +95,7 @@ export type Candidate = {
   proposal: {
     name: string;
     machine_name: string;
+    category: string;
     purpose: string;
     justification: string;
     parameters: string[];
@@ -101,7 +103,12 @@ export type Candidate = {
     proposed_output: string;
     examples: string[];
     supported_tasks: string[];
+    agent_count: number;
+    observed_window_days: number;
+    structural_features: string[];
+    conflicts: string[];
     complexity: string;
+    required_permissions: string[] | null;
     potential_benefit: string;
     generalization_reason: string;
     related_tools: Related[];
@@ -109,6 +116,14 @@ export type Candidate = {
     economics: {
       observed_model_tokens: number | null;
       tasks_with_telemetry: number | null;
+      creation_cost: string | null;
+      builder_tokens: number | null;
+      reviewer_tokens: number | null;
+      tester_tokens: number | null;
+      estimated_savings: string | null;
+      estimated_break_even: string | null;
+      estimated: boolean | null;
+      basis: string | null;
     };
   } | null;
 };

@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from uuid import UUID
 
-ALGORITHM = "patterns-1"
+ALGORITHM = "patterns-1.1"
 WEIGHTS = {"structure": 0.35, "operations": 0.25, "purpose": 0.20, "io": 0.10, "libraries": 0.10}
 # Only a fixed vocabulary leaves the description. Matching works in both languages.
 VOCABULARY = {
@@ -40,7 +40,7 @@ HARD_RULES = (
     "formula",
     "comparison",
 )
-FILES = {"csv", "xlsx", "json", "text", "none", "other"}
+FILES = {"csv", "xlsx", "json", "text", "none"}
 
 
 @dataclass(frozen=True)
@@ -127,7 +127,10 @@ def compare(left: Evidence, right: Evidence) -> Similarity:
         "operations": _jaccard(a.get("operations", []), b.get("operations", [])),
         "purpose": _jaccard(left.purpose, right.purpose),
         "io": _jaccard(left.io, right.io),
-        "libraries": _jaccard(a.get("libraries", []), b.get("libraries", [])),
+        "libraries": _jaccard(
+            set(a.get("libraries", [])) - {"other"},
+            set(b.get("libraries", [])) - {"other"},
+        ),
     }
     semantic_a = a.get("semantic", {})
     semantic_b = b.get("semantic", {})

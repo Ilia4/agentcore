@@ -1,0 +1,594 @@
+{
+  "synthetic": true,
+  "labels": "Manual task compatibility. F01-F28 independent of tuning fixtures.",
+  "pairs": [
+    {
+      "id": "F01",
+      "compatible": true,
+      "reason": "Те же токены, иной отступ",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return sum(rows)\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n  return sum (rows)\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F02",
+      "compatible": true,
+      "reason": "Локальная переменная и аргумент переименованы",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    value = sum(rows)\n    return value\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(data):\n    answer = sum(data)\n    return answer\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F03",
+      "compatible": true,
+      "reason": "Название колонки — заменяемый параметр, смысл агрегации совпадает",
+      "left": {
+        "code": "import pandas\ndef compute(rows):\n    return rows.groupby('warehouse').sum()\n",
+        "description": "sum by group",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import pandas\ndef compute(rows):\n    return rows.groupby('location').sum()\n",
+        "description": "sum by group",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F04",
+      "compatible": true,
+      "reason": "Две библиотеки, сумма по ключу для таблиц без пропусков и с согласованным выходом",
+      "left": {
+        "code": "import pandas\ndef compute(rows):\n    return rows.groupby('department').sum()\n",
+        "description": "sum by group",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import polars\ndef compute(rows):\n    return rows.group_by('department').sum()\n",
+        "description": "sum by group",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F05",
+      "compatible": true,
+      "reason": "Обе реализации дают медиану того же числового списка",
+      "left": {
+        "code": "import statistics\ndef compute(rows):\n    return statistics.median(rows)\n",
+        "description": "median values",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "from statistics import median\ndef compute(values):\n    return median(values)\n",
+        "description": "median values",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F06",
+      "compatible": true,
+      "reason": "Псевдоним библиотеки не меняет вычисление",
+      "left": {
+        "code": "import statistics\ndef compute(rows):\n    return statistics.median(rows)\n",
+        "description": "median values",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import statistics as st\ndef compute(rows):\n    return st.median(rows)\n",
+        "description": "median values",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F07",
+      "compatible": true,
+      "reason": "В целочисленной области сумма плюс длина коммутативна",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return sum(rows) + len(rows)\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return len(rows) + sum(rows)\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F08",
+      "compatible": true,
+      "reason": "Обе суммы пропускают отсутствующие значения; фильтр и comprehension",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return sum(filter(lambda value: value is not None, rows))\n",
+        "description": "sum missing",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return sum([value for value in rows if value is not None])\n",
+        "description": "sum missing",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F09",
+      "compatible": true,
+      "reason": "Целочисленная сумма через цикл даёт тот же результат",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return sum(rows)\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    total = 0\n    for number in rows:\n        total += number\n    return total\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F10",
+      "compatible": true,
+      "reason": "Точное совпадение исходника при неполном наблюдении входа/выхода",
+      "left": {
+        "code": "def compute(rows):\n    return len(rows)\n",
+        "description": "count rows",
+        "io": [
+          null,
+          null
+        ]
+      },
+      "right": {
+        "code": "def compute(rows):\n    return len(rows)\n",
+        "description": "count rows",
+        "io": [
+          "csv",
+          null
+        ]
+      }
+    },
+    {
+      "id": "F11",
+      "compatible": true,
+      "reason": "Колонка передана параметром с разными именами аргумента",
+      "left": {
+        "code": "import math\ndef compute(table, column):\n    return sum(table[column])\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(data, key):\n    return sum(data[key])\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F12",
+      "compatible": true,
+      "reason": "Список или генератор дают одинаковые слагаемые",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return sum([value for value in rows])\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return sum(value for value in rows)\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F13",
+      "compatible": true,
+      "reason": "Стабильный уникальный список без изменения входного порядка",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return list(dict.fromkeys(rows))\n",
+        "description": "remove duplicates",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    seen = dict.fromkeys(rows)\n    return list(seen)\n",
+        "description": "remove duplicates",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F14",
+      "compatible": true,
+      "reason": "Векторы после strip, различается имя элемента comprehension",
+      "left": {
+        "code": "import csv\ndef compute(rows):\n    return [item.strip() for item in rows]\n",
+        "description": "clean keys",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import csv\ndef compute(rows):\n    return [value.strip() for value in rows]\n",
+        "description": "clean keys",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F15",
+      "compatible": false,
+      "reason": "Чистый и валовой итог",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return sum(rows) + 2\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return sum(rows) - 2\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F16",
+      "compatible": false,
+      "reason": "Оборот и обратный коэффициент",
+      "left": {
+        "code": "import math\ndef compute(first, second):\n    return first / second\n",
+        "description": "ratio",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(first, second):\n    return second / first\n",
+        "description": "ratio",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F17",
+      "compatible": false,
+      "reason": "Разные денежные валюты",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return ('USD', sum(rows))\n",
+        "description": "sum currency",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return ('GBP', sum(rows))\n",
+        "description": "sum currency",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F18",
+      "compatible": false,
+      "reason": "Несовместимые единицы",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return ('g', sum(rows))\n",
+        "description": "sum weight",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return ('kg', sum(rows))\n",
+        "description": "sum weight",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F19",
+      "compatible": false,
+      "reason": "Другая точность округления",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return round(sum(rows), 2)\n",
+        "description": "round sum",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return round(sum(rows), 4)\n",
+        "description": "round sum",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F20",
+      "compatible": false,
+      "reason": "Удаление или заполнение пропусков меняет знаменатель",
+      "left": {
+        "code": "import pandas\ndef compute(rows):\n    return rows.fillna(0).mean()\n",
+        "description": "mean missing",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import pandas\ndef compute(rows):\n    return rows.dropna().mean()\n",
+        "description": "mean missing",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F21",
+      "compatible": false,
+      "reason": "Объединение сохраняет разное множество строк",
+      "left": {
+        "code": "import pandas\ndef compute(rows):\n    return rows.merge(rows, how='right')\n",
+        "description": "join keys",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import pandas\ndef compute(rows):\n    return rows.merge(rows, how='inner')\n",
+        "description": "join keys",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F22",
+      "compatible": false,
+      "reason": "Конфликт дубликатов, выбор первого или последнего",
+      "left": {
+        "code": "import pandas\ndef compute(rows):\n    return rows.drop_duplicates(keep='first')\n",
+        "description": "remove duplicates",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import pandas\ndef compute(rows):\n    return rows.drop_duplicates(keep='last')\n",
+        "description": "remove duplicates",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F23",
+      "compatible": false,
+      "reason": "Множитель процента отличается",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return sum(rows) * 100\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return sum(rows) * 1000\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F24",
+      "compatible": false,
+      "reason": "Контракт включает границу только в одном варианте",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return abs(rows[0]) < 0.5\n",
+        "description": "compare values",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return abs(rows[0]) <= 0.5\n",
+        "description": "compare values",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F25",
+      "compatible": false,
+      "reason": "Фиксированные бизнес-правила исключают разные статусы заказов",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return sum(row['qty'] for row in rows if row['status'] != 'returned')\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return sum(row['qty'] for row in rows if row['status'] != 'pending')\n",
+        "description": "sum quantity",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F26",
+      "compatible": false,
+      "reason": "Медиана и очистка ключей решают разные задачи",
+      "left": {
+        "code": "import statistics\ndef compute(rows):\n    return statistics.median(rows)\n",
+        "description": "process rows",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import csv\ndef compute(rows):\n    return [x.strip() for x in rows]\n",
+        "description": "process rows",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F27",
+      "compatible": false,
+      "reason": "Минимум и максимум задают разные экстремумы",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return min(rows)\n",
+        "description": "validate range",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return max(rows)\n",
+        "description": "validate range",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    },
+    {
+      "id": "F28",
+      "compatible": false,
+      "reason": "Различается операция вычитания и сложения в сравнении",
+      "left": {
+        "code": "import math\ndef compute(rows):\n    return abs(rows[0] - rows[1]) <= 2\n",
+        "description": "compare values",
+        "io": [
+          "csv",
+          "json"
+        ]
+      },
+      "right": {
+        "code": "import math\ndef compute(rows):\n    return abs(rows[0] + rows[1]) <= 2\n",
+        "description": "compare values",
+        "io": [
+          "csv",
+          "json"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,305 @@
+{
+  "synthetic": true,
+  "sources": [
+    {
+      "id": "group-1",
+      "name": "Сумма по группам 1",
+      "description": "Сумма количества по группам и ключу",
+      "agent": 0,
+      "code": "import pandas\ndef totals(rows):\n  return rows.groupby(\"sku\").sum()\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "group"
+    },
+    {
+      "id": "group-2",
+      "name": "Сумма по группам 2",
+      "description": "Сумма количества по группам и ключу",
+      "agent": 1,
+      "code": "import pandas\ndef totals(rows):\n   return rows.groupby(\"sku\").sum()\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "group"
+    },
+    {
+      "id": "group-3",
+      "name": "Сумма по группам 3",
+      "description": "Сумма количества по группам и ключу",
+      "agent": 2,
+      "code": "import pandas\ndef totals(rows):\n    return rows.groupby(\"sku\").sum()\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "group"
+    },
+    {
+      "id": "group-4",
+      "name": "Сумма по группам 4",
+      "description": "Сумма количества по группам и ключу",
+      "agent": 0,
+      "code": "import pandas\ndef totals(rows):\n     return rows.groupby(\"sku\").sum()\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "group"
+    },
+    {
+      "id": "group-5",
+      "name": "Сумма по группам 5",
+      "description": "Сумма количества по группам и ключу",
+      "agent": 1,
+      "code": "import pandas\ndef totals(rows):\n      return rows.groupby(\"sku\").sum()\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "group"
+    },
+    {
+      "id": "median-1",
+      "name": "Медиана 1",
+      "description": "Медиана значений по строкам",
+      "agent": 0,
+      "code": "import statistics\ndef center(rows):\n  return statistics.median(rows)\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "median"
+    },
+    {
+      "id": "median-2",
+      "name": "Медиана 2",
+      "description": "Медиана значений по строкам",
+      "agent": 1,
+      "code": "import statistics\ndef center(rows):\n   return statistics.median(rows)\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "median"
+    },
+    {
+      "id": "median-3",
+      "name": "Медиана 3",
+      "description": "Медиана значений по строкам",
+      "agent": 2,
+      "code": "import statistics\ndef center(rows):\n    return statistics.median(rows)\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "median"
+    },
+    {
+      "id": "median-4",
+      "name": "Медиана 4",
+      "description": "Медиана значений по строкам",
+      "agent": 0,
+      "code": "import statistics\ndef center(rows):\n     return statistics.median(rows)\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "median"
+    },
+    {
+      "id": "left-1",
+      "name": "Левое объединение 1",
+      "description": "Объединение таблиц по ключу",
+      "agent": 0,
+      "code": "import pandas\ndef combine(left, right):\n  return left.merge(right, how=\"left\", on=\"sku\")\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "left"
+    },
+    {
+      "id": "left-2",
+      "name": "Левое объединение 2",
+      "description": "Объединение таблиц по ключу",
+      "agent": 1,
+      "code": "import pandas\ndef combine(left, right):\n   return left.merge(right, how=\"left\", on=\"sku\")\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "left"
+    },
+    {
+      "id": "left-3",
+      "name": "Левое объединение 3",
+      "description": "Объединение таблиц по ключу",
+      "agent": 2,
+      "code": "import pandas\ndef combine(left, right):\n    return left.merge(right, how=\"left\", on=\"sku\")\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "left"
+    },
+    {
+      "id": "left-4",
+      "name": "Левое объединение 4",
+      "description": "Объединение таблиц по ключу",
+      "agent": 0,
+      "code": "import pandas\ndef combine(left, right):\n     return left.merge(right, how=\"left\", on=\"sku\")\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "left"
+    },
+    {
+      "id": "inner-1",
+      "name": "Внутреннее объединение 1",
+      "description": "Объединение таблиц по ключу",
+      "agent": 0,
+      "code": "import pandas\ndef combine(left, right):\n  return left.merge(right, how=\"inner\", on=\"sku\")\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "inner"
+    },
+    {
+      "id": "inner-2",
+      "name": "Внутреннее объединение 2",
+      "description": "Объединение таблиц по ключу",
+      "agent": 1,
+      "code": "import pandas\ndef combine(left, right):\n   return left.merge(right, how=\"inner\", on=\"sku\")\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "inner"
+    },
+    {
+      "id": "inner-3",
+      "name": "Внутреннее объединение 3",
+      "description": "Объединение таблиц по ключу",
+      "agent": 2,
+      "code": "import pandas\ndef combine(left, right):\n    return left.merge(right, how=\"inner\", on=\"sku\")\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "inner"
+    },
+    {
+      "id": "compare-1",
+      "name": "Сверка с допуском 1",
+      "description": "Сравнение значения с допуском",
+      "agent": 0,
+      "code": "import math\ndef verify(left, right):\n  return abs(left - right) <= 0.05\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "compare"
+    },
+    {
+      "id": "compare-2",
+      "name": "Сверка с допуском 2",
+      "description": "Сравнение значения с допуском",
+      "agent": 1,
+      "code": "import math\ndef verify(left, right):\n   return abs(left - right) <= 0.05\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "compare"
+    },
+    {
+      "id": "compare-3",
+      "name": "Сверка с допуском 3",
+      "description": "Сравнение значения с допуском",
+      "agent": 2,
+      "code": "import math\ndef verify(left, right):\n    return abs(left - right) <= 0.05\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "compare"
+    },
+    {
+      "id": "compare-4",
+      "name": "Сверка с допуском 4",
+      "description": "Сравнение значения с допуском",
+      "agent": 0,
+      "code": "import math\ndef verify(left, right):\n     return abs(left - right) <= 0.05\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "compare"
+    },
+    {
+      "id": "clean-1",
+      "name": "Очистка ключа 1",
+      "description": "Очистка текста ключей",
+      "agent": 0,
+      "code": "def clean(rows):\n  return [item.strip() for item in rows]\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "clean"
+    },
+    {
+      "id": "clean-2",
+      "name": "Очистка ключа 2",
+      "description": "Очистка текста ключей",
+      "agent": 1,
+      "code": "def clean(rows):\n   return [item.strip() for item in rows]\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "clean"
+    },
+    {
+      "id": "clean-3",
+      "name": "Очистка ключа 3",
+      "description": "Очистка текста ключей",
+      "agent": 2,
+      "code": "def clean(rows):\n    return [item.strip() for item in rows]\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "clean"
+    },
+    {
+      "id": "currency-1",
+      "name": "Итого в валюте 1",
+      "description": "Сумма значений по валюте",
+      "agent": 0,
+      "code": "def total(rows):\n    return {\"currency\":\"USD\",\"total\":sum(rows)}\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "usd"
+    },
+    {
+      "id": "currency-2",
+      "name": "Итого в валюте 2",
+      "description": "Сумма значений по валюте",
+      "agent": 1,
+      "code": "def total(rows):\n    return {\"currency\":\"EUR\",\"total\":sum(rows)}\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "eur"
+    },
+    {
+      "id": "alternative-1",
+      "name": "Дополнительный синтетический сценарий 1",
+      "description": "Разные шаги подготовки табличных данных",
+      "agent": 0,
+      "code": "from datetime import date\ndef clean(rows):\n    return [date.fromisoformat(x) for x in rows]\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "parse-date"
+    },
+    {
+      "id": "alternative-2",
+      "name": "Дополнительный синтетический сценарий 2",
+      "description": "Разные шаги подготовки табличных данных",
+      "agent": 1,
+      "code": "def total(rows):\n    amount = 0\n    for value in rows:\n        amount += value\n    return amount\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "ungrouped-sum"
+    },
+    {
+      "id": "alternative-3",
+      "name": "Дополнительный синтетический сценарий 3",
+      "description": "Разные шаги подготовки табличных данных",
+      "agent": 2,
+      "code": "import polars\ndef totals(rows):\n    return rows.group_by('sku').sum()\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "group"
+    },
+    {
+      "id": "net-rules-1",
+      "name": "Синтетическое правило статуса 1",
+      "description": "Сумма количества по статусу",
+      "agent": 0,
+      "code": "import math\ndef net_sales(entries):\n    return sum(entry[\"units\"] for entry in entries if entry[\"state\"] != \"returned\")\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "net-rule-1"
+    },
+    {
+      "id": "net-rules-2",
+      "name": "Синтетическое правило статуса 2",
+      "description": "Сумма количества по статусу",
+      "agent": 1,
+      "code": "import math\ndef net_sales(entries):\n    return sum(entry[\"units\"] for entry in entries if entry[\"state\"] != \"draft\")\n",
+      "input_type": "csv",
+      "output_type": "json",
+      "family": "net-rule-2"
+    }
+  ]
+}

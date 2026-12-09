@@ -81,7 +81,40 @@ const group: Detail = {
     evidence_version: 1,
     source_ids: ["first", "second"],
     task_count: 3,
-    proposal: null,
+    proposal: {
+      name: "Synthetic sum tool",
+      machine_name: "synthetic_sum",
+      category: "tables",
+      purpose: "Synthetic sum of rows",
+      justification: "Three synthetic observations",
+      parameters: ["column_names"],
+      limitations: [],
+      proposed_output: "Synthetic numeric output",
+      examples: [],
+      supported_tasks: ["sum"],
+      agent_count: 2,
+      observed_window_days: 1,
+      structural_features: ["sum"],
+      conflicts: ["numeric_rules"],
+      complexity: "review",
+      required_permissions: null,
+      potential_benefit: "reuse_observed_operation",
+      generalization_reason: "Synthetic purpose is shared",
+      related_tools: [],
+      proposal_kind: "new",
+      economics: {
+        observed_model_tokens: null,
+        tasks_with_telemetry: null,
+        creation_cost: null,
+        builder_tokens: null,
+        reviewer_tokens: null,
+        tester_tokens: null,
+        estimated_savings: null,
+        estimated_break_even: null,
+        estimated: null,
+        basis: null,
+      },
+    },
   },
 };
 const run: Analysis = {
@@ -198,6 +231,13 @@ it("shows evidence, compares real source responses and confirms a split", async 
   expect(screen.getByText("Недостаточно данных")).toBeTruthy();
   fireEvent.click(screen.getByRole("tab", { name: "Candidate" }));
   await screen.findByText("Готов к рассмотрению");
+  expect(
+    screen.getByText("Состав доказательств").closest("details"),
+  ).toBeTruthy();
+  expect(screen.getByText("numeric_rules")).toBeTruthy();
+  expect(
+    screen.getByText("Токены Builder").nextElementSibling?.textContent,
+  ).toBe("Неизвестно");
   fireEvent.click(screen.getByRole("button", { name: "Разделить группу" }));
   const form = screen.getByRole("form", {
     name: "Подтверждение ручного решения",

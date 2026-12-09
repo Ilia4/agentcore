@@ -41,6 +41,14 @@ def test_missing_features_contribute_zero_and_exact_is_explained_separately():
     assert same.accepted(0.8)
 
 
+def test_unrecognized_library_and_file_type_do_not_add_evidence():
+    a = evidence("import synthetic_package_a\nx = 0", data=("other", None))
+    b = evidence("import synthetic_package_b\nx = 0", data=("other", None))
+    result = compare(a, b)
+    assert result.components["libraries"] is None
+    assert result.components["io"] is None
+
+
 @pytest.mark.parametrize(
     ("a", "b", "rule"),
     [

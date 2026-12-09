@@ -215,7 +215,7 @@ def _proposal(db: Session, group: ScriptGroup, settings: Settings, live: list[Me
     return Proposal(
         machine_name=f"pattern_{meaningful}_{group.id.hex[:8]}",
         name="Повторяемая операция " + meaningful,
-        purpose="Повторное использование проверенной схемы вычисления",
+        purpose="Повторное использование наблюдаемой схемы вычисления",
         justification=f"Наблюдались отдельные задачи: {tasks}",
         supported_tasks=labels,
         parameters=parameters,
