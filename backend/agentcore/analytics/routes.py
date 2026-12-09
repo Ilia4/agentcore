@@ -124,6 +124,10 @@ def tokens_group(
     rows = period_rows(owner, scope)
     key = rows.c[GROUP_FIELDS[dimension]]
     items = grouped(db, rows, key, limit=scope.limit)
+    money, truncated = report_money(db, TariffTimeline(db, owner, scope), rows, key)
+    for item in items:
+        item["money"] = money.get(item["key"], {"known": 0, "by_currency": {}})
+        item["money_truncated"] = truncated
     if dimension == "agent":
         names = dict(
             (item.id, item.name)

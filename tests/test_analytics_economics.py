@@ -113,6 +113,8 @@ def test_pair_ingestion_is_exact_scoped_and_idempotent(catalog):
         result = economics(db, owner, scope, version.skill_id)
         assert result["comparable_pairs"] == 1 and result["gross_tokens"] == 6000
         assert result["net_tokens"] is None and result["gross_money_by_currency"] == {}
+        filtered = economics(db, owner, scope.model_copy(update={"currency": "USD"}))
+        assert filtered["comparable_pairs"] == 0 and filtered["gross_tokens"] is None
         missing = economics(
             db, owner, scope.model_copy(update={"synthetic": False}), version.skill_id
         )

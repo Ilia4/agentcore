@@ -339,6 +339,10 @@ def economics(
             (scope.agent_id and left.agent_id != scope.agent_id)
             or (scope.model and left.model != scope.model)
             or (scope.provider and left.provider != scope.provider)
+            or (
+                scope.currency
+                and (left.currency != scope.currency or right.currency != scope.currency)
+            )
         ):
             continue
         if not comparable(pair):

@@ -88,10 +88,50 @@ def test_tariff_estimate_keeps_decimal_and_currency_filter(catalog):
     response = client.get(ROOT + "/overview", params={"currency": "USD"})
     assert response.status_code == 200, response.text
     assert response.json()["data"]["money"]["by_currency"] == {"USD": {"estimated": "0.00540000"}}
+    for dimension in ("agent", "model"):
+        response = client.get(ROOT + f"/tokens/by-{dimension}", params={"currency": "USD"})
+        assert response.status_code == 200, response.text
+        [group] = response.json()["data"]["items"]
+        assert group["money"]["by_currency"] == {"USD": {"estimated": "0.00540000"}}
+        assert group["money_truncated"] is False
     assert (
         client.get(ROOT + "/overview", params={"currency": "EUR"}).json()["data"]["total_tokens"]
         is None
     )
+    second = enroll(client, "other-report-fixture", ["events:write"])
+    euro = {
+        **base,
+        "model": "synthetic-other-model",
+        "currency": "EUR",
+        "version": "synthetic-euro-v1",
+    }
+    assert (
+        client.post("/api/v1/admin/ai/prices", json=euro, headers=csrf(client)).status_code == 201
+    )
+    send(
+        client,
+        second,
+        {
+            "model_call_id": str(uuid4()),
+            "model": euro["model"],
+            "provider": "fixture",
+            "usage_source": "synthetic-test",
+            "usage_status": "actual",
+            "total_tokens": 500,
+            "input_tokens": 500,
+            "output_tokens": 0,
+            "cached_input_tokens": 0,
+            "cached_input_semantics": "included_in_input",
+        },
+    )
+    data = client.get(ROOT + "/overview").json()["data"]
+    assert data["total_tokens"] == 2000
+    assert data["money"]["by_currency"] == {
+        "EUR": {"estimated": "0.00100000"},
+        "USD": {"estimated": "0.00540000"},
+    }
+    first_project = client.get(ROOT + "/overview", params={"project": "report-fixture"})
+    assert first_project.json()["data"]["total_tokens"] == 1500
     body = {"build": 45000, "baseline_per_use": 8000, "agentcore_per_use": 2000, "uses": 30}
     assert client.post(ROOT + "/economics/simulation", json=body).status_code == 403
     assert (

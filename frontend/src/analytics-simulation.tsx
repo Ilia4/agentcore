@@ -365,7 +365,7 @@ export function PricingPanel({ search }: { search: string }) {
             </select>
           </label>
           <label>
-            Цена за токенов
+            Единица тарификации
             <select name="unit_tokens" defaultValue="1000000">
               <option value="1">1</option>
               <option value="1000">1 000</option>

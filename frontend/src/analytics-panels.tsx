@@ -154,6 +154,7 @@ export function Series({
   choose?: (key: string) => void;
 }) {
   const biggest = Math.max(1, ...rows.map((entry) => entry.total_tokens ?? 0));
+  const showMoney = rows.some((row) => Boolean(row.money?.known));
   return (
     <section className="pattern-card pattern-stack">
       <h2>{heading}</h2>
@@ -169,6 +170,7 @@ export function Series({
                 <th>Вход</th>
                 <th>Выход</th>
                 <th>Наблюдения</th>
+                {showMoney && <th>Стоимость</th>}
               </tr>
             </thead>
             <tbody>
@@ -204,6 +206,14 @@ export function Series({
                   <td>
                     {row.known_total_tokens} / {row.observations}
                   </td>
+                  {showMoney && (
+                    <td>
+                      <MoneyValues
+                        money={row.money}
+                        partial={row.money_truncated}
+                      />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

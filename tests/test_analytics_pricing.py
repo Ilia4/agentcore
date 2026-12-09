@@ -57,6 +57,7 @@ def test_decimal_price_keeps_subcategories_and_provenance_distinct():
     calculated = calculate_cost(fixture_usage(), [tariff])
     assert calculated.amount == Decimal("0.0054")
     assert calculated.tariff_id == tariff.id and calculated.status == "estimated"
+    assert calculate_cost(fixture_usage(), []).amount is None
     assert calculate_cost(fixture_usage(cached_input_tokens=None), [tariff]).amount is None
     assert calculate_cost(fixture_usage(synthetic=True), [tariff]).amount is None
     assert calculate_cost(fixture_usage(), [tariff, fixture_tariff(currency="EUR")]).amount is None
@@ -64,10 +65,12 @@ def test_decimal_price_keeps_subcategories_and_provenance_distinct():
         fixture_usage(cost_status="billed", cost_amount="0.0000", currency="RUB"), [tariff]
     )
     assert billed.amount == 0 and billed.currency == "RUB" and billed.status == "billed"
-    local = fixture_tariff(
-        billing_mode="local", source="synthetic-method", verified_at=datetime.now(UTC)
-    )
-    assert calculate_cost(fixture_usage(), [local]).status == "not_applicable"
+    for mode in ("local", "subscription"):
+        unmetered = fixture_tariff(
+            billing_mode=mode, source="synthetic-method", verified_at=datetime.now(UTC)
+        )
+        cost = calculate_cost(fixture_usage(), [unmetered])
+        assert cost.status == "not_applicable" and cost.amount is None
     extra = fixture_tariff(
         cache_write_rate=Decimal("4"), reasoning_rate=Decimal("3"), reasoning_semantics="additional"
     )
