@@ -37,6 +37,9 @@ export type ProposalAction =
 
 export type ApprovalDecision = {
   id: string;
+  proposal_id: string;
+  publication_id: string | null;
+  project_slug: string;
   actor_role: string;
   action: string;
   reason: string;
@@ -77,6 +80,25 @@ export function loadProposals(
   signal: AbortSignal,
 ): Promise<{ items: Approval[]; total: number }> {
   return request(`${base}?${query}`, { signal }).then((response) =>
+    response.json(),
+  );
+}
+
+export async function loadPendingApprovals(
+  signal: AbortSignal,
+): Promise<number> {
+  const result = await loadProposals(
+    new URLSearchParams({ status: "pending", limit: "1" }),
+    signal,
+  );
+  return result.total;
+}
+
+export function loadApprovalHistory(
+  query: URLSearchParams,
+  signal: AbortSignal,
+): Promise<{ items: ApprovalDecision[]; total: number }> {
+  return request(`${base}/history?${query}`, { signal }).then((response) =>
     response.json(),
   );
 }

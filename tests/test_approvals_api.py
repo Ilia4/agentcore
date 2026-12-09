@@ -116,10 +116,14 @@ def test_rejection_deferral_and_new_evidence(catalog):
     client, database = catalog
     source, agent = observed_proposal(client, database)
     [view] = proposals(client)["items"]
+    assert proposals(client, category="tables", q="median", min_tasks=3, sort="cost")["total"] == 1
+    assert proposals(client, priority="high")["total"] == 0
     assert act(client, view, "defer").status_code == 200
     assert proposals(client, status="pending")["total"] == 0
     assert act(client, detail(client, view), "restore").status_code == 200
     assert act(client, detail(client, view), "reject", reason="different_rules").status_code == 200
+    history = client.get(API + "/history", params={"limit": 1}).json()
+    assert history["total"] == 3 and history["items"][0]["action"] == "reject"
     analyze(client, database, project=PROJECT, refresh=True)
     assert proposals(client, status="pending")["total"] == 0
     observation(client, agent, source, uuid4())

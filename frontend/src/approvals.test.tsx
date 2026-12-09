@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ProposalDetail } from "./approval-proposal";
+import { ApprovalsBadge, ApprovalsPage } from "./approvals";
 import type { Approval } from "./approvals-api";
 
 const sample: Approval = {
@@ -98,4 +99,31 @@ it("requires a reload after a conflict and displays missing forecasts without ze
   await screen.findByRole("alert");
   fireEvent.click(screen.getByRole("button", { name: "Обновить карточку" }));
   expect(reload).toHaveBeenCalledOnce();
+});
+
+it("shows a real queue count and recovers from a list error", async () => {
+  let unavailable = true;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path.includes("limit=1&") || path.endsWith("limit=1")) {
+        return Response.json({ items: [sample], total: 3 });
+      }
+      return unavailable
+        ? Response.json({}, { status: 503 })
+        : Response.json({ items: [], total: 0 });
+    }),
+  );
+  render(
+    <>
+      <ApprovalsBadge />
+      <ApprovalsPage actorRole="admin" changed={vi.fn()} />
+    </>,
+  );
+  expect(screen.getByText("Загружаем очередь…")).toBeTruthy();
+  await screen.findByText("3");
+  await screen.findByRole("alert");
+  unavailable = false;
+  fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
+  await screen.findByText("В этой очереди пока нет записей.");
 });

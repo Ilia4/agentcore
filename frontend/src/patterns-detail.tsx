@@ -251,6 +251,11 @@ function CandidatePanel({ candidate }: { candidate: Candidate | null }) {
         Версия доказательств {candidate.evidence_version} · Подтверждённые
         задачи {candidate.task_count}
       </p>
+      {candidate.status !== "existing_tool" && (
+        <a href={`#approvals?candidate=${encodeURIComponent(candidate.id)}`}>
+          Открыть в Approvals
+        </a>
+      )}
       {proposal && (
         <>
           <div>

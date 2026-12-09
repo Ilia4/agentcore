@@ -91,7 +91,10 @@ def view_proposal(
     status = decision
     if decision == "rejected" and evidence_status == "changed":
         status = "pending"
-    if status == "pending" and evidence_status == "stale":
+    if status == "pending" and (
+        evidence_status == "stale"
+        or (candidate is not None and candidate.status == "existing_tool")
+    ):
         status = "stale"
     request = (
         db.scalar(select(BuildRequest).where(BuildRequest.proposal_id == identity))

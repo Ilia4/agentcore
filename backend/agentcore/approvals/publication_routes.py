@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
+from pydantic import AwareDatetime
 from sqlalchemy import func, select
 
 from agentcore.api.errors import ApiError
@@ -39,6 +40,7 @@ def list_publications(
     db: DbSession,
     request: Request,
     project: Annotated[str | None, Query(max_length=64)] = None,
+    since: AwareDatetime | None = None,
     status: Literal["pending", "rejected", "revision_requested", "published"] | None = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
@@ -46,6 +48,8 @@ def list_publications(
     query = scoped_publications(actor.user.id)
     if project:
         query = query.where(ApprovalProposal.project_slug == project)
+    if since is not None:
+        query = query.where(PublicationReview.created_at >= since)
     if status:
         query = query.where(PublicationReview.status == status)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0

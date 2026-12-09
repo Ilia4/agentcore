@@ -1,11 +1,16 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import AwareDatetime
+from sqlalchemy import func, select
 
 from agentcore.api.errors import ApiError
+from agentcore.approvals.filters import ApprovalFilters
+from agentcore.approvals.models import ApprovalDecision
 from agentcore.approvals.proposals import decide_proposal, proposal_ids, view_proposal
 from agentcore.approvals.schemas import (
+    DecisionPage,
     DecisionView,
     ProposalDecisionInput,
     ProposalPage,
@@ -29,6 +34,7 @@ def list_approvals(
     actor: Authenticated,
     db: DbSession,
     request: Request,
+    filters: Annotated[ApprovalFilters, Depends()],
     stage: Literal["proposal"] = "proposal",
     project: Annotated[str | None, Query(max_length=64)] = None,
     status: Literal[
@@ -50,10 +56,41 @@ def list_approvals(
             continue
         if status is not None and view.status != status:
             continue
-        if offset <= total < offset + limit:
+        if not filters.matches(db, view):
+            continue
+        if filters.sort != "newest" or offset <= total < offset + limit:
             items.append(view)
         total += 1
+    if filters.sort != "newest":
+        items.sort(key=filters.sort_key)
+        items = items[offset : offset + limit]
     return ProposalPage(items=items, total=total)
+
+
+@router.get("/history")
+def approval_history(
+    actor: Authenticated,
+    db: DbSession,
+    project: Annotated[str | None, Query(max_length=64)] = None,
+    since: AwareDatetime | None = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+    offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
+) -> DecisionPage:
+    query = select(ApprovalDecision).where(ApprovalDecision.owner_id == actor.user.id)
+    if project:
+        query = query.where(ApprovalDecision.project_slug == project)
+    if since is not None:
+        query = query.where(ApprovalDecision.created_at >= since)
+    total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = db.scalars(
+        query.order_by(
+            ApprovalDecision.created_at.desc(),
+            ApprovalDecision.id,
+        )
+        .limit(limit)
+        .offset(offset)
+    )
+    return DecisionPage(total=total, items=[DecisionView.model_validate(row) for row in rows])
 
 
 @router.get("/{approval_id}")

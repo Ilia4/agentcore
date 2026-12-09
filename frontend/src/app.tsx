@@ -9,6 +9,7 @@ import {
   signInError,
   signOut,
 } from "./api";
+import { ApprovalsBadge, ApprovalsPage } from "./approvals";
 import { ConnectAgentPage } from "./connect-agent";
 import { PatternsPage } from "./patterns";
 import { PlaygroundPage } from "./playground";
@@ -266,6 +267,7 @@ const sections = [
   ["#scripts", "Scripts"],
   ["#skills", "Skills"],
   ["#patterns", "Patterns"],
+  ["#approvals", "Approvals"],
   ["#playground", "Playground"],
   ["#connect-agent", "Connect Agent"],
 ] as const;
@@ -286,6 +288,7 @@ export function App() {
   } = useRemote(session);
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
+  const [approvalsVersion, setApprovalsVersion] = useState(0);
 
   useEffect(() => {
     const changePage = () => setHash(currentHash());
@@ -363,6 +366,9 @@ export function App() {
               >
                 <span className="nav-icon" />
                 {label}
+                {hash === "#approvals" && (
+                  <ApprovalsBadge key={approvalsVersion} />
+                )}
               </a>
             ))}
         </nav>
@@ -395,6 +401,16 @@ export function App() {
         <ScriptsPage />
       ) : section === "#patterns" ? (
         <PatternsPage actorRole={identity.value.role} />
+      ) : section === "#approvals" ? (
+        <ApprovalsPage
+          key={hash}
+          actorRole={identity.value.role}
+          candidateId={
+            new URLSearchParams(hash.split("?")[1]).get("candidate") ??
+            undefined
+          }
+          changed={() => setApprovalsVersion((value) => value + 1)}
+        />
       ) : section === "#playground" ? (
         <PlaygroundPage
           key={hash}

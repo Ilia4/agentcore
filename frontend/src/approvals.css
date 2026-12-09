@@ -16,10 +16,6 @@
   overflow-wrap: anywhere;
 }
 
-.approval-detail .pattern-tabs [aria-pressed="true"] {
-  border-color: var(--accent);
-}
-
 .approval-fields {
   min-width: 0;
   display: grid;
@@ -44,4 +40,35 @@
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
+}
+
+.approval-badge {
+  margin-left: auto;
+  min-width: 1.65rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+.approval-tabs,
+.approval-filters {
+  margin-bottom: 1rem;
+}
+
+.approvals .pattern-tabs [aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 650;
+}
+
+.approval-filters > :not(:first-child) {
+  margin-top: 0.8rem;
+}
+
+.approval-pagination {
+  margin-top: 1rem;
 }

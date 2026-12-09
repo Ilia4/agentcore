@@ -110,6 +110,11 @@ class ProposalPage(BaseModel):
     total: int
 
 
+class DecisionPage(BaseModel):
+    items: list[DecisionView]
+    total: int
+
+
 class PublicationDecisionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
