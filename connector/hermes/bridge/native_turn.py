@@ -45,8 +45,15 @@ def run() -> dict:
     try:
         if agent.tools:
             raise ValueError("Runtime exposed tools in the restricted profile")
+        system_prompt = payload.pop("system_prompt", None)
+        if system_prompt is not None and (
+            not isinstance(system_prompt, str) or len(system_prompt) > 16_000
+        ):
+            raise ValueError("Invalid system prompt contract")
         result = agent.run_conversation(
-            json.dumps(payload, ensure_ascii=False), conversation_history=[]
+            json.dumps(payload, ensure_ascii=False),
+            system_message=system_prompt,
+            conversation_history=[],
         )
         output = result.get("final_response")
         if not isinstance(output, str) or len(output.encode("utf-8")) > 192 * 1024:
