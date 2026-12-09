@@ -101,6 +101,7 @@ jobs:
           scripts/production-compose.sh config --quiet
           scripts/production-compose.sh up --build --wait --wait-timeout 120
       - run: scripts/check-production-compose.sh
+      - run: sh scripts/check-ip-pilot.sh
       - name: Save tested release images
         run: |
           mkdir -p release
@@ -116,5 +117,5 @@ jobs:
           if-no-files-found: error
       - run: scripts/production-compose.sh ps --all
         if: always()
-      - run: scripts/production-compose.sh down --volumes
+      - run: scripts/production-compose.sh down --volumes --remove-orphans
         if: always()

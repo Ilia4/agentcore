@@ -1,0 +1,45 @@
+#!/bin/sh
+# Run against the disposable production Compose project in CI.
+set -eu
+script_dir=$(dirname -- "$0")
+compose="$script_dir/production-compose.sh"
+
+AGENTCORE_PILOT_DIR=$(mktemp -d)
+export AGENTCORE_PILOT_DIR
+mkdir -- "$AGENTCORE_PILOT_DIR/tls"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=AgentCore synthetic test' \
+    -addext 'subjectAltName=IP:127.0.0.1' \
+    -keyout "$AGENTCORE_PILOT_DIR/tls/server.key" \
+    -out "$AGENTCORE_PILOT_DIR/tls/server.crt" 2>/dev/null
+python3 "$script_dir/render-ip-pilot.py" 192.0.2.1 "$AGENTCORE_PILOT_DIR/agentcore.conf"
+"$compose" up -d --no-deps ip-edge
+endpoint='https://127.0.0.1:18443'
+cert="$AGENTCORE_PILOT_DIR/tls/server.crt"
+deny=$(curl --cacert "$cert" --silent --show-error --retry 5 --retry-connrefused \
+    --header 'X-Forwarded-For: 192.0.2.1' --output /dev/null --write-out '%{http_code}' \
+    "$endpoint/")
+test "$deny" = 403
+
+gateway=$(docker network inspect agentcore-production_default \
+    --format '{{(index .IPAM.Config 0).Gateway}}')
+python3 "$script_dir/render-ip-pilot.py" "$gateway" "$AGENTCORE_PILOT_DIR/agentcore.conf"
+"$compose" restart ip-edge
+edge=$("$compose" ps -q ip-edge)
+edge_ip=$(docker inspect "$edge" \
+    --format '{{(index .NetworkSettings.Networks "agentcore-production_default").IPAddress}}')
+trusted_curl() {
+    curl --cacert "$cert" --interface "$gateway" \
+        --connect-to "127.0.0.1:18443:$edge_ip:8443" "$@"
+}
+trusted_curl --fail --silent --show-error --retry 5 --retry-connrefused \
+    "$endpoint/" | grep -q '<title>AgentCore</title>'
+trusted_curl --silent --show-error --dump-header "$AGENTCORE_PILOT_DIR/headers" \
+    --output /dev/null "$endpoint/"
+grep -iq '^content-security-policy: ' "$AGENTCORE_PILOT_DIR/headers"
+code=$(trusted_curl --silent --show-error --output /dev/null \
+    --write-out '%{http_code}' "$endpoint/api/v1/auth/session")
+test "$code" = 401
+code=$(trusted_curl --silent --show-error --output /dev/null \
+    --write-out '%{http_code}' "$endpoint/openapi.json")
+test "$code" = 404
+"$compose" stop ip-edge

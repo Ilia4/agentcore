@@ -1,0 +1,29 @@
+services:
+  ip-edge:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:${AGENTCORE_PILOT_PORT:-18443}:8443"
+    volumes:
+      - type: bind
+        source: ${AGENTCORE_PILOT_DIR:?Set AGENTCORE_PILOT_DIR}/agentcore.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AGENTCORE_PILOT_DIR:?Set AGENTCORE_PILOT_DIR}/tls
+        target: /etc/agentcore/tls
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      ui:
+        condition: service_healthy
+    mem_limit: 64m
+    cpus: 0.2
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
