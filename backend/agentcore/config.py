@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     database_url: SecretStr | None = None
     session_lifetime_seconds: int = Field(default=28800, ge=300, le=86400)
+    registration_mode: Literal["closed", "approval_required", "invite_only"] = "closed"
     artifacts_dir: Path = Path("artifacts")
     artifact_max_bytes: int = Field(default=8 * 1024 * 1024, ge=1, le=64 * 1024 * 1024)
     artifact_retention_hours: int = Field(default=336, ge=1, le=8760)

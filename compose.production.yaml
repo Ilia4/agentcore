@@ -6,6 +6,7 @@ x-production-env: &production-env
   AGENTCORE_EXECUTION_MODE: disabled
   AGENTCORE_REGISTRY_FIXTURE_MODE: "false"
   AGENTCORE_AI_SYNTHETIC_MODE: "false"
+  AGENTCORE_REGISTRATION_MODE: ${AGENTCORE_REGISTRATION_MODE:-closed}
 
 x-running: &running
   restart: unless-stopped

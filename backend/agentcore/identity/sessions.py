@@ -38,7 +38,7 @@ def authenticated(request: Request, db: DbSession) -> Principal:
         session is None
         or session.expires_at <= datetime.now(UTC)
         or user is None
-        or not user.is_active
+        or not user.can_sign_in
     ):
         raise ApiError(401, "unauthenticated", "Sign in to continue.")
     return Principal(user, session)

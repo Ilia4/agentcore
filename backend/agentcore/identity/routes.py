@@ -9,10 +9,10 @@ from sqlalchemy import delete, select
 from agentcore.api.errors import ApiError
 from agentcore.config import Settings
 from agentcore.db.dependencies import DbSession
+from agentcore.identity.accounts import public_mutation, username_limit
 from agentcore.identity.models import UiSession, User
 from agentcore.identity.passwords import USERNAME_PATTERN, password_hasher, verify_password
 from agentcore.identity.sessions import (
-    CLIENT_HEADER,
     CSRF_COOKIE,
     SESSION_COOKIE,
     Authenticated,
@@ -40,11 +40,11 @@ def _profile(user: User) -> Profile:
 
 @router.post("/session")
 def login(credentials: Credentials, request: Request, response: Response, db: DbSession) -> Profile:
-    if request.headers.get(CLIENT_HEADER) != "1":
-        raise ApiError(403, "invalid_csrf", "Sign-in requires the AgentCore request header.")
-    user = db.scalar(select(User).where(User.username == credentials.username))
+    public_mutation(request, db, "login", 30)
+    username_limit(db, credentials.username)
+    user = db.scalar(select(User).where(User.username == credentials.username).with_for_update())
     if not verify_password(user.password_hash if user else None, credentials.password) or (
-        user is None or not user.is_active
+        user is None or not user.can_sign_in
     ):
         raise ApiError(401, "invalid_credentials", "Username or password is invalid.")
 
@@ -53,6 +53,7 @@ def login(credentials: Credentials, request: Request, response: Response, db: Db
     settings: Settings = request.app.state.settings
     lifetime = settings.session_lifetime_seconds
     now = datetime.now(UTC)
+    user.last_login_at = now
     db.execute(delete(UiSession).where(UiSession.user_id == user.id, UiSession.expires_at <= now))
     if old_digest := digest_token(request.cookies.get(SESSION_COOKIE)):
         db.execute(delete(UiSession).where(UiSession.token_hash == old_digest))

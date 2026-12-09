@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { PasswordForm, RegistrationForm } from "./access";
 import { AiAgentsPage } from "./ai-agents";
 import { AnalyticsPage } from "./analytics";
 import { analyticsLink } from "./analytics-api";
@@ -70,6 +71,8 @@ function Frame({
 function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
+  const [mode, setMode] = useState<"login" | "register" | "recover">("login");
+  const [visible, setVisible] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -90,6 +93,9 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
     }
   }
 
+  if (mode === "register")
+    return <RegistrationForm back={() => setMode("login")} />;
+  if (mode === "recover") return <PasswordForm back={() => setMode("login")} />;
   return (
     <section className="login-card">
       <h1>Вход в AgentCore</h1>
@@ -108,12 +114,20 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
           Пароль
           <input
             name="password"
-            type="password"
+            type={visible ? "text" : "password"}
             autoComplete="current-password"
             required
             maxLength={256}
           />
         </label>
+        <button
+          className="button"
+          type="button"
+          aria-pressed={visible}
+          onClick={() => setVisible(!visible)}
+        >
+          {visible ? "Скрыть пароль" : "Показать пароль"}
+        </button>
         {error && (
           <p className="feedback error" role="alert">
             {error}
@@ -123,6 +137,20 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
           {pending ? "Выполняется вход…" : "Войти"}
         </button>
       </form>
+      <button
+        className="button"
+        type="button"
+        onClick={() => setMode("register")}
+      >
+        Зарегистрироваться
+      </button>
+      <button
+        className="button"
+        type="button"
+        onClick={() => setMode("recover")}
+      >
+        Восстановить доступ
+      </button>
     </section>
   );
 }
@@ -293,6 +321,7 @@ const sections = [
   ["#ai-agents", "AI Agents"],
   ["#playground", "Playground"],
   ["#connect-agent", "Connect Agent"],
+  ["#account", "Личный кабинет"],
 ] as const;
 
 function currentHash() {
@@ -462,6 +491,16 @@ export function App() {
           query={hash.split("?")[1]}
           actorRole={identity.value.role}
         />
+      ) : section === "#account" ? (
+        <main className="dashboard">
+          <PasswordForm
+            signedIn
+            back={() => {
+              location.hash = "";
+              setIdentity({ kind: "ready", value: null });
+            }}
+          />
+        </main>
       ) : (
         <StatusPage isAdmin={identity.value.role === "admin"} />
       )}

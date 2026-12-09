@@ -21,7 +21,12 @@ def bootstrap_admin(database: Database, username: str, password: str) -> None:
         db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": BOOTSTRAP_LOCK})
         if db.scalar(select(User.id).where(User.role_name == "admin").limit(1)) is not None:
             raise ValueError("An administrator already exists.")
-        admin = User(username=username, password_hash=password_hash, role_name="admin")
+        admin = User(
+            username=username,
+            password_hash=password_hash,
+            role_name="admin",
+            is_platform_owner=True,
+        )
         db.add(admin)
         db.flush()
         db.add(AuditLog(actor_id=admin.id, action="identity.admin_bootstrapped"))

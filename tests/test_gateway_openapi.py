@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 from scripts.export_openapi import (
+    D01_PREFIXES,
     M09_PREFIXES,
     M10_PREFIXES,
     M11_PREFIXES,
@@ -24,7 +25,9 @@ def test_checked_in_openapi_matches_gateway_contract() -> None:
     assert patterns["paths"] == {
         path: methods
         for path, methods in generated["paths"].items()
-        if not path.startswith(("/api/v1/approvals", *M09_PREFIXES, *M10_PREFIXES, *M11_PREFIXES))
+        if not path.startswith(
+            ("/api/v1/approvals", *M09_PREFIXES, *M10_PREFIXES, *M11_PREFIXES, *D01_PREFIXES)
+        )
     }
     for name, definition in patterns["components"]["schemas"].items():
         assert definition == generated["components"]["schemas"][name]
@@ -36,6 +39,8 @@ def test_checked_in_openapi_matches_gateway_contract() -> None:
     assert testing == select_contract(generated, M10_PREFIXES)
     analytics = json.loads((root / "docs" / "openapi-m11.json").read_text(encoding="utf-8"))
     assert analytics == select_contract(generated, M11_PREFIXES)
+    access = json.loads((root / "docs" / "openapi-d01.json").read_text(encoding="utf-8"))
+    assert access == select_contract(generated, D01_PREFIXES)
     registry = json.loads((root / "docs" / "openapi-m04.json").read_text(encoding="utf-8"))
     assert registry["paths"].keys() <= generated["paths"].keys()
     current = json.loads((root / "docs" / "openapi-m03.json").read_text(encoding="utf-8"))

@@ -113,6 +113,9 @@ export async function signOut(): Promise<void> {
 }
 
 export function signInError(error: unknown): string {
+  if (error instanceof ApiError && error.status === 429) {
+    return "Слишком много попыток. Повторите через минуту.";
+  }
   if (error instanceof ApiError && [401, 422].includes(error.status)) {
     return "Проверьте имя пользователя и пароль.";
   }
