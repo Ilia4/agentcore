@@ -11,6 +11,15 @@
             "pattern": "^[a-f0-9]{64}$",
             "title": "Expected Suite Digest",
             "type": "string"
+          },
+          "visibility": {
+            "default": "control",
+            "enum": [
+              "control",
+              "diagnostic"
+            ],
+            "title": "Visibility",
+            "type": "string"
           }
         },
         "required": [

@@ -34,6 +34,7 @@ from agentcore.static_analysis.service import (
     analyze_draft,
     static_summary,
 )
+from agentcore.testing.regression import include_regressions
 from agentcore.testing.storage import store_suite
 from agentcore.testing.tester import collect_suite, reviewed_manifest, tester_payload
 
@@ -52,6 +53,7 @@ BUILD_STATES = {
     "revision": "building",
     "reviewing": "reviewing",
     "awaiting_testing": "awaiting_testing",
+    "tests_failed": "awaiting_testing",
     "requires_reconsideration": "revision_requested",
     "needs_revision": "revision_requested",
     "failed": "failed",
@@ -393,7 +395,9 @@ def handle_result(
             return
         request, accepted = handoff
         transition(db, run, "validating_tests")
-        suite = collect_suite(db, job, accepted, request)
+        suite = include_regressions(
+            db, request, accepted, collect_suite(db, job, accepted, request)
+        )
         request.proposed_suite = suite.model_dump(mode="json")
         store_suite(db, request, suite)
         transition(db, run, "awaiting_oracle_confirmation")
@@ -507,7 +511,12 @@ def drive(db: Session, run: PipelineRun, settings: Settings) -> bool:
             with db.begin_nested():
                 handle_result(db, run, job, accepted, settings)
         except ApiError as exc:
-            transition(db, run, "failed", exc.code)
+            state = (
+                "requires_reconsideration"
+                if exc.code == "regression_contract_conflict"
+                else "failed"
+            )
+            transition(db, run, state, exc.code)
         job.result = None
         run.active_job_id = None
         if run.status in TERMINAL or run.status == "awaiting_oracle_confirmation":

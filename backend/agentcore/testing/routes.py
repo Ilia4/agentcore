@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
@@ -85,6 +85,7 @@ class ConfirmOracle(WireModel):
 class AddCase(WireModel):
     expected_suite_digest: Digest
     case: ProposedCase
+    visibility: Literal["control", "diagnostic"] = "control"
 
 
 class QueueRun(WireModel):
@@ -253,6 +254,7 @@ def add_case(
         {
             **body.case.model_dump(mode="json"),
             "source": "human",
+            "visibility": body.visibility,
             "suite_id": suite.suite_id,
             "tool_version": suite.tool_version,
             "package_digest": suite.package_digest,

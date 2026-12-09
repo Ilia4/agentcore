@@ -32,6 +32,7 @@ PIPELINE_STATES = (
     "validating_tests",
     "awaiting_oracle_confirmation",
     "waiting_for_sandbox",
+    "tests_failed",
     "needs_revision",
     "requires_reconsideration",
     "failed",
@@ -105,10 +106,11 @@ class PipelineStage(Base):
 
 class TesterRequest(Base):
     __tablename__ = "ai_tester_requests"
+    __table_args__ = (UniqueConstraint("pipeline_id", "artifact_id"),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     pipeline_id: Mapped[UUID] = mapped_column(
-        ForeignKey("ai_pipeline_runs.id", ondelete="RESTRICT"), unique=True
+        ForeignKey("ai_pipeline_runs.id", ondelete="RESTRICT")
     )
     artifact_id: Mapped[UUID] = mapped_column(
         ForeignKey("ai_build_packages.id", ondelete="RESTRICT")

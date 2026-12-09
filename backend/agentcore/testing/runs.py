@@ -13,11 +13,12 @@ from agentcore.jobs.models import Job
 from agentcore.jobs.queue import Lease, Outcome, enqueue, finish, still_owned
 from agentcore.patterns.grouping import lock_scope
 from agentcore.pipeline.models import PipelineRun, TesterRequest
-from agentcore.pipeline.service import tester_input, transition
+from agentcore.pipeline.service import revision, schedule_tick, tester_input, transition
 from agentcore.registry.lifecycle import checked_package
 from agentcore.registry.models import SkillVersion
 from agentcore.testing.harness import HARNESS_VERSION, CaseResult, run_suite
 from agentcore.testing.models import RunRecord, SuiteRecord
+from agentcore.testing.regression import revision_feedback
 from agentcore.testing.sandbox import unavailable_reason
 from agentcore.testing.specification import TestSuite
 from agentcore.testing.storage import (
@@ -26,6 +27,7 @@ from agentcore.testing.storage import (
     latest_suite,
     load_suite,
     oracle_valid,
+    report_digest,
 )
 
 JOB_KIND = "testing.run"
@@ -209,3 +211,47 @@ def synchronize_runs(db: Session) -> None:
             "test_lease_lost",
             datetime.now(UTC),
         )
+
+
+def revise_after_failure(
+    db: Session,
+    run: RunRecord,
+    record: SuiteRecord,
+    request: TesterRequest,
+    pipeline: PipelineRun,
+    results: list[CaseResult],
+    settings: Settings,
+) -> bool:
+    suite = current_suite(db, record, request, pipeline, settings)
+    if (
+        run.status != "failed"
+        or run.verification_id is None
+        or run.environment is None
+        or run.report_digest != report_digest(run, results)
+        or any(
+            result.status
+            in {
+                "infrastructure_error",
+                "sandbox_unavailable",
+                "cancelled",
+                "timeout",
+                "resource_limit",
+            }
+            for result in results
+        )
+        or any(not oracle_valid(db, record, case) for case in suite.cases if case.mandatory)
+    ):
+        return False
+    feedback = revision_feedback(suite, results)
+    if not feedback:
+        return False
+    transition(db, pipeline, "tests_failed", "mandatory_test_failed")
+    if pipeline.deadline <= datetime.now(UTC):
+        transition(db, pipeline, "needs_revision", "deadline_exceeded")
+        return False
+    pipeline.feedback = feedback
+    revision(db, pipeline, "mandatory_test_failed")
+    if pipeline.status == "revision":
+        schedule_tick(db, pipeline, "test-revision-" + str(run.id))
+        return True
+    return False
