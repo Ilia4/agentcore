@@ -1,5 +1,18 @@
 import { type FormEvent, useCallback, useState } from "react";
 import { ApiError, csrfToken, request } from "./api";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Input,
+  PageHeader,
+  Pagination,
+  Select,
+  Skeleton,
+  Table,
+  Toast,
+} from "./ui";
 import { useRemote } from "./use-remote";
 
 const ROOT = "/api/v1/admin/access";
@@ -154,23 +167,26 @@ export function UsersAccess({
 
   return (
     <main className="content pattern-stack">
-      <header>
-        <h1>Users &amp; Access</h1>
-      </header>
-      <section className="pattern-card pattern-stack">
+      <PageHeader title="Users & Access" />
+      <Card className="pattern-stack">
         <h2>Регистрация</h2>
         <form className="analytics-form" onSubmit={applyMode}>
-          <label>
+          <label htmlFor="registration-mode">
             Режим
-            <select name="mode" defaultValue={config.mode} key={config.mode}>
+            <Select
+              id="registration-mode"
+              name="mode"
+              defaultValue={config.mode}
+              key={config.mode}
+            >
               <option value="closed">Закрыта</option>
               <option value="approval_required">С подтверждением</option>
               <option value="invite_only">Только по приглашению</option>
-            </select>
+            </Select>
           </label>
-          <button type="submit" className="button primary" disabled={pending}>
+          <Button type="submit" variant="primary" disabled={pending}>
             Сохранить
-          </button>
+          </Button>
         </form>
         <button
           type="button"
@@ -181,24 +197,30 @@ export function UsersAccess({
           Создать приглашение
         </button>
         {token && (
-          <label>
+          <label htmlFor="registration-code">
             Одноразовый код до {date(token.expires_at)}
-            <input readOnly value={token.token} autoComplete="off" />
+            <Input
+              id="registration-code"
+              readOnly
+              value={token.token}
+              autoComplete="off"
+            />
           </label>
         )}
-        {notice && <p role="status">{notice}</p>}
+        {notice && <Toast>{notice}</Toast>}
         {failure && (
-          <p role="alert" className="feedback error">
+          <Toast error>
             Действие не выполнено. Обновите список и повторите.
-          </p>
+          </Toast>
         )}
-      </section>
-      <section className="pattern-card pattern-stack">
+      </Card>
+      <Card className="pattern-stack">
         <header className="pattern-section-header">
           <h2>Пользователи</h2>
-          <label>
+          <label htmlFor="user-filter-status">
             Статус
-            <select
+            <Select
+              id="user-filter-status"
               value={filter}
               onChange={(event) => {
                 setFilter(event.target.value as "all" | Status);
@@ -212,7 +234,7 @@ export function UsersAccess({
                   {value}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         </header>
         {displayIdentity && (
@@ -225,7 +247,7 @@ export function UsersAccess({
           </button>
         )}
         {state.kind === "loading" && (
-          <p role="status">Загружаем пользователей…</p>
+          <Skeleton label="Загружаем пользователей…" />
         )}
         {state.kind === "error" && (
           <p role="alert">
@@ -237,210 +259,206 @@ export function UsersAccess({
         )}
         {state.kind === "ready" &&
           (state.value.items.length === 0 ? (
-            <p>Пользователей с выбранным статусом нет.</p>
+            <EmptyState>Пользователей с выбранным статусом нет.</EmptyState>
           ) : (
-            <div className="pipeline-table-wrap">
-              <table className="pipeline-table">
-                <thead>
-                  <tr>
-                    <th>Аккаунт</th>
-                    <th>Роль и статус</th>
-                    <th>Даты</th>
-                    <th>Сессии и проекты</th>
-                    <th>Действия</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {state.value.items.map((user) => {
-                    const path = `/users/${user.id}`;
-                    return (
-                      <tr key={user.id}>
-                        <td>
-                          <strong>{user.display_name ?? user.username}</strong>
-                          <p>{user.username}</p>
-                          {user.registration_comment && (
-                            <p>{user.registration_comment}</p>
-                          )}
-                        </td>
-                        <td>
-                          {user.is_platform_owner
-                            ? "Владелец платформы"
-                            : roles[user.role_name]}
-                          <p>{statuses[user.status]}</p>
-                        </td>
-                        <td>
-                          Регистрация {date(user.created_at)}
-                          <p>Решение {date(user.reviewed_at)}</p>
-                          <p>Вход {date(user.last_login_at)}</p>
-                        </td>
-                        <td>
-                          {user.active_sessions} сессий
-                          <p>{user.projects.join(", ") || "Проектов нет"}</p>
-                        </td>
-                        <td>
-                          <div className="pattern-stack">
-                            {user.status === "pending" && (
-                              <>
-                                <button
-                                  type="button"
-                                  className="button primary"
-                                  disabled={pending}
-                                  onClick={() =>
-                                    perform(
+            <Table>
+              <thead>
+                <tr>
+                  <th>Аккаунт</th>
+                  <th>Роль и статус</th>
+                  <th>Даты</th>
+                  <th>Сессии и проекты</th>
+                  <th>Действия</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.value.items.map((user) => {
+                  const path = `/users/${user.id}`;
+                  return (
+                    <tr key={user.id}>
+                      <td>
+                        <strong>{user.display_name ?? user.username}</strong>
+                        <p>{user.username}</p>
+                        {user.registration_comment && (
+                          <p>{user.registration_comment}</p>
+                        )}
+                      </td>
+                      <td>
+                        {user.is_platform_owner
+                          ? "Владелец платформы"
+                          : roles[user.role_name]}
+                        <p>
+                          <Badge
+                            tone={
+                              user.status === "active"
+                                ? "positive"
+                                : user.status === "pending"
+                                  ? "attention"
+                                  : "neutral"
+                            }
+                          >
+                            {statuses[user.status]}
+                          </Badge>
+                        </p>
+                      </td>
+                      <td>
+                        Регистрация {date(user.created_at)}
+                        <p>Решение {date(user.reviewed_at)}</p>
+                        <p>Вход {date(user.last_login_at)}</p>
+                      </td>
+                      <td>
+                        {user.active_sessions} сессий
+                        <p>{user.projects.join(", ") || "Проектов нет"}</p>
+                      </td>
+                      <td>
+                        <div className="pattern-stack">
+                          {user.status === "pending" && (
+                            <>
+                              <button
+                                type="button"
+                                className="button primary"
+                                disabled={pending}
+                                onClick={() =>
+                                  perform(
+                                    `/registrations/${user.id}/decision`,
+                                    "POST",
+                                    { status: "active" },
+                                  )
+                                }
+                              >
+                                Одобрить
+                              </button>
+                              <button
+                                type="button"
+                                className="button"
+                                disabled={pending}
+                                onClick={() => {
+                                  if (window.confirm("Отклонить заявку?"))
+                                    void perform(
                                       `/registrations/${user.id}/decision`,
                                       "POST",
-                                      { status: "active" },
-                                    )
-                                  }
-                                >
-                                  Одобрить
-                                </button>
-                                <button
-                                  type="button"
-                                  className="button"
-                                  disabled={pending}
-                                  onClick={() => {
-                                    if (window.confirm("Отклонить заявку?"))
-                                      void perform(
-                                        `/registrations/${user.id}/decision`,
-                                        "POST",
-                                        { status: "rejected" },
-                                      );
-                                  }}
-                                >
-                                  Отклонить
-                                </button>
-                              </>
-                            )}
-                            {!user.is_platform_owner &&
-                              ["active", "suspended"].includes(user.status) && (
-                                <>
-                                  <label>
-                                    Изменить роль
-                                    <select
-                                      value={user.role_name}
-                                      disabled={pending}
-                                      onChange={(event) => {
-                                        const role = event.target.value;
-                                        if (
-                                          window.confirm(
-                                            "Изменить роль и завершить сессии аккаунта?",
-                                          )
-                                        )
-                                          void perform(path, "PATCH", { role });
-                                      }}
-                                    >
-                                      {Object.entries(roles).map(
-                                        ([role, caption]) => (
-                                          <option key={role} value={role}>
-                                            {caption}
-                                          </option>
-                                        ),
-                                      )}
-                                    </select>
-                                  </label>
-                                  <button
-                                    type="button"
-                                    className="button"
+                                      { status: "rejected" },
+                                    );
+                                }}
+                              >
+                                Отклонить
+                              </button>
+                            </>
+                          )}
+                          {!user.is_platform_owner &&
+                            ["active", "suspended"].includes(user.status) && (
+                              <>
+                                <label>
+                                  Изменить роль
+                                  <select
+                                    value={user.role_name}
                                     disabled={pending}
-                                    onClick={() => {
-                                      const next =
-                                        user.status === "active"
-                                          ? "suspended"
-                                          : "active";
+                                    onChange={(event) => {
+                                      const role = event.target.value;
                                       if (
                                         window.confirm(
-                                          next === "active"
-                                            ? "Восстановить доступ?"
-                                            : "Приостановить доступ и завершить сессии?",
+                                          "Изменить роль и завершить сессии аккаунта?",
                                         )
                                       )
-                                        void perform(path, "PATCH", {
-                                          status: next,
-                                        });
+                                        void perform(path, "PATCH", { role });
                                     }}
                                   >
-                                    {user.status === "active"
-                                      ? "Приостановить доступ"
-                                      : "Восстановить доступ"}
-                                  </button>
-                                </>
-                              )}
-                            {user.status === "active" && (
-                              <>
+                                    {Object.entries(roles).map(
+                                      ([role, caption]) => (
+                                        <option key={role} value={role}>
+                                          {caption}
+                                        </option>
+                                      ),
+                                    )}
+                                  </select>
+                                </label>
                                 <button
                                   type="button"
                                   className="button"
                                   disabled={pending}
                                   onClick={() => {
+                                    const next =
+                                      user.status === "active"
+                                        ? "suspended"
+                                        : "active";
                                     if (
                                       window.confirm(
-                                        "Завершить все сессии аккаунта?",
+                                        next === "active"
+                                          ? "Восстановить доступ?"
+                                          : "Приостановить доступ и завершить сессии?",
                                       )
                                     )
-                                      void perform(
-                                        `${path}/revoke-sessions`,
-                                        "POST",
-                                      );
+                                      void perform(path, "PATCH", {
+                                        status: next,
+                                      });
                                   }}
                                 >
-                                  Отозвать сессии
-                                </button>
-                                <button
-                                  type="button"
-                                  className="button"
-                                  disabled={pending}
-                                  onClick={() =>
-                                    perform(
-                                      `${path}/password-reset`,
-                                      "POST",
-                                      undefined,
-                                      true,
-                                    )
-                                  }
-                                >
-                                  Выдать код сброса
+                                  {user.status === "active"
+                                    ? "Приостановить доступ"
+                                    : "Восстановить доступ"}
                                 </button>
                               </>
                             )}
-                            <button
-                              type="button"
-                              className="button"
-                              onClick={() => showHistory(user)}
-                            >
-                              История
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          {user.status === "active" && (
+                            <>
+                              <button
+                                type="button"
+                                className="button"
+                                disabled={pending}
+                                onClick={() => {
+                                  if (
+                                    window.confirm(
+                                      "Завершить все сессии аккаунта?",
+                                    )
+                                  )
+                                    void perform(
+                                      `${path}/revoke-sessions`,
+                                      "POST",
+                                    );
+                                }}
+                              >
+                                Отозвать сессии
+                              </button>
+                              <button
+                                type="button"
+                                className="button"
+                                disabled={pending}
+                                onClick={() =>
+                                  perform(
+                                    `${path}/password-reset`,
+                                    "POST",
+                                    undefined,
+                                    true,
+                                  )
+                                }
+                              >
+                                Выдать код сброса
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            className="button"
+                            onClick={() => showHistory(user)}
+                          >
+                            История
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </Table>
           ))}
         {state.kind === "ready" && state.value.total > limit && (
-          <nav aria-label="Страницы пользователей">
-            <button
-              type="button"
-              className="button"
-              disabled={!page}
-              onClick={() => setPage(page - 1)}
-            >
-              Назад
-            </button>
-            <span> Страница {page + 1} </span>
-            <button
-              type="button"
-              className="button"
-              disabled={(page + 1) * limit >= state.value.total}
-              onClick={() => setPage(page + 1)}
-            >
-              Далее
-            </button>
-          </nav>
+          <Pagination
+            page={page}
+            pages={Math.ceil(state.value.total / limit)}
+            changed={setPage}
+          />
         )}
-      </section>
+      </Card>
       {history && (
         <section className="pattern-card">
           <h2>История · {history.label}</h2>

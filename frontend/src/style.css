@@ -1,18 +1,23 @@
 :root {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light;
-  --canvas: #f2f5f4;
+  --canvas: #f7f9fc;
   --panel: #fff;
-  --text: #132521;
-  --muted: #4a6059;
-  --line: #cbd9d3;
-  --accent: #13644b;
-  --accent-soft: #dceee6;
+  --surface: #f1f5fb;
+  --text: #111827;
+  --muted: #526179;
+  --line: #e0e6f0;
+  --accent: #2563eb;
+  --accent-soft: #e8f0ff;
   --accent-text: #fff;
-  --warn: #9c4a06;
-  --error: #982c30;
-  --error-bg: #fdecdf;
-  --shadow: 0 16px 54px #133c2914;
+  --success: #146343;
+  --success-bg: #e5f6ec;
+  --warn: #884907;
+  --warn-bg: #fff3da;
+  --error: #9b2638;
+  --error-bg: #fcebf0;
+  --shadow: 0 5px 25px #0f24430b;
+  --radius: 0.65rem;
   background: var(--canvas);
   color: var(--text);
   font-synthesis: none;
@@ -20,18 +25,22 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --canvas: #101a18;
-  --panel: #172421;
-  --text: #e6f4ed;
-  --muted: #acc9bd;
-  --line: #354c45;
-  --accent: #81d8b6;
-  --accent-soft: #243f36;
-  --accent-text: #10251c;
-  --warn: #f4ba7c;
-  --error: #ffaba2;
-  --error-bg: #412925;
-  --shadow: 0 16px 54px #070d0a60;
+  --canvas: #0b1120;
+  --panel: #151e2e;
+  --surface: #111827;
+  --text: #f1f5f9;
+  --muted: #a4b3c9;
+  --line: #273449;
+  --accent: #8ab6ff;
+  --accent-soft: #1d3354;
+  --accent-text: #0b1730;
+  --success: #9ae1bc;
+  --success-bg: #15362d;
+  --warn: #f4c283;
+  --warn-bg: #3d2c19;
+  --error: #ffadb6;
+  --error-bg: #422638;
+  --shadow: 0 5px 25px #00000025;
 }
 
 * {
@@ -42,7 +51,9 @@ body {
   min-width: 280px;
 }
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 button,
@@ -50,15 +61,13 @@ a,
 input {
   outline-offset: 4px;
 }
-button:focus-visible,
-a:focus-visible,
-input:focus-visible {
+:is(button, a, input, select, textarea, summary):focus-visible {
   outline: 2px solid var(--accent);
 }
 h1 {
   margin: 0;
-  font-size: clamp(1.7rem, 3.8vw, 2.45rem);
-  letter-spacing: -0.055em;
+  font-size: clamp(1.6rem, 3vw, 2.05rem);
+  letter-spacing: -0.035em;
   line-height: 1.15;
 }
 p {
@@ -82,13 +91,21 @@ p {
   color: var(--accent-text);
 }
 .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--text);
-  border-radius: 0.55rem;
+  border-radius: var(--radius);
   padding: 0.55rem 0.8rem;
   cursor: pointer;
   min-height: 2.55rem;
+}
+.button.quiet {
+  background: transparent;
+  border-color: transparent;
 }
 .button:hover:where(:not(:disabled)) {
   border-color: var(--accent);
@@ -128,6 +145,8 @@ p {
   border-radius: 1rem;
   background: var(--panel);
   box-shadow: var(--shadow);
+  display: grid;
+  gap: 0.75rem;
 }
 .login-card h1 {
   font-size: clamp(1.55rem, 4vw, 2.1rem);
@@ -135,7 +154,7 @@ p {
 .login-card form {
   display: grid;
   gap: 1rem;
-  margin-top: 1.6rem;
+  margin: 0.6rem 0;
 }
 .login-card label {
   display: grid;
@@ -143,13 +162,72 @@ p {
   font-size: 0.92rem;
   font-weight: 650;
 }
-.login-card input {
+.control,
+.login-card :is(input, textarea) {
   padding: 0.7rem;
   min-width: 0;
+  width: 100%;
   color: var(--text);
   background: var(--canvas);
   border: 1px solid var(--line);
-  border-radius: 0.55rem;
+  border-radius: var(--radius);
+}
+.login-card textarea {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+.ui-table-scroll {
+  overflow: auto;
+  min-width: 0;
+}
+.ui-badge {
+  display: inline-flex;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.ui-badge.positive {
+  color: var(--success);
+  background: var(--success-bg);
+}
+.ui-badge.attention {
+  color: var(--warn);
+  background: var(--warn-bg);
+}
+.ui-badge.critical {
+  color: var(--error);
+  background: var(--error-bg);
+}
+.ui-empty {
+  padding: 1.2rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+.ui-skeleton {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.8rem;
+}
+.ui-skeleton span {
+  height: 0.9rem;
+  border-radius: 0.3rem;
+  background: var(--surface);
+}
+.ui-skeleton span:where(:nth-child(2)) {
+  width: 75%;
+}
+.ui-skeleton span:where(:nth-child(3)) {
+  width: 50%;
+}
+.ui-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
 }
 .shell {
   min-height: 100dvh;

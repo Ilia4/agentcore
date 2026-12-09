@@ -1,3 +1,4 @@
+import { Box, Eye, EyeOff } from "lucide-react";
 import {
   type FormEvent,
   type ReactNode,
@@ -27,6 +28,7 @@ import { PlaygroundPage } from "./playground";
 import { ScriptsPage } from "./scripts";
 import { SkillsPage } from "./skills";
 import { SandboxPage, TestingPage } from "./testing";
+import { Button, Input } from "./ui";
 import { useRemote } from "./use-remote";
 import { ownerSettings, UsersAccess } from "./users-access";
 
@@ -50,7 +52,7 @@ function Brand() {
   return (
     <span className="brand">
       <span className="brand-mark" aria-hidden="true">
-        A
+        <Box size={20} strokeWidth={2.2} />
       </span>
       AgentCore
     </span>
@@ -107,9 +109,10 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
     <section className="login-card">
       <h1>Вход в AgentCore</h1>
       <form onSubmit={submit} aria-busy={pending}>
-        <label>
+        <label htmlFor="login-username">
           Имя пользователя
-          <input
+          <Input
+            id="login-username"
             name="username"
             autoComplete="username"
             autoCapitalize="none"
@@ -117,9 +120,10 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
             maxLength={64}
           />
         </label>
-        <label>
+        <label htmlFor="login-password">
           Пароль
-          <input
+          <Input
+            id="login-password"
             name="password"
             type={visible ? "text" : "password"}
             autoComplete="current-password"
@@ -127,22 +131,27 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
             maxLength={256}
           />
         </label>
-        <button
-          className="button"
+        <Button
+          variant="quiet"
           type="button"
           aria-pressed={visible}
           onClick={() => setVisible(!visible)}
         >
+          {visible ? (
+            <EyeOff size={16} aria-hidden="true" />
+          ) : (
+            <Eye size={16} aria-hidden="true" />
+          )}
           {visible ? "Скрыть пароль" : "Показать пароль"}
-        </button>
+        </Button>
         {error && (
           <p className="feedback error" role="alert">
             {error}
           </p>
         )}
-        <button className="button primary" disabled={pending} type="submit">
+        <Button variant="primary" disabled={pending} type="submit">
           {pending ? "Выполняется вход…" : "Войти"}
-        </button>
+        </Button>
       </form>
       <button
         className="button"
