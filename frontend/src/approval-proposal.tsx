@@ -17,6 +17,7 @@ import {
   showDate,
 } from "./patterns-api";
 import { ScriptTab } from "./patterns-detail";
+import { pipelineLink, startPipeline } from "./pipeline-api";
 import { PythonCode } from "./scripts";
 import { useRemote } from "./use-remote";
 import "./patterns.css";
@@ -44,6 +45,43 @@ const reasons = {
 };
 const showList = (values: string[]) =>
   values.length ? values.join(", ") : unknown;
+
+function StartSyntheticPipeline({ id }: { id: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!new FormData(event.currentTarget).has("consent")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const pipeline = await startPipeline(id);
+      location.hash = pipelineLink(pipeline.id);
+    } catch (issue) {
+      setError(issue instanceof ApiError ? issue.code : "Запрос не выполнен");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="pattern-stack feedback" onSubmit={submit}>
+      <label className="approval-check">
+        <input type="checkbox" name="consent" required />
+        Разрешаю передать утверждённые синтетические исходники в тестовый Hermes
+      </label>
+      <div>
+        <button className="button primary" type="submit" disabled={busy}>
+          Начать синтетическую разработку
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="feedback error">
+          Разработка не началась · {error}
+        </p>
+      )}
+    </form>
+  );
+}
 
 export function Facts({
   values,
@@ -432,6 +470,13 @@ export function ProposalDetail({
       {proposal.status === "approved" &&
         proposal.build?.status === "awaiting_builder" && (
           <p>Запрос ожидает подключения Builder.</p>
+        )}
+      {writable &&
+        proposal.status === "approved" &&
+        proposal.build?.status === "awaiting_builder" &&
+        !proposal.build.requires_reconsideration &&
+        proposal.project_slug.startsWith("synthetic-") && (
+          <StartSyntheticPipeline id={proposal.build.id} />
         )}
       {proposal.evidence_status === "stale" && (
         <p className="feedback">

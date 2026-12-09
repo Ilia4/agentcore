@@ -1,0 +1,347 @@
+.pipeline {
+  --pipeline-border: color-mix(in srgb, var(--line) 75%, transparent);
+  min-width: 0;
+}
+
+.pipeline h1 {
+  margin-bottom: 0.3rem;
+}
+
+.pipeline-heading > :where(div:first-child) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pipeline-heading p {
+  margin: 0;
+}
+
+.pipeline-breadcrumb {
+  margin-bottom: 0.9rem;
+  color: var(--muted);
+}
+
+.pipeline a:where(:not(.button)) {
+  color: var(--accent);
+  text-underline-offset: 0.18em;
+}
+
+.pipeline-pill,
+.pipeline-status {
+  display: inline-flex;
+  border-radius: 0.44rem;
+  border: 1px solid var(--pipeline-border);
+  padding: 0.27rem 0.51rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--muted);
+  background: var(--canvas);
+}
+
+.pipeline-status[data-status="awaiting_testing"],
+.pipeline-status[data-status="reviewing"],
+.pipeline-status[data-status="building"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.pipeline-status[data-status="waiting_for_agent"],
+.pipeline-status[data-status="revision"],
+.pipeline-status[data-status="needs_revision"],
+.pipeline-status[data-status="requires_reconsideration"] {
+  color: var(--warn);
+}
+
+.pipeline-status[data-status="failed"] {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.pipeline-filters,
+.pipeline-results,
+.pipeline-controls {
+  margin-bottom: 1rem;
+}
+
+.pipeline-filters {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.pipeline-filter-primary {
+  display: grid;
+  grid-template-columns: minmax(160px, 1.65fr) repeat(3, minmax(120px, 1fr));
+  gap: 0.65rem;
+}
+
+.pipeline :is(summary, select) {
+  cursor: pointer;
+}
+
+.pipeline summary {
+  color: var(--accent);
+}
+
+.pipeline-scroll {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.pipeline-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.9rem;
+  margin-top: 0.45rem;
+}
+
+.pipeline-table :is(td, th) {
+  padding: 0.7rem 0.64rem;
+  vertical-align: top;
+  border-bottom: 1px solid var(--pipeline-border);
+}
+
+.pipeline-table thead th,
+.pipeline-table caption {
+  color: var(--muted);
+  font-size: 0.84rem;
+  text-align: left;
+  font-weight: 650;
+}
+
+.pipeline-table th:first-child {
+  min-width: 9rem;
+}
+
+.pipeline-table small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.78rem;
+  color: var(--muted);
+  padding-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.pipeline-table :where(tbody tr:last-child) > * {
+  border-bottom: 0;
+}
+
+.pipeline-pages {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 1rem;
+  color: var(--muted);
+}
+
+.pipeline-workspace {
+  padding: 0;
+  overflow: hidden;
+}
+
+.pipeline-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.7rem 0.85rem;
+  border-bottom: 1px solid var(--pipeline-border);
+  background: color-mix(in srgb, var(--canvas) 47%, var(--panel));
+}
+
+.pipeline-tabs a {
+  text-decoration: none;
+  padding: 0.38rem 0.55rem;
+  border-radius: 0.4rem;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.pipeline-tabs a:hover,
+.pipeline-tabs a[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.pipeline-panel {
+  padding: clamp(0.75rem, 2vw, 1.4rem);
+  min-width: 0;
+}
+
+.pipeline-stats,
+.pipeline-pair {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  min-width: 0;
+}
+
+.pipeline-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+
+.pipeline-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pipeline-pair > * {
+  min-width: 0;
+}
+
+.pipeline-stats > div,
+.pipeline-section {
+  border: 1px solid var(--pipeline-border);
+  border-radius: 0.65rem;
+  background: var(--panel);
+  padding: 0.85rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pipeline-stats dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.pipeline-stats dd {
+  font-size: clamp(1.05rem, 2vw, 1.45rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0.3rem 0 0;
+}
+
+.pipeline-digest {
+  font-family: ui-monospace, monospace;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+
+.pipeline-milestones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.65rem 0 0;
+}
+
+.pipeline-milestones li {
+  border: 1px solid var(--line);
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.45rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.pipeline-milestones li[data-reached="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-soft);
+}
+
+.pipeline-timeline {
+  list-style: none;
+  padding: 0 0 0 0.8rem;
+  border-left: 1px solid var(--line);
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.pipeline-timeline > li {
+  position: relative;
+}
+
+.pipeline-timeline > li::before {
+  content: "";
+  position: absolute;
+  top: 1.04rem;
+  left: -1.02rem;
+  height: 0.4rem;
+  width: 0.4rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.pipeline-timeline time,
+.pipeline-finding span {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.pipeline-section .pattern-members {
+  margin-top: 0.6rem;
+  margin-bottom: 0;
+}
+
+.pipeline-finding {
+  display: grid;
+  gap: 0.3rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--warn);
+}
+
+.pipeline-finding p {
+  margin: 0;
+}
+
+.pipeline-chart h3 {
+  margin-bottom: 0.7rem;
+}
+
+.pipeline-bar > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+}
+
+.pipeline :is(meter, progress) {
+  display: block;
+  width: 100%;
+  height: 0.85rem;
+  accent-color: var(--accent);
+  margin: 0.32rem 0 0.6rem;
+}
+
+.pipeline meter::-webkit-meter-bar {
+  border: 0;
+  background: var(--accent-soft);
+}
+
+.pipeline meter::-webkit-meter-optimum-value {
+  background: var(--accent);
+}
+
+.pipeline-diff span {
+  display: block;
+  white-space: pre-wrap;
+}
+
+.pipeline-diff .line-add {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.pipeline-diff .line-remove {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+@media (max-width: 860px) {
+  .pipeline-filter-primary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 565px) {
+  .pipeline-pair,
+  .pipeline-filter-primary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pipeline-tabs a {
+    padding: 0.32rem 0.37rem;
+  }
+}

@@ -911,6 +911,59 @@
         "type": "object"
       },
       "JsonValue": {},
+      "PipelineAgentView": {
+        "additionalProperties": false,
+        "properties": {
+          "bridge_id": {
+            "format": "uuid",
+            "title": "Bridge Id",
+            "type": "string"
+          },
+          "last_heartbeat": {
+            "format": "date-time",
+            "title": "Last Heartbeat",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "online": {
+            "title": "Online",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "builder",
+              "reviewer",
+              "tester"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bridge_id",
+          "role",
+          "name",
+          "online",
+          "model",
+          "last_heartbeat"
+        ],
+        "title": "PipelineAgentView",
+        "type": "object"
+      },
       "PipelineAttempt": {
         "additionalProperties": false,
         "properties": {
@@ -922,6 +975,10 @@
           "bridge_id": {
             "format": "uuid",
             "title": "Bridge Id",
+            "type": "string"
+          },
+          "bridge_name": {
+            "title": "Bridge Name",
             "type": "string"
           },
           "created_at": {
@@ -987,6 +1044,7 @@
           "id",
           "attempt_id",
           "bridge_id",
+          "bridge_name",
           "role",
           "status",
           "error",
@@ -1082,6 +1140,13 @@
               }
             ],
             "title": "Artifact Id"
+          },
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/PipelineAgentView"
+            },
+            "title": "Assignments",
+            "type": "array"
           },
           "attempts": {
             "title": "Attempts",
@@ -1239,7 +1304,8 @@
           "deadline",
           "requirements",
           "tester_request",
-          "feedback"
+          "feedback",
+          "assignments"
         ],
         "title": "PipelineDetail",
         "type": "object"
@@ -1769,6 +1835,17 @@
             ],
             "title": "Estimated Ceiling"
           },
+          "estimated_currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Currency"
+          },
           "evidence_digest": {
             "title": "Evidence Digest",
             "type": "string"
@@ -1893,7 +1970,8 @@
           "charged_tokens",
           "max_tokens",
           "held_tokens",
-          "estimated_ceiling"
+          "estimated_ceiling",
+          "estimated_currency"
         ],
         "title": "PipelineSummary",
         "type": "object"

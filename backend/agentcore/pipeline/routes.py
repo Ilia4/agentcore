@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Literal, cast
 from uuid import UUID
@@ -7,9 +7,10 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import AwareDatetime, ConfigDict, JsonValue
 from sqlalchemy import func, or_, select
 
+from agentcore.ai.bridge_provider import HEARTBEAT_TTL
 from agentcore.ai.budget import BudgetLimits, balance, limits_for
-from agentcore.ai.contracts import Role, Usage, WireModel
-from agentcore.ai.models import AIJob, BudgetReservation, ModelPrice
+from agentcore.ai.contracts import BridgeDeclaration, Role, Usage, WireModel
+from agentcore.ai.models import AgentBridge, AIJob, BudgetReservation, ModelPrice, RoleAssignment
 from agentcore.api.errors import ApiError
 from agentcore.approvals.models import ApprovalRequirement
 from agentcore.approvals.routes import writable
@@ -18,6 +19,7 @@ from agentcore.builder.context import approved_sources
 from agentcore.builder.models import BuildArtifact
 from agentcore.builder.packages import bounded_diff
 from agentcore.db.dependencies import DbSession
+from agentcore.db.models import Agent
 from agentcore.identity.sessions import Authenticated, CsrfProtected
 from agentcore.patterns.grouping import lock_scope
 from agentcore.pipeline.models import PipelineRun, PipelineStage
@@ -74,6 +76,7 @@ class PipelineSummary(PipelineView):
     max_tokens: int
     held_tokens: int
     estimated_ceiling: Decimal | None
+    estimated_currency: str | None
     observed_cost: Literal[None] = None
 
 
@@ -94,10 +97,20 @@ class PipelineTesterRequest(WireModel):
     independent_execution: Literal[False] = False
 
 
+class PipelineAgentView(WireModel):
+    bridge_id: UUID
+    role: Role
+    name: str
+    online: bool
+    model: str | None
+    last_heartbeat: datetime
+
+
 class PipelineDetail(PipelineView):
     requirements: Requirements
     tester_request: PipelineTesterRequest | None
     feedback: list[dict[str, JsonValue]]
+    assignments: list[PipelineAgentView]
 
 
 class PipelineStageView(WireModel):
@@ -116,6 +129,7 @@ class PipelineAttempt(WireModel):
     id: UUID
     attempt_id: UUID
     bridge_id: UUID
+    bridge_name: str
     role: Role
     status: str
     error: str | None
@@ -293,9 +307,17 @@ def list_pipelines(
     for run in db.scalars(
         query.order_by(ordering[sort], PipelineRun.id).limit(limit).offset(offset)
     ):
-        budgets = [budget for _, budget, _ in metered_rows(db, run)]
+        rows = metered_rows(db, run)
+        budgets = [budget for _, budget, _ in rows]
         known = [row.observed_tokens for row in budgets if row.observed_tokens is not None]
-        quotes = [row.estimated_ceiling for row in budgets if row.status != "released"]
+        prices = [
+            (budget.estimated_ceiling, price)
+            for _, budget, price in rows
+            if budget.status != "released"
+        ]
+        currencies = {price.currency for _, price in prices if price is not None}
+        quotes = [amount for amount, _ in prices if amount is not None]
+        estimated = len(currencies) == 1 and len(quotes) == len(prices)
         items.append(
             PipelineSummary(
                 **PipelineView.model_validate(run).model_dump(),
@@ -305,9 +327,8 @@ def list_pipelines(
                 held_tokens=sum(
                     row.tokens for row in budgets if row.status in {"held", "reserved"}
                 ),
-                estimated_ceiling=sum((q for q in quotes if q is not None), Decimal(0))
-                if quotes and all(q is not None for q in quotes)
-                else None,
+                estimated_ceiling=sum(quotes, Decimal(0)) if estimated else None,
+                estimated_currency=next(iter(currencies)) if estimated else None,
             )
         )
     return PipelinePage(items=items, total=total)
@@ -341,11 +362,34 @@ def inspect_pipeline(
         if run.status == "awaiting_testing"
         else None
     )
+    assigned = db.execute(
+        select(RoleAssignment.role, AgentBridge, Agent)
+        .join(AgentBridge, AgentBridge.id == RoleAssignment.bridge_id)
+        .join(Agent, Agent.id == AgentBridge.agent_id)
+        .where(
+            RoleAssignment.owner_id == run.owner_id, RoleAssignment.project_slug == run.project_slug
+        )
+        .order_by(RoleAssignment.role)
+    )
+    last_allowed = datetime.now(UTC) - HEARTBEAT_TTL
     return PipelineDetail(
         **PipelineView.model_validate(run).model_dump(),
         requirements=Requirements.model_validate(requirements.details),
         tester_request=PipelineTesterRequest.model_validate(handoff[0]) if handoff else None,
         feedback=run.feedback,
+        assignments=[
+            PipelineAgentView(
+                bridge_id=bridge.id,
+                role=cast(Role, role),
+                name=agent.name,
+                model=BridgeDeclaration.model_validate(bridge.declaration).model,
+                online=bridge.enabled
+                and agent.status == "active"
+                and bridge.last_heartbeat > last_allowed,
+                last_heartbeat=bridge.last_heartbeat,
+            )
+            for role, bridge, agent in assigned
+        ],
     )
 
 
@@ -365,7 +409,32 @@ def stages(identity: UUID, actor: Authenticated, db: DbSession) -> list[Pipeline
 @router.get("/{identity}/attempts")
 def attempts(identity: UUID, actor: Authenticated, db: DbSession) -> list[PipelineAttempt]:
     run = get_run(db, actor.user.id, identity)
-    return [PipelineAttempt.model_validate(job) for job, _, _ in metered_rows(db, run)]
+    rows = db.execute(
+        select(AIJob, Agent.name)
+        .join(AgentBridge, AgentBridge.id == AIJob.bridge_id)
+        .join(Agent, Agent.id == AgentBridge.agent_id)
+        .where(
+            AIJob.pipeline_id == run.id,
+            AIJob.owner_id == run.owner_id,
+            AIJob.project_slug == run.project_slug,
+        )
+        .order_by(AIJob.created_at, AIJob.id)
+    )
+    return [
+        PipelineAttempt(
+            id=job.id,
+            attempt_id=job.attempt_id,
+            bridge_id=job.bridge_id,
+            bridge_name=name,
+            role=cast(Role, job.role),
+            status=job.status,
+            error=job.error,
+            created_at=job.created_at,
+            lease_expires_at=job.lease_expires_at,
+            finished_at=job.finished_at,
+        )
+        for job, name in rows
+    ]
 
 
 @router.get("/{identity}/usage")
@@ -521,6 +590,7 @@ def cancel_pipeline(identity: UUID, actor: CsrfProtected, db: DbSession) -> Pipe
     db.refresh(run)
     if run.status not in TERMINAL:
         halt_job(db, run)
+        run.transfer_allowed = False
         transition(db, run, "cancelled", "cancelled")
     value = PipelineView.model_validate(run)
     db.commit()

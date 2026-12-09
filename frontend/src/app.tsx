@@ -11,6 +11,7 @@ import {
   signOut,
 } from "./api";
 import { ApprovalsBadge, ApprovalsPage } from "./approvals";
+import { BuildPipelinePage } from "./build-pipeline";
 import { ConnectAgentPage } from "./connect-agent";
 import { PatternsPage } from "./patterns";
 import { PlaygroundPage } from "./playground";
@@ -269,6 +270,7 @@ const sections = [
   ["#skills", "Skills"],
   ["#patterns", "Patterns"],
   ["#approvals", "Approvals"],
+  ["#build-pipeline", "Build Pipeline"],
   ["#ai-agents", "AI Agents"],
   ["#playground", "Playground"],
   ["#connect-agent", "Connect Agent"],
@@ -406,6 +408,11 @@ export function App() {
         <ScriptsPage />
       ) : section === "#patterns" ? (
         <PatternsPage actorRole={identity.value.role} />
+      ) : section === "#build-pipeline" ? (
+        <BuildPipelinePage
+          query={hash.split("?")[1]}
+          actorRole={identity.value.role}
+        />
       ) : section === "#approvals" ? (
         <ApprovalsPage
           key={hash}

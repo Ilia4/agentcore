@@ -106,6 +106,13 @@ The optional Hermes skill connects through an operator-owned helper. Open
 versioned archive. [Installation, privacy and monitoring](docs/m06-connector.md)
 · [Synthetic Hermes pilot](docs/m06-pilot.md) · [OpenAPI M06](docs/openapi-m06.json)
 
+## Agent Bridge and Build Pipeline
+
+The M09 synthetic profile uses a separate Hermes Bridge for Builder and
+Reviewer jobs. Enable it only in a local development or test environment.
+[Run AgentCore and connect a Bridge](docs/m09-agent-bridge.md#локальный-запуск) ·
+[OpenAPI M09](docs/openapi-m09.json)
+
 ## Artifacts
 
 Administrators and reviewers send raw bytes to `POST /api/v1/artifacts` with a supported Content-Type and CSRF header. The API generates the UUID, computes SHA-256, applies the size limit and publishes the file atomically within the private storage directory. Only the owner can retrieve its metadata and download content. The directory must be writable only by the service account. Expired artifacts cease to be accessible. To remove an expired batch, run:

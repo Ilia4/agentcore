@@ -173,3 +173,86 @@ Static Analysis и Reviewer. В `GET /api/v1/pipelines/{id}` этот запро
 
 [Интеграционные фикстуры](../tests/test_ai_pipeline.py) ·
 [Нативный пилот с локальным провайдером](../tests/test_ai_native_pilot.py)
+
+## Локальный запуск
+
+1. Создайте отдельную локальную БД PostgreSQL и задайте её URL в
+   игнорируемом `.env`. Включите `AGENTCORE_AI_SYNTHETIC_MODE=true` и выберите
+   `AGENTCORE_ENVIRONMENT=development` или `test`.
+   Оставьте `AGENTCORE_EXECUTION_MODE=disabled`.
+2. Установите зависимости, примените миграции, создайте администратора и
+   соберите архив Bridge, который скачивается через AI Agents.
+
+   ```sh
+   uv sync --locked
+   uv run --env-file .env alembic upgrade head
+   uv run --env-file .env alembic check
+   uv run --env-file .env python -m agentcore.identity.bootstrap admin
+   uv run python -m connector.distribution --with-bridge
+   ```
+
+3. Из корня запустите API и worker в отдельных терминалах.
+
+   ```sh
+   uv run --env-file .env uvicorn agentcore.main:create_app --factory --host 127.0.0.1 --no-access-log
+   uv run --env-file .env python -m agentcore.jobs.worker
+   ```
+
+4. Запустите UI из `frontend/` командами `npm ci` и `npm run dev`.
+   Откройте **AI Agents**, создайте одноразовое приглашение для проекта
+   `synthetic-…` и разрешите роли **Builder** и **Reviewer**.
+5. Распакуйте `dist/agentcore-bridge-0.1.0.zip` на Linux под выделенным
+   локальным пользователем. После `install` в созданном `config.json`
+   укажите Python и доверенную копию исходников Hermes 0.21.5, адрес
+   AgentCore и loopback-адрес тестового провайдера. Для локального HTTP
+   AgentCore требуется `synthetic_loopback: true`. Выполните `diagnose`,
+   `enroll` и `start`. Назначьте роли зарегистрированному Bridge в UI.
+   [Команды установки, остановки и удаления](../connector/hermes/bridge/README.md)
+6. Откройте одобренное синтетическое предложение в **Approvals**, проверьте
+   требования, подтвердите передачу в тестовый Hermes и начните разработку.
+   **Build Pipeline** показывает журнал, версии, сравнение файлов,
+   независимое ревью и статистику. Доработки оператора идут через новое
+   решение в **Approvals**.
+
+Для воспроизводимого теста с заранее подготовленными ответами используйте
+свежую БД `*_test` через `AGENTCORE_TEST_DATABASE_URL` и задайте
+`AGENTCORE_NATIVE_HERMES_SOURCE` и `AGENTCORE_NATIVE_HERMES_PYTHON` для
+закреплённой версии. Тест сам запускает HTTP-провайдер и API на локальных
+портах, использует реальные Bridge HTTP и Hermes. Внешний ключ модели
+не требуется.
+
+```sh
+uv run pytest -q -s tests/test_ai_native_pilot.py
+```
+
+## API M09
+
+Все пути ниже имеют префикс `/api/v1`. UI использует сессию и CSRF для
+изменений, Bridge использует ключ со scopes конкретного проекта.
+
+| Префикс | Методы и пути |
+|---|---|
+| `/ai` | `POST /bridges/register`, `POST /bridges/heartbeat`, `POST /jobs/claim`, `GET /jobs/{id}`, `POST /jobs/{id}/heartbeat`, `POST /jobs/{id}/complete`, `POST /jobs/{id}/usage`. |
+| `/admin/ai` | `GET /connector-package`, `POST /invitations`, `GET /agents`, `GET /agents/{id}`, `POST /agents/{id}`, `GET /agents/{id}/history`, `GET /assignments`, `POST /assignments`, `GET /budgets`, `POST /budgets`, `GET /prices`, `POST /prices`. |
+| `/pipelines` | `GET` и `POST` на корневом пути, `GET /{id}`, `GET /{id}/stages`, `GET /{id}/attempts`, `GET /{id}/usage`, `GET /{id}/reviews`, `GET /{id}/packages`, `GET /{id}/packages/{artifact_id}`, `GET /{id}/sources`, `POST /{id}/cancel`. |
+
+В Token Usage доля покрытия считается среди реально полученных заданий.
+Снимки группируются по роли, Bridge, попытке и модели. Денежная оценка
+потолка показывается с валютой и версией тарифа, когда такой тариф задан.
+Фактическая цена, вспомогательные вызовы и ненаблюдавшиеся токены
+остаются неизвестными. В M09 проверялась фиксированная конфигурация
+Hermes с синтетическим HTTP-провайдером. Использование существующего
+рабочего модельного профиля, перенос настройки 0.21.6 и гарантированный
+контроль коммерческих retries и биллинга требуют отдельной проверки.
+
+## Результаты проверок
+
+| Проверка | Результат |
+|---|---|
+| PostgreSQL и backend | `alembic downgrade 0022`, `alembic upgrade head`, `alembic check`. Обычный прогон Windows — 207 пройдено, 4 пропуска. Два относятся к opt-in пилоту, два к созданию символических ссылок на Windows. |
+| Нативный Hermes 0.21.5 | Оба opt-in сценария прошли. Медиана использовала два Bridge и четыре независимые сессии, очистка текста использовала один Bridge и две независимые сессии. В каждом вызове HTTP-провайдер вернул 15 синтетических токенов. Отдельная проверка профиля прошла ещё в двух сессиях. |
+| Реальные модели | Вызовов к реальным модельным API — 0. Качество генерации и экономия токенов не измерялись. |
+| Frontend | `npm run check`, типизация, 30 тестов Vitest и сборка Vite. В Chrome проверены реальный локальный API, фильтрация, запуск с согласием, отмена, версии, diff, ревью и мобильная ширина 390 px. Снято 13 кадров. |
+| Просмотр и исполнение | Сгенерированный Python и тесты не исполнялись. Все версии остались `draft_upload`. Три доверенных инструмента сохранили прежний путь исполнения, 29 их тестов прошли. |
+| Архив Bridge | Проверены список файлов, CRC и команды `install`, `diagnose`, `status`, `stop`, `uninstall` на распакованном архиве Windows. SHA-256 `63cee9c33892d7f1a7ac41bd1508078c579f812bfa8ae65279ec840cbdb1b357`. |
+| Docker и Linux | Демон Docker Desktop локально недоступен. Контейнерный CI проверяет сборку и готовность. Нативный Bridge в Linux остаётся отдельной проверкой. |
