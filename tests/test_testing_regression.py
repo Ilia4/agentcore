@@ -4,6 +4,7 @@ import pytest
 from test_ai_pipeline import claim, complete, draft, tick
 from test_ai_reviewer import synthetic_review
 from test_independent_tester import reviewed_draft, synthetic_answer
+from test_patterns_groups import csrf
 from test_scripts_api import catalog as catalog
 from test_testing_harness import fixture_suite
 from test_testing_storage import TESTING, confirm_suite
@@ -102,7 +103,18 @@ def test_new_reviewed_version_preserves_required_tests_but_not_results(catalog):
     complete(client, bridge, tester, synthetic_answer(first_digest))
     tick(client, db)
     row = client.get(TESTING + "/suites").json()["items"][0]
-    old = confirm_suite(client, client.get(TESTING + "/suites/" + row["id"]).json())
+    bounded_normal = {
+        **synthetic_answer(first_digest)["cases"][0],
+        "test_id": "shorter-deadline",
+        "timeout_ms": 300,
+    }
+    new_revision = client.post(
+        TESTING + "/suites/" + row["id"] + "/revisions",
+        headers=csrf(client),
+        json={"expected_suite_digest": row["digest"], "case": bounded_normal},
+    )
+    assert new_revision.status_code == 201, new_revision.text
+    old = confirm_suite(client, new_revision.json())
     # Internal synthetic trigger exercises the existing Builder path without falsifying a test run.
     with db.session.begin() as session:
         pipe = session.get_one(PipelineRun, UUID(url.rsplit("/", 1)[-1]))
@@ -126,7 +138,8 @@ def test_new_reviewed_version_preserves_required_tests_but_not_results(catalog):
     result = next(item for item in suites if item["package_digest"] == digest)
     latest = client.get(TESTING + "/suites/" + result["id"]).json()
     inherited = [case for case in latest["suite"]["cases"] if case["source"] == "regression"]
-    assert len(inherited) == 2
+    assert len(inherited) == 3
+    assert {case["timeout_ms"] for case in inherited if case["category"] == "normal"} == {300, 1000}
     assert all(
         case["predecessor"] == old["digest"] and case["oracle_status"] == "verified"
         for case in inherited

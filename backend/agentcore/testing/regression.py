@@ -55,7 +55,13 @@ def include_regressions(
                 identity = (
                     "regression-"
                     + content_digest(
-                        {"input": case.input, "assertion": case.assertion.model_dump(mode="json")}
+                        {
+                            "input": case.input,
+                            "assertion": case.assertion.model_dump(mode="json"),
+                            "category": case.category,
+                            "timeout_ms": case.timeout_ms,
+                            "visibility": case.visibility,
+                        }
                     )[:24]
                 )
                 if identity in additions:
