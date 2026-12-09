@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "docs" / "openapi-m09.json"
 M09_PREFIXES = ("/api/v1/ai/", "/api/v1/admin/ai/", "/api/v1/pipelines")
 M10_PREFIXES = ("/api/v1/testing/", "/api/v1/admin/sandbox/")
+M11_PREFIXES = ("/api/v1/analytics/",)
 
 
 def approvals_contract(schema: dict) -> dict:
@@ -50,6 +51,7 @@ def main() -> None:
         (TARGET, select_contract(schema, M09_PREFIXES, bearer=True)),
         (ROOT / "docs" / "openapi-m08.json", approvals_contract(schema)),
         (ROOT / "docs" / "openapi-m10.json", select_contract(schema, M10_PREFIXES)),
+        (ROOT / "docs" / "openapi-m11.json", select_contract(schema, M11_PREFIXES)),
     ):
         target.write_text(
             json.dumps(contract, ensure_ascii=False, sort_keys=True, indent=2) + "\n",

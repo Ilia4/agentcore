@@ -6,6 +6,7 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from sqlalchemy import case, distinct, func, literal, null, select, tuple_
 from sqlalchemy.orm import Session
 
+from agentcore.ai.models import ModelPrice
 from agentcore.analytics.usage import TOKENS, Purpose, usage_records
 from agentcore.api.errors import ApiError
 
@@ -66,13 +67,12 @@ FILTER_COLUMNS = (
     "pipeline_id",
     "skill_id",
     "skill_version",
-    "currency",
     "usage_source",
 )
 
 
 def filter_rows(source, scope: UsageFilter):
-    return select(source).where(
+    query = select(source).where(
         source.c.synthetic == scope.synthetic,
         source.c.occurred_at >= scope.date_from,
         source.c.occurred_at < scope.date_to,
@@ -80,6 +80,38 @@ def filter_rows(source, scope: UsageFilter):
             source.c[name] == getattr(scope, name)
             for name in FILTER_COLUMNS
             if getattr(scope, name) is not None
+        ),
+    )
+    if scope.currency is None:
+        return query
+    c = source.c
+    candidate_tariff = (
+        select(ModelPrice.id)
+        .where(
+            ModelPrice.owner_id == c.owner_id,
+            ModelPrice.currency == scope.currency,
+            ModelPrice.provider == c.provider,
+            ModelPrice.model == c.model,
+            ModelPrice.model_version.is_not_distinct_from(c.model_version),
+            ModelPrice.effective_at <= c.occurred_at,
+        )
+        .order_by(ModelPrice.effective_at.desc(), ModelPrice.id.desc())
+        .limit(1)
+        .correlate(source)
+        .scalar_subquery()
+    )
+    return query.where(
+        ~c.synthetic,
+        (c.currency == scope.currency)
+        | (
+            c.currency.is_(None)
+            & (c.grain == "model_call")
+            & select(ModelPrice.id)
+            .where(
+                ModelPrice.id == candidate_tariff,
+                ModelPrice.valid_to.is_(None) | (ModelPrice.valid_to > c.occurred_at),
+            )
+            .exists()
         ),
     )
 
@@ -203,7 +235,16 @@ def metric_columns(rows):
 
 
 def summary_for(db: Session, rows) -> dict:
-    return dict(db.execute(select(*metric_columns(rows)).select_from(rows)).mappings().one())
+    return counter_values(
+        db.execute(select(*metric_columns(rows)).select_from(rows)).mappings().one()
+    )
+
+
+def counter_values(row) -> dict:
+    return {
+        key: int(value) if value is not None and key in (*TOKENS, "observed_model_calls") else value
+        for key, value in row.items()
+    }
 
 
 def grouped(db: Session, rows, key, *, limit: int = 100) -> list[dict]:
@@ -214,7 +255,7 @@ def grouped(db: Session, rows, key, *, limit: int = 100) -> list[dict]:
         .order_by(key.asc().nulls_last())
         .limit(limit)
     )
-    return [dict(row) for row in db.execute(query).mappings()]
+    return [counter_values(row) for row in db.execute(query).mappings()]
 
 
 def time_series(db: Session, rows, scope: UsageFilter, bucket: Bucket) -> list[dict]:
