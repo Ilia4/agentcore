@@ -15,7 +15,7 @@ python3 "$script_dir/render-ip-pilot.py" 192.0.2.1 "$AGENTCORE_PILOT_DIR/agentco
 "$compose" up -d --no-deps ip-edge
 endpoint='https://127.0.0.1:18443'
 cert="$AGENTCORE_PILOT_DIR/tls/server.crt"
-deny=$(curl --cacert "$cert" --silent --show-error --retry 5 --retry-connrefused \
+deny=$(curl --cacert "$cert" --silent --show-error --retry 5 --retry-all-errors \
     --header 'X-Forwarded-For: 192.0.2.1' --output /dev/null --write-out '%{http_code}' \
     "$endpoint/")
 test "$deny" = 403
@@ -31,7 +31,7 @@ trusted_curl() {
     curl --cacert "$cert" --interface "$gateway" \
         --connect-to "127.0.0.1:18443:$edge_ip:8443" "$@"
 }
-trusted_curl --fail --silent --show-error --retry 5 --retry-connrefused \
+trusted_curl --fail --silent --show-error --retry 5 --retry-all-errors \
     "$endpoint/" | grep -q '<title>AgentCore</title>'
 trusted_curl --fail --silent --show-error "$endpoint/health/ready" | grep -q '"status":"ready"'
 trusted_curl --silent --show-error --dump-header "$AGENTCORE_PILOT_DIR/headers" \
