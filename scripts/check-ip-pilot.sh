@@ -33,7 +33,8 @@ trusted_curl() {
 }
 trusted_curl --fail --silent --show-error --retry 5 --retry-all-errors \
     "$endpoint/" | grep -q '<title>AgentCore</title>'
-trusted_curl --fail --silent --show-error "$endpoint/health/ready" | grep -q '"status":"ready"'
+trusted_curl --fail --silent --show-error --retry 6 --retry-all-errors \
+    "$endpoint/health/ready" | grep -q '"status":"ready"'
 trusted_curl --silent --show-error --dump-header "$AGENTCORE_PILOT_DIR/headers" \
     --output /dev/null "$endpoint/"
 grep -iq '^content-security-policy: ' "$AGENTCORE_PILOT_DIR/headers"

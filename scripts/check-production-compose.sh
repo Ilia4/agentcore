@@ -17,6 +17,8 @@ test "$code" = 401
 "$compose" exec -T api sh -c 'printf "%s" "synthetic-persistence-marker" > /var/lib/agentcore/artifacts/.ci-marker'
 "$compose" restart api worker
 archive=$("$backup" "$directory")
+curl --fail --silent --show-error --retry 6 --retry-all-errors \
+    "$endpoint/health/ready" | grep -q '"status":"ready"'
 (cd -- "$archive" && sha256sum -c SHA256SUMS)
 tar -xOzf "$archive/artifacts.tar.gz" ./.ci-marker | grep -q '^synthetic-persistence-marker$'
 "$compose" exec -T db createdb --username agentcore agentcore_restore_test
