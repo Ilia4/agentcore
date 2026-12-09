@@ -14,12 +14,13 @@ dependencies = [
     "jsonschema==4.26.0",
     "psycopg[binary]>=3.2,<4",
     "pydantic-settings>=2.8,<3",
+    "ruff==0.17.6",
     "sqlalchemy>=2.0,<2.1",
     "uvicorn>=0.34,<1",
 ]
 
 [dependency-groups]
-dev = ["httpx2<3", "mypy>=1.15,<3", "pytest>=8.4,<10", "ruff>=0.15,<1", "types-jsonschema>=4.26,<5"]
+dev = ["httpx2<3", "mypy>=1.15,<3", "pytest>=8.4,<10", "types-jsonschema>=4.26,<5"]
 
 [tool.setuptools.packages.find]
 where = ["backend"]

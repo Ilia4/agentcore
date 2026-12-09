@@ -52,6 +52,7 @@ from agentcore.registry.models import (
 )
 from agentcore.reviewer.models import ReviewResult
 from agentcore.scripts.models import Script, ScriptRun, ScriptSubmission
+from agentcore.static_analysis.models import StaticRun
 
 __all__ = [
     "AgentBridge",
@@ -70,6 +71,7 @@ __all__ = [
     "BuildRequest",
     "BuildArtifact",
     "ReviewResult",
+    "StaticRun",
     "PublicationReview",
     "RevisionRequest",
     "CandidateEvidence",
