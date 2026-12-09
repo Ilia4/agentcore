@@ -421,6 +421,9 @@ export function ConnectAgentPage({ profile }: { profile: Profile }) {
     <main className="content connect-page">
       <header className="page-heading">
         <h1>Connect Agent</h1>
+        <a className="button" href="#ai-agents">
+          Режим Agent Bridge
+        </a>
       </header>
       {state.kind === "loading" && <p role="status">Загружаем подключения…</p>}
       {state.kind === "error" && (

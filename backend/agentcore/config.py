@@ -28,3 +28,5 @@ class Settings(BaseSettings):
     connector_archive: Path = Path("dist/agentcore-connector-0.1.0.zip")
     pattern_threshold: float = Field(default=0.80, ge=0.5, le=1)
     pattern_min_tasks: int = Field(default=3, ge=2, le=100)
+    ai_synthetic_mode: bool = False
+    ai_bridge_archive: Path = Path("dist/agentcore-bridge-0.1.0.zip")

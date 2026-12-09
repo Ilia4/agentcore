@@ -1,0 +1,8 @@
+{
+  "agentcore_origin": "https://agentcore.example.invalid",
+  "synthetic_loopback": false,
+  "hermes_python": "/path/to/hermes/python",
+  "hermes_checkout": "/path/to/pinned/hermes-agent",
+  "synthetic_provider_origin": "http://127.0.0.1:8898",
+  "roles": ["builder", "reviewer"]
+}

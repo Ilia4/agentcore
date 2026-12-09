@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from scripts.export_openapi import approvals_contract
+from scripts.export_openapi import M09_PREFIXES, approvals_contract, select_contract
 
 from agentcore.main import create_app
 
@@ -18,12 +18,14 @@ def test_checked_in_openapi_matches_gateway_contract() -> None:
     assert patterns["paths"] == {
         path: methods
         for path, methods in generated["paths"].items()
-        if not path.startswith("/api/v1/approvals")
+        if not path.startswith(("/api/v1/approvals", *M09_PREFIXES))
     }
     for name, definition in patterns["components"]["schemas"].items():
         assert definition == generated["components"]["schemas"][name]
     approvals = json.loads((root / "docs" / "openapi-m08.json").read_text(encoding="utf-8"))
     assert approvals == approvals_contract(generated)
+    bridge = json.loads((root / "docs" / "openapi-m09.json").read_text(encoding="utf-8"))
+    assert bridge == select_contract(generated, M09_PREFIXES, bearer=True)
     registry = json.loads((root / "docs" / "openapi-m04.json").read_text(encoding="utf-8"))
     assert registry["paths"].keys() <= generated["paths"].keys()
     current = json.loads((root / "docs" / "openapi-m03.json").read_text(encoding="utf-8"))

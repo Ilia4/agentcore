@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { AiAgentsPage } from "./ai-agents";
 import {
   type AgentSummary,
   listAgents,
@@ -268,6 +269,7 @@ const sections = [
   ["#skills", "Skills"],
   ["#patterns", "Patterns"],
   ["#approvals", "Approvals"],
+  ["#ai-agents", "AI Agents"],
   ["#playground", "Playground"],
   ["#connect-agent", "Connect Agent"],
 ] as const;
@@ -355,7 +357,8 @@ export function App() {
           {sections
             .filter(
               ([path]) =>
-                path !== "#connect-agent" || identity.value?.role === "admin",
+                !["#connect-agent", "#ai-agents"].includes(path) ||
+                identity.value?.role === "admin",
             )
             .map(([hash, label]) => (
               <a
@@ -395,6 +398,8 @@ export function App() {
       </aside>
       {section === "#connect-agent" && identity.value.role === "admin" ? (
         <ConnectAgentPage profile={identity.value} />
+      ) : section === "#ai-agents" && identity.value.role === "admin" ? (
+        <AiAgentsPage />
       ) : section === "#skills" ? (
         <SkillsPage actorRole={identity.value.role} />
       ) : section === "#scripts" ? (

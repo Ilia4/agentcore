@@ -6,12 +6,13 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agentcore.ai.scopes import AI_SCOPES
 from agentcore.api.errors import ApiError
 from agentcore.db.models import Agent
 from agentcore.gateway.models import Invitation
 from agentcore.identity.sessions import digest_token
 
-SCOPES = frozenset({"tools:search", "tools:execute", "scripts:submit", "events:write"})
+SCOPES = frozenset({"tools:search", "tools:execute", "scripts:submit", "events:write"}) | AI_SCOPES
 PROJECT_PATTERN = re.compile(r"[a-z][a-z0-9-]{0,62}[a-z0-9]$|[a-z]$")
 
 
@@ -20,6 +21,8 @@ def create_invitation(
 ) -> tuple[Invitation, str]:
     if PROJECT_PATTERN.fullmatch(project_slug) is None or not set(scopes) <= SCOPES:
         raise ValueError("Invalid project or scopes.")
+    if set(scopes) & AI_SCOPES and not set(scopes) <= AI_SCOPES:
+        raise ValueError("Bridge scopes require a dedicated invitation.")
     if not scopes or len(scopes) != len(set(scopes)) or not 1 <= hours <= 168:
         raise ValueError("Invitation requires unique scopes and a bounded lifetime.")
     raw = token_urlsafe(32)
