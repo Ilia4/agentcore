@@ -1,7 +1,15 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, UniqueConstraint, func
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    String,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -97,3 +105,45 @@ class SimilarityResult(Base):
     )
     algorithm: Mapped[str] = mapped_column(String(32), primary_key=True)
     details: Mapped[dict] = mapped_column(JSONB)
+
+
+class SkillCandidate(Base):
+    __tablename__ = "skill_candidates"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    group_id: Mapped[UUID] = mapped_column(
+        ForeignKey("script_groups.id", ondelete="CASCADE"), unique=True
+    )
+    status: Mapped[str] = mapped_column(String(24))
+    evidence_version: Mapped[int]
+    evidence_digest: Mapped[str] = mapped_column(String(64))
+    rejected_digest: Mapped[str | None] = mapped_column(String(64))
+
+
+class CandidateEvidence(Base):
+    __tablename__ = "candidate_evidence"
+
+    candidate_id: Mapped[UUID] = mapped_column(
+        ForeignKey("skill_candidates.id", ondelete="CASCADE"), primary_key=True
+    )
+    revision: Mapped[int] = mapped_column(primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    details: Mapped[dict] = mapped_column(JSONB)
+
+
+class CandidateSource(Base):
+    __tablename__ = "candidate_sources"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["candidate_id", "revision"],
+            ["candidate_evidence.candidate_id", "candidate_evidence.revision"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    candidate_id: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[int] = mapped_column(primary_key=True)
+    script_id: Mapped[UUID] = mapped_column(
+        ForeignKey("scripts.id", ondelete="CASCADE"), primary_key=True, index=True
+    )

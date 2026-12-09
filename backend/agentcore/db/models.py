@@ -16,11 +16,14 @@ from agentcore.identity.models import Role, UiSession, User
 from agentcore.jobs.models import Job
 from agentcore.patterns.models import (
     AnalysisRun,
+    CandidateEvidence,
+    CandidateSource,
     GroupMember,
     PatternExclusion,
     ScriptFingerprint,
     ScriptGroup,
     SimilarityResult,
+    SkillCandidate,
 )
 from agentcore.registry.models import (
     Skill,
@@ -35,6 +38,8 @@ __all__ = [
     "Agent",
     "AgentConnection",
     "AnalysisRun",
+    "CandidateEvidence",
+    "CandidateSource",
     "AgentKey",
     "Artifact",
     "AuditLog",
@@ -51,6 +56,7 @@ __all__ = [
     "ScriptFingerprint",
     "ScriptGroup",
     "SimilarityResult",
+    "SkillCandidate",
     "ScriptRun",
     "ScriptSubmission",
     "Setting",

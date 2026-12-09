@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from agentcore.api.errors import ApiError
 from agentcore.patterns.evidence import MAX_GROUP, members
 from agentcore.patterns.grouping import audit, lock_scope, replace_pair
-from agentcore.patterns.models import GroupMember, PatternExclusion, ScriptGroup
+from agentcore.patterns.models import GroupMember, PatternExclusion, ScriptGroup, SkillCandidate
 from agentcore.patterns.similarity import ALGORITHM, compare
 
 
@@ -87,6 +87,12 @@ def apply_decision(db: Session, owner: UUID, identity: UUID, decision: Decision)
         db.add_all([PatternExclusion(script_id=item) for item in ids])
     group.locked = True
     group.analyzed_at = datetime.now(UTC)
+    changed = [group.id, decision.other_group_id] if action == "merge" else [group.id]
+    db.execute(
+        update(SkillCandidate)
+        .where(SkillCandidate.group_id.in_(changed), SkillCandidate.status != "rejected")
+        .values(status="stale")
+    )
     audit(db, owner, group, action, decision.reason)
     db.flush()
     return group

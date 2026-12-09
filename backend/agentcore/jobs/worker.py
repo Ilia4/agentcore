@@ -72,7 +72,7 @@ def run_one(database: Database, settings: Settings | None = None) -> bool:
             run_execution(database, config, lease)
             return True
         if lease.kind == PATTERN_JOB:
-            run_pattern_job(database, lease)
+            run_pattern_job(database, lease, config)
             return True
     if (outcome := _execute(database, lease)) is not None:
         with database.session.begin() as db:

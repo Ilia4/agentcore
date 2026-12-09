@@ -14,6 +14,7 @@ from agentcore.db.connection import Database
 from agentcore.db.models import AuditLog
 from agentcore.jobs.models import Job
 from agentcore.jobs.queue import Lease, enqueue, finish, lease_matches
+from agentcore.patterns.candidates import sync_candidates
 from agentcore.patterns.evidence import MAX_GROUP, Member, members
 from agentcore.patterns.exact import eligible, fingerprint, record
 from agentcore.patterns.models import (
@@ -270,7 +271,7 @@ class ObsoleteLease(Exception):
     pass
 
 
-def run_pattern_job(database: Database, lease: Lease) -> None:
+def run_pattern_job(database: Database, lease: Lease, settings: Settings) -> None:
     try:
         with database.session.begin() as db:
             run = db.scalar(select(AnalysisRun).where(AnalysisRun.job_id == lease.job_id))
@@ -281,6 +282,7 @@ def run_pattern_job(database: Database, lease: Lease) -> None:
             if db.scalar(select(Job.id).where(lease_matches(lease))) is None:
                 return
             analyze(db, run)
+            sync_candidates(db, run.owner_id, run.project_slug, run.min_tasks, settings)
             if not finish(db, lease, "succeeded"):
                 raise ObsoleteLease
     except ObsoleteLease:

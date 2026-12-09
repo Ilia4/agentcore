@@ -14,6 +14,7 @@ from agentcore.db.models import AuditLog
 from agentcore.gateway.limits import rate_limit
 from agentcore.identity.sessions import Authenticated, CsrfProtected, Principal
 from agentcore.jobs.models import Job
+from agentcore.patterns.candidates import CandidateView, candidate_query, candidate_view
 from agentcore.patterns.evidence import confirmed_tasks, demand, members
 from agentcore.patterns.grouping import enqueue_analysis
 from agentcore.patterns.manual import Decision, apply_decision, owned_group
@@ -23,6 +24,7 @@ from agentcore.patterns.models import (
     ScriptFingerprint,
     ScriptGroup,
     SimilarityResult,
+    SkillCandidate,
 )
 from agentcore.patterns.similarity import ALGORITHM, compare
 from agentcore.scripts.models import Script
@@ -134,6 +136,7 @@ class GroupDetail(GroupView):
     scripts: list[MemberView]
     pairs: list[PairView]
     history: list[ChangeView]
+    candidate: CandidateView | None
 
 
 class Overview(BaseModel):
@@ -141,6 +144,8 @@ class Overview(BaseModel):
     analyzed_scripts: int
     errors: int
     groups: int
+    candidates: int
+    existing_coverage: int
     algorithm: str
     last_analysis: AnalysisView | None
 
@@ -273,6 +278,18 @@ def overview(
         )
         or 0
     )
+    candidate_totals = (
+        select(
+            func.count().filter(SkillCandidate.status != "existing_tool"),
+            func.count().filter(SkillCandidate.status == "existing_tool"),
+        )
+        .select_from(ScriptGroup)
+        .join(SkillCandidate)
+        .where(ScriptGroup.owner_id == actor.user.id, candidate_query().exists())
+    )
+    if project:
+        candidate_totals = candidate_totals.where(ScriptGroup.project_slug == project)
+    candidates, covered = db.execute(candidate_totals).one()
     last = db.execute(
         latest.order_by(AnalysisRun.created_at.desc(), AnalysisRun.id).limit(1)
     ).first()
@@ -281,6 +298,8 @@ def overview(
         analyzed_scripts=analyzed,
         errors=errors,
         groups=groups,
+        candidates=candidates,
+        existing_coverage=covered,
         algorithm=ALGORITHM,
         last_analysis=analysis_view(*last) if last else None,
     )
@@ -299,6 +318,8 @@ def list_groups(
     since: datetime | None = None,
     similarity: Annotated[float | None, Query(ge=0, le=1)] = None,
     status: Literal["observed", "repeated", "review"] | None = None,
+    has_candidate: bool | None = None,
+    has_tool: bool | None = None,
     sort: Literal["newest", "tasks", "similarity"] = "newest",
     limit: PageSize = 20,
     offset: PageOffset = 0,
@@ -382,6 +403,16 @@ def list_groups(
         query = query.where(quantity >= min_tasks)
     if similarity is not None:
         query = query.where(pair_source >= similarity)
+    if has_candidate is not None:
+        condition = candidate_query().where(SkillCandidate.status != "existing_tool").exists()
+        query = query.where(condition if has_candidate else ~condition)
+    if has_tool is not None:
+        condition = (
+            candidate_query()
+            .where(SkillCandidate.status.in_(("existing_tool", "extension")))
+            .exists()
+        )
+        query = query.where(condition if has_tool else ~condition)
     if status == "review":
         query = query.where(group.locked.is_(True))
     elif status:
@@ -418,6 +449,7 @@ def group_detail(
     return GroupDetail(
         **summary.model_dump(),
         pairs=pairs,
+        candidate=candidate_view(db, group, request.app.state.settings),
         history=[
             ChangeView(
                 action=item.action, reason=item.details["reason"], occurred_at=item.created_at
@@ -448,6 +480,16 @@ def group_detail(
             for item in live
         ],
     )
+
+
+@router.get("/groups/{group_id}/candidate")
+def get_candidate(
+    group_id: UUID,
+    actor: Authenticated,
+    db: DbSession,
+    request: Request,
+) -> CandidateView | None:
+    return candidate_view(db, owned_group(db, actor.user.id, group_id), request.app.state.settings)
 
 
 @router.post("/groups/{group_id}/decisions")

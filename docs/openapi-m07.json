@@ -512,6 +512,66 @@
         "title": "ArtifactInfo",
         "type": "object"
       },
+      "CandidateView": {
+        "properties": {
+          "evidence_digest": {
+            "title": "Evidence Digest",
+            "type": "string"
+          },
+          "evidence_version": {
+            "title": "Evidence Version",
+            "type": "integer"
+          },
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "proposal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Proposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Source Ids",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_count": {
+            "title": "Task Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "group_id",
+          "status",
+          "evidence_version",
+          "evidence_digest",
+          "source_ids",
+          "task_count",
+          "proposal"
+        ],
+        "title": "CandidateView",
+        "type": "object"
+      },
       "CatalogItem": {
         "properties": {
           "agent_id": {
@@ -907,6 +967,122 @@
           "files"
         ],
         "title": "DraftInput",
+        "type": "object"
+      },
+      "Economics": {
+        "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "builder_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Builder Tokens"
+          },
+          "creation_cost": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Creation Cost"
+          },
+          "estimated": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated"
+          },
+          "estimated_break_even": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Break Even"
+          },
+          "estimated_savings": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Savings"
+          },
+          "observed_model_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Model Tokens"
+          },
+          "reviewer_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewer Tokens"
+          },
+          "tasks_with_telemetry": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tasks With Telemetry"
+          },
+          "tester_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tester Tokens"
+          }
+        },
+        "title": "Economics",
         "type": "object"
       },
       "EnrollInput": {
@@ -1393,6 +1569,16 @@
             "title": "Analyzed At",
             "type": "string"
           },
+          "candidate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CandidateView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "conflicts": {
             "items": {
               "type": "string"
@@ -1533,7 +1719,8 @@
           "explanation",
           "scripts",
           "pairs",
-          "history"
+          "history",
+          "candidate"
         ],
         "title": "GroupDetail",
         "type": "object"
@@ -2604,12 +2791,20 @@
             "title": "Analyzed Scripts",
             "type": "integer"
           },
+          "candidates": {
+            "title": "Candidates",
+            "type": "integer"
+          },
           "eligible_scripts": {
             "title": "Eligible Scripts",
             "type": "integer"
           },
           "errors": {
             "title": "Errors",
+            "type": "integer"
+          },
+          "existing_coverage": {
+            "title": "Existing Coverage",
             "type": "integer"
           },
           "groups": {
@@ -2632,6 +2827,8 @@
           "analyzed_scripts",
           "errors",
           "groups",
+          "candidates",
+          "existing_coverage",
           "algorithm",
           "last_analysis"
         ],
@@ -2721,6 +2918,197 @@
           "role"
         ],
         "title": "Profile",
+        "type": "object"
+      },
+      "Proposal": {
+        "properties": {
+          "agent_count": {
+            "title": "Agent Count",
+            "type": "integer"
+          },
+          "category": {
+            "default": "tables",
+            "title": "Category",
+            "type": "string"
+          },
+          "complexity": {
+            "title": "Complexity",
+            "type": "string"
+          },
+          "conflicts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "economics": {
+            "$ref": "#/components/schemas/Economics"
+          },
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "generalization_reason": {
+            "title": "Generalization Reason",
+            "type": "string"
+          },
+          "justification": {
+            "title": "Justification",
+            "type": "string"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "machine_name": {
+            "title": "Machine Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "observed_window_days": {
+            "title": "Observed Window Days",
+            "type": "integer"
+          },
+          "parameters": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Parameters",
+            "type": "array"
+          },
+          "potential_benefit": {
+            "title": "Potential Benefit",
+            "type": "string"
+          },
+          "proposal_kind": {
+            "title": "Proposal Kind",
+            "type": "string"
+          },
+          "proposed_output": {
+            "title": "Proposed Output",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          },
+          "related_tools": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedTool"
+            },
+            "title": "Related Tools",
+            "type": "array"
+          },
+          "required_permissions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Required Permissions"
+          },
+          "structural_features": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Structural Features",
+            "type": "array"
+          },
+          "supported_tasks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supported Tasks",
+            "type": "array"
+          },
+          "task_count": {
+            "title": "Task Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "machine_name",
+          "name",
+          "purpose",
+          "justification",
+          "supported_tasks",
+          "parameters",
+          "proposed_output",
+          "examples",
+          "task_count",
+          "agent_count",
+          "observed_window_days",
+          "structural_features",
+          "generalization_reason",
+          "limitations",
+          "conflicts",
+          "complexity",
+          "potential_benefit",
+          "proposal_kind",
+          "related_tools",
+          "economics"
+        ],
+        "title": "Proposal",
+        "type": "object"
+      },
+      "RelatedTool": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "relation": {
+            "title": "Relation",
+            "type": "string"
+          },
+          "tool_id": {
+            "title": "Tool Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tool_id",
+          "version",
+          "digest",
+          "name",
+          "relation",
+          "reason"
+        ],
+        "title": "RelatedTool",
         "type": "object"
       },
       "RollbackInput": {
@@ -6315,6 +6703,38 @@
           },
           {
             "in": "query",
+            "name": "has_candidate",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Candidate"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_tool",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Tool"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
@@ -6419,6 +6839,57 @@
           }
         },
         "summary": "Group Detail",
+        "tags": [
+          "patterns"
+        ]
+      }
+    },
+    "/api/v1/patterns/groups/{group_id}/candidate": {
+      "get": {
+        "operationId": "get_candidate_api_v1_patterns_groups__group_id__candidate_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "group_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Group Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CandidateView"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Candidate Api V1 Patterns Groups  Group Id  Candidate Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Candidate",
         "tags": [
           "patterns"
         ]
