@@ -11,14 +11,19 @@ export function SkillsPage({
   actorRole,
   selection,
   project,
+  status,
 }: {
   actorRole: Profile["role"];
   selection?: string;
   project?: string;
+  status?: string;
 }) {
-  const [filter, setFilter] = useState(() =>
-    project ? new URLSearchParams({ project }).toString() : "",
-  );
+  const [filter, setFilter] = useState(() => {
+    const params = new URLSearchParams();
+    if (project) params.set("project", project);
+    if (status) params.set("status", status);
+    return params.toString();
+  });
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(selection);
   const load = useCallback(
@@ -74,7 +79,7 @@ export function SkillsPage({
         </label>
         <label>
           Статус
-          <select name="status">
+          <select name="status" defaultValue={status}>
             <option value="">Любой</option>
             <option value="published">Опубликован</option>
             <option value="draft">Черновик</option>

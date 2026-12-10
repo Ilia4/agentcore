@@ -303,13 +303,21 @@ function ScriptCard({ id }: { id: string }) {
 export function ScriptsPage({
   selection,
   project,
+  dateFrom,
+  dateTo,
 }: {
   selection?: string;
   project?: string;
+  dateFrom?: string;
+  dateTo?: string;
 } = {}) {
-  const [filter, setFilter] = useState(() =>
-    project ? new URLSearchParams({ project }).toString() : "",
-  );
+  const [filter, setFilter] = useState(() => {
+    const params = new URLSearchParams();
+    if (project) params.set("project", project);
+    if (dateFrom) params.set("date_from", dateFrom);
+    if (dateTo) params.set("date_to", dateTo);
+    return params.toString();
+  });
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState(selection);
   const load = useCallback(
@@ -411,11 +419,12 @@ export function ScriptsPage({
           </select>
         </label>
         <label>
-          Добавлен с<input type="date" name="date_from" />
+          Добавлен с
+          <input type="date" name="date_from" defaultValue={dateFrom} />
         </label>
         <label>
           Добавлен по
-          <input type="date" name="date_to" />
+          <input type="date" name="date_to" defaultValue={dateTo} />
         </label>
         <label>
           Сортировка

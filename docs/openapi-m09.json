@@ -4041,7 +4041,9 @@
                     "published",
                     "blocked",
                     "failed",
-                    "cancelled"
+                    "cancelled",
+                    "waiting",
+                    "revision"
                   ],
                   "type": "string"
                 },

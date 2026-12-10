@@ -220,6 +220,10 @@
       },
       "Dashboard": {
         "properties": {
+          "active_pipelines": {
+            "title": "Active Pipelines",
+            "type": "integer"
+          },
           "activity": {
             "items": {
               "additionalProperties": true,
@@ -248,9 +252,21 @@
             "title": "Approvals",
             "type": "array"
           },
+          "candidates": {
+            "title": "Candidates",
+            "type": "integer"
+          },
           "execution_mode": {
             "title": "Execution Mode",
             "type": "string"
+          },
+          "groups": {
+            "title": "Groups",
+            "type": "integer"
+          },
+          "incorrect_script_runs": {
+            "title": "Incorrect Script Runs",
+            "type": "integer"
           },
           "job_series": {
             "items": {
@@ -260,17 +276,52 @@
             "title": "Job Series",
             "type": "array"
           },
+          "measured_economy": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured Economy"
+          },
+          "online_agents": {
+            "title": "Online Agents",
+            "type": "integer"
+          },
+          "operational_activity": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceActivityEntry"
+            },
+            "title": "Operational Activity",
+            "type": "array"
+          },
           "pending_count": {
             "title": "Pending Count",
+            "type": "integer"
+          },
+          "pending_publications": {
+            "title": "Pending Publications",
             "type": "integer"
           },
           "published_skills": {
             "title": "Published Skills",
             "type": "integer"
           },
+          "registered_agents": {
+            "title": "Registered Agents",
+            "type": "integer"
+          },
           "reuse_rate": {
             "title": "Reuse Rate",
             "type": "null"
+          },
+          "script_runs": {
+            "title": "Script Runs",
+            "type": "integer"
           },
           "scripts": {
             "title": "Scripts",
@@ -316,10 +367,18 @@
             "title": "Top Skills",
             "type": "array"
           },
+          "unknown_agents": {
+            "title": "Unknown Agents",
+            "type": "integer"
+          },
           "usage": {
             "additionalProperties": true,
             "title": "Usage",
             "type": "object"
+          },
+          "verified_script_runs": {
+            "title": "Verified Script Runs",
+            "type": "integer"
           }
         },
         "required": [
@@ -329,13 +388,25 @@
           "agent_series",
           "job_series",
           "agents",
+          "registered_agents",
+          "online_agents",
+          "unknown_agents",
           "published_skills",
           "scripts",
+          "script_runs",
+          "verified_script_runs",
+          "incorrect_script_runs",
+          "groups",
+          "candidates",
           "pending_count",
+          "pending_publications",
+          "active_pipelines",
           "stages",
           "approvals",
           "top_skills",
           "activity",
+          "operational_activity",
+          "measured_economy",
           "execution_mode",
           "services"
         ],
@@ -730,6 +801,66 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WorkspaceActivityEntry": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "identity": {
+            "format": "uuid",
+            "title": "Identity",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "target",
+          "identity",
+          "project",
+          "occurred_at",
+          "status"
+        ],
+        "title": "WorkspaceActivityEntry",
         "type": "object"
       },
       "WorkspaceJobIndex": {

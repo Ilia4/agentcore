@@ -1,6 +1,8 @@
-import { Activity, Bot, Code2, Layers3, Repeat2, Shield } from "lucide-react";
+import { Activity, Bot, Code2, Layers3, Shield, Workflow } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useState } from "react";
+import type { Economics } from "./analytics-api";
 import { request } from "./api";
+import { useText } from "./locale";
 import { ServiceBadge, type ServiceState } from "./system-information";
 import {
   Badge,
@@ -35,9 +37,20 @@ type Overview = {
   agent_series: Usage[];
   job_series: Usage[];
   agents: number;
+  registered_agents: number;
+  online_agents: number;
+  unknown_agents: number;
   published_skills: number;
   scripts: number;
+  script_runs: number;
+  verified_script_runs: number;
+  incorrect_script_runs: number;
+  groups: number;
+  candidates: number;
   pending_count: number;
+  pending_publications: number;
+  active_pipelines: number;
+  measured_economy: Economics | null;
   stages: Record<string, number>;
   approvals: {
     id: string;
@@ -45,6 +58,7 @@ type Overview = {
     purpose: string | null;
     tasks: number | null;
     updated_at: string;
+    project?: string;
   }[];
   top_skills: {
     id: string;
@@ -58,12 +72,22 @@ type Overview = {
     id: string;
     agent_id: string;
     agent: string;
+    project?: string;
     task_id: string | null;
     event_type: string;
     occurred_at: string;
     status: string | null;
     total_tokens: number | null;
     duration_ms: number | null;
+  }[];
+  operational_activity: {
+    id: string;
+    kind: string;
+    target: string;
+    identity: string;
+    project: string | null;
+    occurred_at: string;
+    status: string | null;
   }[];
   execution_mode: string;
   services?: Record<string, ServiceState>;
@@ -247,6 +271,7 @@ export function OverviewPage({
   project?: string;
   admin: boolean;
 }) {
+  const t = useText();
   const [period, setPeriod] = useState("7");
   const [range, setRange] = useState(() => makeRange(7));
   const [dateError, setDateError] = useState(false);
@@ -269,10 +294,22 @@ export function OverviewPage({
   );
   const { state, reload } = useRemote(load);
   const data = state.kind === "ready" ? state.value : null;
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({
+    date_from: range.from,
+    date_to: range.to,
+  });
   if (project) params.set("project", project);
   if (data?.synthetic) params.set("synthetic", "true");
   const analytics = `#token-analytics?${params}`;
+  function link(
+    path: string,
+    values: Record<string, string> = {},
+    itemProject = project,
+  ) {
+    const query = new URLSearchParams(values);
+    if (itemProject) query.set("project", itemProject);
+    return query.size ? `${path}?${query}` : path;
+  }
   const stageLink = (stage: string) => {
     const query = new URLSearchParams({
       stage,
@@ -292,10 +329,51 @@ export function OverviewPage({
             `${value} ${currency}${basis === "estimated" ? " · оценка" : ""}`,
         ),
     );
-  const activity =
-    data?.activity.filter(
-      (item) => !eventFilter || item.event_type === eventFilter,
-    ) ?? [];
+  const targets: Record<string, [string, string]> = {
+    agent: ["#agents", "agent"],
+    script: ["#scripts", "script"],
+    candidate: ["#approvals", "candidate"],
+    pipeline: ["#build-pipeline", "run"],
+    suite: ["#testing", "suite"],
+    job: ["#jobs", "job"],
+    experiment: ["#evaluation", "experiment"],
+  };
+  const activity = [
+    ...(data?.activity ?? []).map((item) => ({
+      ...item,
+      href: admin
+        ? link(
+            "#agents",
+            { agent: item.agent_id, event: item.id },
+            item.project,
+          )
+        : undefined,
+    })),
+    ...(data?.operational_activity ?? []).map((item) => {
+      const [path, key] =
+        item.target === "approval"
+          ? [
+              "#approvals",
+              item.status === "publication" ? "publication" : "candidate",
+            ]
+          : targets[item.target];
+      return {
+        id: item.id,
+        agent: null,
+        event_type: item.kind,
+        occurred_at: item.occurred_at,
+        task_id: null,
+        status: item.status,
+        total_tokens: null,
+        duration_ms: null,
+        href: link(path, { [key]: item.identity }, item.project ?? undefined),
+      };
+    }),
+  ].sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at));
+  const recent = activity
+    .filter((item) => !eventFilter || item.event_type === eventFilter)
+    .slice(0, 15);
+  const economy = data?.measured_economy;
   function customDates(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -309,7 +387,7 @@ export function OverviewPage({
   }
   return (
     <main className="content overview">
-      <PageHeader title="Overview">
+      <PageHeader title={t(["Обзор", "Overview"])}>
         <div className="overview-heading-controls">
           <Badge>Private Beta</Badge>
           {data?.synthetic && (
@@ -358,28 +436,39 @@ export function OverviewPage({
         <>
           <div className="overview-metrics">
             <MetricLink
-              title="Connected Agents"
+              title={t(["Агенты", "Agents"])}
               icon={<Bot />}
-              value={display(data.agents)}
-              note="Активные подключения"
-              href={admin ? "#agents" : analytics}
+              value={display(data.registered_agents)}
+              note={t([
+                `${display(data.online_agents)} в сети · ${display(data.unknown_agents)} неизвестно`,
+                `${display(data.online_agents)} online · ${display(data.unknown_agents)} unknown`,
+              ])}
+              href={admin ? link("#agents") : analytics}
             />
             <MetricLink
-              title="Published Skills"
+              title={t(["Опубликованные инструменты", "Published skills"])}
               icon={<Layers3 />}
               value={display(data.published_skills)}
-              note="Действующие версии"
-              href="#skills"
+              note={t(["Действующие версии", "Active versions"])}
+              href={link("#skills", { status: "published" })}
             />
             <MetricLink
-              title="Script Submissions"
+              title={t(["Скрипты", "Scripts"])}
               icon={<Code2 />}
               value={display(data.scripts)}
-              note="Уникальные скрипты за период"
-              href="#scripts"
+              note={t([
+                `${display(data.script_runs)} запусков за период`,
+                `${display(data.script_runs)} runs in period`,
+              ])}
+              href={link("#scripts", {
+                date_from: range.from.slice(0, 10),
+                date_to: new Date(Date.parse(range.to) - 1)
+                  .toISOString()
+                  .slice(0, 10),
+              })}
             />
             <MetricLink
-              title="Token Usage / Cost"
+              title={t(["Токены и стоимость", "Token usage and cost"])}
               icon={<Activity />}
               value={
                 money?.length
@@ -394,18 +483,24 @@ export function OverviewPage({
               href={analytics}
             />
             <MetricLink
-              title="Reuse Rate"
-              icon={<Repeat2 />}
-              value="—"
-              note="Нет подтверждённой корреляции"
-              href={analytics}
+              title={t(["Группы и кандидаты", "Groups and candidates"])}
+              icon={<Workflow />}
+              value={display(data.groups)}
+              note={t([
+                `${display(data.candidates)} кандидатов за период`,
+                `${display(data.candidates)} candidates in period`,
+              ])}
+              href={link("#patterns")}
             />
             <MetricLink
-              title="Pending Approvals"
+              title={t(["Ожидают решения", "Awaiting decision"])}
               icon={<Shield />}
-              value={display(data.pending_count)}
-              note="Ожидают рассмотрения"
-              href="#approvals"
+              value={display(data.pending_count + data.pending_publications)}
+              note={t([
+                `${display(data.pending_publications)} на публикацию`,
+                `${display(data.pending_publications)} for publication`,
+              ])}
+              href={link("#approvals")}
             />
           </div>
           <div className="overview-grid">
@@ -419,12 +514,24 @@ export function OverviewPage({
             <Card>
               <header>
                 <h2>Build Pipeline</h2>
-                <a href="#build-pipeline">Все разработки</a>
+                <a
+                  href={link("#build-pipeline", {
+                    since: range.from,
+                    before: range.to,
+                    synthetic: String(data.synthetic),
+                  })}
+                >
+                  {display(data.active_pipelines)} в работе
+                </a>
               </header>
               <ol className="overview-stages">
                 {stages.map(([id, name]) => (
                   <li key={id}>
-                    <a href={id === "candidate" ? "#approvals" : stageLink(id)}>
+                    <a
+                      href={
+                        id === "candidate" ? link("#patterns") : stageLink(id)
+                      }
+                    >
                       <strong>{display(data.stages[id])}</strong>
                       {name}
                     </a>
@@ -436,6 +543,8 @@ export function OverviewPage({
                   ["blocked", "Заблокировано"],
                   ["failed", "Ошибки"],
                   ["cancelled", "Отменено"],
+                  ["waiting", "Ожидают агента"],
+                  ["revision", "На доработке"],
                 ].map(([id, name]) => (
                   <a key={id} href={stageLink(id)}>
                     {name} <Badge>{display(data.stages[id])}</Badge>
@@ -446,7 +555,7 @@ export function OverviewPage({
             <Card>
               <header>
                 <h2>Top Skills</h2>
-                <a href="#skills">Все инструменты</a>
+                <a href={link("#skills")}>Все инструменты</a>
               </header>
               {data.top_skills.length ? (
                 <Table>
@@ -482,7 +591,7 @@ export function OverviewPage({
             <Card>
               <header>
                 <h2>Pending Approvals</h2>
-                <a href="#approvals">Все заявки</a>
+                <a href={link("#approvals")}>Все заявки</a>
               </header>
               {data.approvals.length ? (
                 <ul className="overview-approvals">
@@ -497,7 +606,11 @@ export function OverviewPage({
                       </div>
                       <a
                         className="button"
-                        href={`#approvals?candidate=${item.id}`}
+                        href={link(
+                          "#approvals",
+                          { candidate: item.id },
+                          item.project,
+                        )}
                       >
                         Review
                       </a>
@@ -510,10 +623,10 @@ export function OverviewPage({
             </Card>
             <Card>
               <header>
-                <h2>Recent Agent Activity</h2>
-                <a href={admin ? "#agents" : analytics}>История</a>
+                <h2>{t(["Последняя активность", "Recent activity"])}</h2>
+                <a href={link("#jobs")}>{t(["Задания", "Jobs"])}</a>
               </header>
-              {data.activity.length > 0 && (
+              {activity.length > 0 && (
                 <label className="overview-event-filter">
                   Тип события
                   <select
@@ -521,15 +634,15 @@ export function OverviewPage({
                     onChange={(event) => setEventFilter(event.target.value)}
                   >
                     <option value="">Все события</option>
-                    {[
-                      ...new Set(data.activity.map((item) => item.event_type)),
-                    ].map((type) => (
-                      <option key={type}>{type}</option>
-                    ))}
+                    {[...new Set(activity.map((item) => item.event_type))].map(
+                      (type) => (
+                        <option key={type}>{type}</option>
+                      ),
+                    )}
                   </select>
                 </label>
               )}
-              {activity.length ? (
+              {recent.length ? (
                 <Table>
                   <thead>
                     <tr>
@@ -543,19 +656,17 @@ export function OverviewPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {activity.map((item) => (
-                      <tr key={item.id}>
+                    {recent.map((item) => (
+                      <tr key={`${item.id}:${item.event_type}`}>
                         <td>{stamp(item.occurred_at)}</td>
+                        <td>{item.agent ?? "—"}</td>
                         <td>
-                          {admin ? (
-                            <a href={`#agents?agent=${item.agent_id}`}>
-                              {item.agent}
-                            </a>
+                          {item.href ? (
+                            <a href={item.href}>{item.event_type}</a>
                           ) : (
-                            item.agent
+                            item.event_type
                           )}
                         </td>
-                        <td>{item.event_type}</td>
                         <td title={item.task_id ?? undefined}>
                           {item.task_id?.slice(0, 8) ?? "—"}
                         </td>
@@ -569,6 +680,64 @@ export function OverviewPage({
               ) : (
                 <EmptyState>Событий для этого фильтра нет.</EmptyState>
               )}
+            </Card>
+            <Card>
+              <header>
+                <h2>
+                  {t([
+                    "Подтверждённая эффективность",
+                    "Measured effectiveness",
+                  ])}
+                </h2>
+                <a href={link("#evaluation")}>
+                  {t(["Эксперименты", "Experiments"])}
+                </a>
+              </header>
+              {economy?.comparable_pairs ? (
+                <dl className="overview-system">
+                  <div>
+                    <dt>Пары A/B</dt>
+                    <dd>{display(economy.comparable_pairs)}</dd>
+                  </div>
+                  <div>
+                    <dt>Gross token saving</dt>
+                    <dd>{display(economy.gross_tokens)}</dd>
+                  </div>
+                  <div>
+                    <dt>Net token saving</dt>
+                    <dd>{display(economy.net_tokens)}</dd>
+                  </div>
+                  <div>
+                    <dt>Точка окупаемости</dt>
+                    <dd>{display(economy.break_even)}</dd>
+                  </div>
+                  {Object.entries(economy.gross_money_by_currency).map(
+                    ([currency, amount]) => (
+                      <div key={currency}>
+                        <dt>Экономия {currency}</dt>
+                        <dd>{amount}</dd>
+                      </div>
+                    ),
+                  )}
+                </dl>
+              ) : (
+                <EmptyState>
+                  {t([
+                    "Нет сопоставимых измерений обычного контура.",
+                    "No comparable measurements in the regular cohort.",
+                  ])}
+                </EmptyState>
+              )}
+              <p>
+                {t([
+                  "Проверенные результаты запусков скриптов",
+                  "Verified script run outcomes",
+                ])}{" "}
+                {display(data.verified_script_runs)} /{" "}
+                {display(
+                  data.verified_script_runs + data.incorrect_script_runs,
+                )}
+              </p>
             </Card>
             <Card>
               <header>

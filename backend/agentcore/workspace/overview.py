@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from agentcore.ai.bridge_provider import HEARTBEAT_TTL
@@ -17,9 +17,12 @@ from agentcore.analytics.aggregation import (
     summary_for,
     time_series,
 )
+from agentcore.analytics.economics import economics
 from agentcore.analytics.report_money import TariffTimeline, report_money
 from agentcore.api.errors import ApiError
+from agentcore.approvals.models import ApprovalProposal, PublicationReview
 from agentcore.approvals.proposals import proposal_ids, view_proposal
+from agentcore.approvals.publications import scoped_publications
 from agentcore.compute.models import ToolExecution
 from agentcore.config import Settings
 from agentcore.db.dependencies import DbSession
@@ -27,9 +30,15 @@ from agentcore.db.models import Agent, Event
 from agentcore.gateway.usage_models import ModelCall
 from agentcore.identity.sessions import Authenticated
 from agentcore.jobs.models import Job
+from agentcore.patterns.models import ScriptGroup, SkillCandidate
 from agentcore.pipeline.models import PIPELINE_GROUPS, PipelineRun
 from agentcore.registry.models import Skill, SkillActive, SkillVersion
-from agentcore.scripts.models import Script
+from agentcore.scripts.models import Script, ScriptRun
+from agentcore.workspace.activity import (
+    WorkspaceActivityEntry,
+    operational_activity,
+    project_predicate,
+)
 from agentcore.workspace.service_health import HeartbeatState, heartbeats
 
 router = APIRouter(prefix="/api/v1/workspace", tags=["workspace"])
@@ -42,23 +51,71 @@ class Dashboard(BaseModel):
     agent_series: list[dict[str, Any]]
     job_series: list[dict[str, Any]]
     agents: int
+    registered_agents: int
+    online_agents: int
+    unknown_agents: int
     published_skills: int
     scripts: int
+    script_runs: int
+    verified_script_runs: int
+    incorrect_script_runs: int
+    groups: int
+    candidates: int
     pending_count: int
+    pending_publications: int
+    active_pipelines: int
     reuse_rate: None = None
     stages: dict[str, int]
     approvals: list[dict[str, Any]]
     top_skills: list[dict[str, Any]]
     activity: list[dict[str, Any]]
+    operational_activity: list[WorkspaceActivityEntry]
+    measured_economy: dict[str, Any] | None
     execution_mode: str
     services: dict[str, HeartbeatState]
 
 
-def project_predicate(column, scope: UsageFilter):
-    if scope.project is not None:
-        return column == scope.project
-    synthetic = column.startswith("synthetic-")
-    return synthetic if scope.synthetic else or_(column.is_(None), ~synthetic)
+CONNECTOR_HEARTBEAT_TTL = timedelta(minutes=5)
+
+
+def registered_agents(db: Session, owner: UUID, scope: UsageFilter) -> tuple[int, int, int, int]:
+    now = datetime.now(UTC)
+    enabled = Agent.status == "active"
+    active, registered, online, unknown = db.execute(
+        select(
+            func.count().filter(enabled),
+            func.count(),
+            func.count().filter(
+                enabled,
+                Agent.last_heartbeat_at > now - CONNECTOR_HEARTBEAT_TTL,
+                Agent.last_heartbeat_at <= now,
+            ),
+            func.count().filter(
+                enabled,
+                Agent.last_heartbeat_at.is_(None) | (Agent.last_heartbeat_at > now),
+            ),
+        ).where(Agent.owner_id == owner, project_predicate(Agent.project_slug, scope))
+    ).one()
+    return active, registered, online, unknown
+
+
+def script_run_counts(db: Session, owner: UUID, scope: UsageFilter) -> tuple[int, int, int]:
+    total, verified, incorrect = db.execute(
+        select(
+            func.count(ScriptRun.id),
+            func.count().filter(ScriptRun.result_status == "verified"),
+            func.count().filter(ScriptRun.result_status == "incorrect"),
+        )
+        .join(Script, Script.id == ScriptRun.script_id)
+        .where(
+            Script.owner_id == owner,
+            Script.expires_at > func.now(),
+            project_predicate(Script.project_slug, scope),
+            ScriptRun.occurred_at >= scope.date_from,
+            ScriptRun.occurred_at < scope.date_to,
+        )
+    ).one()
+    return total, verified, incorrect
 
 
 def bridge_health(db: Session, owner: UUID, scope: UsageFilter) -> HeartbeatState:
@@ -122,10 +179,16 @@ def pipeline_counts(db: Session, owner: UUID, scope: UsageFilter) -> dict[str, i
         .group_by(PipelineRun.status)
     )
     counts = {status: count for status, count in records}
-    return {
+    groups = {
         stage: sum(counts.get(status, 0) for status in statuses)
         for stage, statuses in PIPELINE_GROUPS.items()
     }
+    groups["active"] = sum(
+        count
+        for status, count in counts.items()
+        if status not in {"published", "failed", "cancelled", "tests_failed"}
+    )
+    return groups
 
 
 def popular_skills(db: Session, owner: UUID, scope: UsageFilter) -> list[dict]:
@@ -217,20 +280,42 @@ def overview(
     usage["money"] = money.get(None, {"known": 0, "by_currency": {}})
     usage["money_truncated"] = truncated
     pending_count, approvals = pending_proposals(db, owner, scope, settings)
+    pending_publications = db.scalar(
+        select(func.count()).select_from(
+            scoped_publications(owner)
+            .where(
+                PublicationReview.status == "pending",
+                project_predicate(ApprovalProposal.project_slug, scope),
+            )
+            .subquery()
+        )
+    )
+    active, registered, online, unknown = registered_agents(db, owner, scope)
+    script_runs, verified, incorrect = script_run_counts(db, owner, scope)
+    groups, candidates = db.execute(
+        select(func.count(ScriptGroup.id), func.count(SkillCandidate.id))
+        .outerjoin(SkillCandidate, SkillCandidate.group_id == ScriptGroup.id)
+        .where(
+            ScriptGroup.owner_id == owner,
+            project_predicate(ScriptGroup.project_slug, scope),
+            ScriptGroup.created_at >= scope.date_from,
+            ScriptGroup.created_at < scope.date_to,
+        )
+    ).one()
+    stages = pipeline_counts(db, owner, scope)
+    measured = None
+    if not scope.synthetic:
+        measured = to_jsonable_python(economics(db, owner, scope, include_breakdown=False))
     return Dashboard(
         synthetic=scope.synthetic,
         usage=to_jsonable_python(usage),
         series=time_series(db, rows, scope, bucket),
         agent_series=time_series(db, agents, scope, bucket),
         job_series=time_series(db, jobs, scope, bucket),
-        agents=db.scalar(
-            select(func.count(Agent.id)).where(
-                Agent.owner_id == owner,
-                Agent.status == "active",
-                project_predicate(Agent.project_slug, scope),
-            )
-        )
-        or 0,
+        agents=active,
+        registered_agents=registered,
+        online_agents=online,
+        unknown_agents=unknown,
         published_skills=db.scalar(
             select(func.count(Skill.id))
             .join(SkillActive, SkillActive.skill_id == Skill.id)
@@ -254,10 +339,21 @@ def overview(
         )
         or 0,
         pending_count=pending_count,
-        stages={"candidate": pending_count, **pipeline_counts(db, owner, scope)},
+        pending_publications=pending_publications or 0,
+        groups=groups,
+        candidates=candidates,
+        script_runs=script_runs,
+        verified_script_runs=verified,
+        incorrect_script_runs=incorrect,
+        active_pipelines=stages.pop("active"),
+        stages={"candidate": candidates, **stages},
         approvals=approvals,
         top_skills=popular_skills(db, owner, scope),
         activity=recent_activity(db, owner, scope),
+        operational_activity=operational_activity(
+            db, owner, scope, include_agent_links=actor.user.role_name == "admin"
+        ),
+        measured_economy=measured,
         execution_mode=settings.execution_mode,
         services={
             **heartbeats(db, telegram_enabled=settings.telegram_enabled),

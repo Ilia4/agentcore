@@ -334,19 +334,27 @@ function Details({
 export function ApprovalsPage({
   actorRole,
   candidateId,
+  publicationId,
   changed,
   project,
 }: {
   actorRole: Profile["role"];
   candidateId?: string;
+  publicationId?: string;
   changed: () => void;
   project?: string;
 }) {
-  const [tab, setTab] = useState<Tab>("pending");
+  const [tab, setTab] = useState<Tab>(
+    publicationId ? "publication" : "pending",
+  );
   const [params, setParams] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Selection | null>(
-    candidateId ? { kind: "proposal", id: candidateId } : null,
+    publicationId
+      ? { kind: "publication", id: publicationId }
+      : candidateId
+        ? { kind: "proposal", id: candidateId }
+        : null,
   );
   const { state, reload } = useRemote(
     useCallback(

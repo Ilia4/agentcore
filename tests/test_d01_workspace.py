@@ -95,6 +95,13 @@ def test_workspace_search_retains_owner_project_and_role_boundaries(migrated_db)
         assert private_preview.status_code == 200, private_preview.text
         dashboard = private_preview.json()
         assert dashboard["agents"] == 1
+        assert dashboard["registered_agents"] == 1
+        assert dashboard["unknown_agents"] == 1
+        assert dashboard["online_agents"] == 0
+        assert dashboard["script_runs"] == 0
+        assert dashboard["groups"] == 0
+        assert dashboard["measured_economy"] is None
+        assert [row["kind"] for row in dashboard["operational_activity"]] == ["agent.registered"]
         assert dashboard["usage"]["total_tokens"] is None
         assert dashboard["series"] == []
         assert dashboard["pending_count"] == 0
@@ -102,15 +109,54 @@ def test_workspace_search_retains_owner_project_and_role_boundaries(migrated_db)
         production_dashboard = admin.get(OVERVIEW).json()
         assert production_dashboard["synthetic"] is False
         assert production_dashboard["agents"] == 0
+        assert production_dashboard["operational_activity"] == []
+        assert production_dashboard["measured_economy"]["gross_tokens"] is None
         assert production_dashboard["usage"]["total_tokens"] is None
         synthetic_dashboard = admin.get(OVERVIEW, params={"synthetic": True}).json()
         assert synthetic_dashboard["synthetic"] is True
         assert synthetic_dashboard["agents"] == 1
         assert admin.get(OVERVIEW, params={"project": "synthetic-alpha"}).status_code == 422
         assert viewer.get(OVERVIEW).json()["agents"] == 0
+        assert not viewer.get(OVERVIEW, params={"synthetic": True}).json()["operational_activity"]
         assert [hit["title"] for hit in viewer.get(SEARCH, params={"q": "excel"}).json()] == [
             "synthetic_excel_private",
         ]
+    database.engine.dispose()
+
+
+def test_overview_heartbeat_and_registration_have_different_denominators(migrated_db):
+    database = Database(migrated_db)
+    bootstrap_admin(database, "synthetic-heartbeat-owner", PASSWORD)
+    now = datetime.now(UTC)
+    with database.session.begin() as db:
+        owner = db.scalar(select(User.id))
+        for label, status, heartbeat in (
+            ("online", "active", now - timedelta(seconds=20)),
+            ("stale", "active", now - timedelta(minutes=10)),
+            ("unknown", "active", None),
+            ("disabled", "disabled", now - timedelta(seconds=20)),
+            ("revoked", "revoked", now - timedelta(seconds=20)),
+        ):
+            db.add(
+                Agent(
+                    name=f"synthetic-{label}",
+                    owner_id=owner,
+                    project_slug="synthetic-heartbeats",
+                    runtime="hermes",
+                    status=status,
+                    last_heartbeat_at=heartbeat,
+                )
+            )
+    with TestClient(create_app(Settings(database_url=migrated_db))) as client:
+        assert signin(client, "synthetic-heartbeat-owner").status_code == 200
+        response = client.get(
+            OVERVIEW, params={"project": "synthetic-heartbeats", "synthetic": True}
+        )
+        assert response.status_code == 200, response.text
+        counts = response.json()
+        assert (counts["registered_agents"], counts["agents"]) == (5, 3)
+        assert (counts["online_agents"], counts["unknown_agents"]) == (1, 1)
+        assert sum(row["kind"] == "agent.heartbeat" for row in counts["operational_activity"]) == 4
     database.engine.dispose()
 
 

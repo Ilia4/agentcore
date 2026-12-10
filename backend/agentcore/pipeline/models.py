@@ -69,6 +69,8 @@ PIPELINE_GROUPS = {
     "blocked": ("waiting_for_sandbox", "publication_blocked", "requires_reconsideration"),
     "failed": ("tests_failed", "failed"),
     "cancelled": ("cancelled",),
+    "waiting": ("awaiting_builder", "waiting_for_agent", "waiting_for_tester"),
+    "revision": ("revision", "needs_revision", "requires_reconsideration"),
 }
 
 

@@ -239,7 +239,16 @@ def list_pipelines(
     project: Annotated[str | None, Query(max_length=64)] = None,
     status: Annotated[str | None, Query(max_length=32)] = None,
     stage: Literal[
-        "building", "review", "testing", "approval", "published", "blocked", "failed", "cancelled"
+        "building",
+        "review",
+        "testing",
+        "approval",
+        "published",
+        "blocked",
+        "failed",
+        "cancelled",
+        "waiting",
+        "revision",
     ]
     | None = None,
     synthetic: bool | None = None,

@@ -297,6 +297,8 @@ def economics(
     scope: UsageFilter,
     skill_id: UUID | None = None,
     expenses: EvaluationExpenses | None = None,
+    *,
+    include_breakdown: bool = True,
 ) -> dict:
     query = (
         select(EconomicMeasurement)
@@ -396,7 +398,7 @@ def economics(
             )
         }
         result["net_money"] = covered or None
-    if skill_id is None:
+    if skill_id is None and include_breakdown:
         rows = period_rows(owner, scope)
         result["normal_usage"] = summary_for(
             db, select(rows).where(rows.c.grain != "ai_job").subquery()

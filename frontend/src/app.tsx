@@ -563,12 +563,15 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
           actorRole={identity.value.role}
           selection={query.get("skill") ?? undefined}
           project={project}
+          status={query.get("status") ?? undefined}
         />
       ) : section === "#scripts" ? (
         <ScriptsPage
           key={scopedKey}
           project={project}
           selection={query.get("script") ?? undefined}
+          dateFrom={query.get("date_from") ?? undefined}
+          dateTo={query.get("date_to") ?? undefined}
         />
       ) : section === "#agents" && admin ? (
         <main className="content">
@@ -645,6 +648,7 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
             new URLSearchParams(hash.split("?")[1]).get("candidate") ??
             undefined
           }
+          publicationId={query.get("publication") ?? undefined}
           changed={() => setApprovalsVersion((value) => value + 1)}
         />
       ) : section === "#playground" ? (
