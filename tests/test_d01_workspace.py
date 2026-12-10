@@ -1,5 +1,8 @@
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
+from alembic.config import Config
+from alembic.script import ScriptDirectory
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -135,7 +138,8 @@ def test_system_information_is_owner_only_and_uses_observed_heartbeats(migrated_
         assert info["commit"] == "a" * 40
         assert datetime.fromisoformat(info["deployed_at"]) == now
         assert info["database_version"] and info["app_version"]
-        assert info["migrations"] == ["0037"]
+        alembic = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+        assert info["migrations"] == ScriptDirectory.from_config(alembic).get_heads()
         assert info["services"] == {
             "api": "healthy",
             "database": "healthy",

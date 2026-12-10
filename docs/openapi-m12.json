@@ -1,0 +1,1290 @@
+{
+  "components": {
+    "schemas": {
+      "BenchmarkSuitePage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkSuiteView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "BenchmarkSuitePage",
+        "type": "object"
+      },
+      "BenchmarkSuiteView": {
+        "additionalProperties": false,
+        "properties": {
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "categories": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "constraints": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Constraints",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "project_slug": {
+            "title": "Project Slug",
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "development",
+              "holdout",
+              "uncovered"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "series_id": {
+            "format": "uuid",
+            "title": "Series Id",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "synthetic",
+              "approved"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "frozen",
+              "archived"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_count": {
+            "title": "Task Count",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "series_id",
+          "owner_id",
+          "author_id",
+          "project_slug",
+          "name",
+          "description",
+          "purpose",
+          "source",
+          "status",
+          "version",
+          "task_count",
+          "digest",
+          "constraints",
+          "categories",
+          "created_at"
+        ],
+        "title": "BenchmarkSuiteView",
+        "type": "object"
+      },
+      "BenchmarkTaskView": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "aggregate_table",
+                  "compare_columns",
+                  "merge_tables"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "difficulty": {
+            "title": "Difficulty",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input_digest": {
+            "title": "Input Digest",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "synthetic",
+              "approved"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "suite_id": {
+            "format": "uuid",
+            "title": "Suite Id",
+            "type": "string"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "suite_id",
+          "version",
+          "task_key",
+          "name",
+          "category",
+          "family",
+          "difficulty",
+          "coverage",
+          "source",
+          "input_digest",
+          "digest"
+        ],
+        "title": "BenchmarkTaskView",
+        "type": "object"
+      },
+      "Exact": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison": {
+            "const": "exact",
+            "title": "Comparison",
+            "type": "string"
+          },
+          "expected": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Expected",
+            "type": "object"
+          }
+        },
+        "required": [
+          "comparison",
+          "expected"
+        ],
+        "title": "Exact",
+        "type": "object"
+      },
+      "ExpectedError": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison": {
+            "const": "error",
+            "title": "Comparison",
+            "type": "string"
+          },
+          "expected_error": {
+            "enum": [
+              "invalid_parameters",
+              "domain_error"
+            ],
+            "title": "Expected Error",
+            "type": "string"
+          }
+        },
+        "required": [
+          "comparison",
+          "expected_error"
+        ],
+        "title": "ExpectedError",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Invariant": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+            "title": "Field",
+            "type": "string"
+          },
+          "rule": {
+            "enum": [
+              "is_null",
+              "non_negative",
+              "non_empty",
+              "unique_items",
+              "sorted_ascending"
+            ],
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "rule"
+        ],
+        "title": "Invariant",
+        "type": "object"
+      },
+      "Invariants": {
+        "additionalProperties": false,
+        "properties": {
+          "comparison": {
+            "const": "invariants",
+            "title": "Comparison",
+            "type": "string"
+          },
+          "invariants": {
+            "items": {
+              "$ref": "#/components/schemas/Invariant"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Invariants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "comparison",
+          "invariants"
+        ],
+        "title": "Invariants",
+        "type": "object"
+      },
+      "JsonValue": {},
+      "Numeric": {
+        "additionalProperties": false,
+        "properties": {
+          "absolute": {
+            "default": 0,
+            "maximum": 1000000.0,
+            "minimum": 0.0,
+            "title": "Absolute",
+            "type": "number"
+          },
+          "comparison": {
+            "const": "numeric",
+            "title": "Comparison",
+            "type": "string"
+          },
+          "expected": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Expected",
+            "type": "object"
+          },
+          "relative": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Relative",
+            "type": "number"
+          }
+        },
+        "required": [
+          "comparison",
+          "expected"
+        ],
+        "title": "Numeric",
+        "type": "object"
+      },
+      "SuiteCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "constraints": {
+            "items": {
+              "maxLength": 240,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Constraints",
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "project_slug": {
+            "pattern": "[a-z][a-z0-9-]{0,62}[a-z0-9]$|[a-z]$",
+            "title": "Project Slug",
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "development",
+              "holdout",
+              "uncovered"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "synthetic",
+              "approved"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskInput"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "purpose",
+          "source",
+          "tasks",
+          "project_slug"
+        ],
+        "title": "SuiteCreate",
+        "type": "object"
+      },
+      "SuiteInput": {
+        "additionalProperties": false,
+        "properties": {
+          "constraints": {
+            "items": {
+              "maxLength": 240,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Constraints",
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "development",
+              "holdout",
+              "uncovered"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "synthetic",
+              "approved"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskInput"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "purpose",
+          "source",
+          "tasks"
+        ],
+        "title": "SuiteInput",
+        "type": "object"
+      },
+      "TaskDetails": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "aggregate_table",
+                  "compare_columns",
+                  "merge_tables"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "difficulty": {
+            "title": "Difficulty",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "input": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Input",
+            "type": "object"
+          },
+          "input_digest": {
+            "title": "Input Digest",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "output_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Schema"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "synthetic",
+              "approved"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "suite_id": {
+            "format": "uuid",
+            "title": "Suite Id",
+            "type": "string"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "title": "Timeout Seconds",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "suite_id",
+          "version",
+          "task_key",
+          "name",
+          "category",
+          "family",
+          "difficulty",
+          "coverage",
+          "source",
+          "input_digest",
+          "digest",
+          "prompt",
+          "input",
+          "output_schema",
+          "timeout_seconds"
+        ],
+        "title": "TaskDetails",
+        "type": "object"
+      },
+      "TaskInput": {
+        "additionalProperties": false,
+        "properties": {
+          "assertion": {
+            "discriminator": {
+              "mapping": {
+                "error": "#/components/schemas/ExpectedError",
+                "exact": "#/components/schemas/Exact",
+                "invariants": "#/components/schemas/Invariants",
+                "numeric": "#/components/schemas/Numeric"
+              },
+              "propertyName": "comparison"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Exact"
+              },
+              {
+                "$ref": "#/components/schemas/Numeric"
+              },
+              {
+                "$ref": "#/components/schemas/ExpectedError"
+              },
+              {
+                "$ref": "#/components/schemas/Invariants"
+              }
+            ],
+            "title": "Assertion"
+          },
+          "category": {
+            "enum": [
+              "aggregation",
+              "comparison",
+              "join",
+              "other"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "constraints": {
+            "items": {
+              "maxLength": 240,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Constraints",
+            "type": "array"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "aggregate_table",
+                  "compare_columns",
+                  "merge_tables"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "difficulty": {
+            "enum": [
+              "basic",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Difficulty",
+            "type": "string"
+          },
+          "family": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+            "title": "Family",
+            "type": "string"
+          },
+          "input": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Input",
+            "type": "object"
+          },
+          "max_model_calls": {
+            "default": 1,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Max Model Calls",
+            "type": "integer"
+          },
+          "max_tokens": {
+            "default": 3000,
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Max Tokens",
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "oracle_method": {
+            "enum": [
+              "manual",
+              "reference_algorithm",
+              "fixture",
+              "invariant",
+              "formula"
+            ],
+            "title": "Oracle Method",
+            "type": "string"
+          },
+          "oracle_note": {
+            "maxLength": 600,
+            "minLength": 1,
+            "title": "Oracle Note",
+            "type": "string"
+          },
+          "oracle_version": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+            "title": "Oracle Version",
+            "type": "string"
+          },
+          "output_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/JsonValue"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Schema"
+          },
+          "prompt": {
+            "maxLength": 2400,
+            "minLength": 1,
+            "title": "Prompt",
+            "type": "string"
+          },
+          "required_fields": {
+            "items": {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+              "type": "string"
+            },
+            "maxItems": 32,
+            "title": "Required Fields",
+            "type": "array"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 4294967295.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "source": {
+            "enum": [
+              "synthetic",
+              "approved"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "task_key": {
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+            "title": "Task Key",
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "default": 30,
+            "maximum": 180.0,
+            "minimum": 1.0,
+            "title": "Timeout Seconds",
+            "type": "integer"
+          },
+          "units": {
+            "maxProperties": 16,
+            "patternProperties": {
+              "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$": {
+                "maxLength": 32,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "title": "Units",
+            "type": "object"
+          },
+          "unordered_fields": {
+            "items": {
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Unordered Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "task_key",
+          "name",
+          "category",
+          "family",
+          "difficulty",
+          "prompt",
+          "input",
+          "assertion",
+          "oracle_version",
+          "oracle_method",
+          "oracle_note",
+          "source"
+        ],
+        "title": "TaskInput",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "AgentCore",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/evaluation/suites": {
+      "get": {
+        "operationId": "list_suites_api_v1_evaluation_suites_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "[a-z][a-z0-9-]{0,62}[a-z0-9]$|[a-z]$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 10000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkSuitePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Suites",
+        "tags": [
+          "evaluation"
+        ]
+      },
+      "post": {
+        "operationId": "create_suite_api_v1_evaluation_suites_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuiteCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkSuiteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Suite",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluation/suites/{identity}": {
+      "get": {
+        "operationId": "get_suite_api_v1_evaluation_suites__identity__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkSuiteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Suite",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluation/suites/{identity}/archive": {
+      "post": {
+        "operationId": "archive_suite_api_v1_evaluation_suites__identity__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkSuiteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Suite",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluation/suites/{identity}/freeze": {
+      "post": {
+        "operationId": "freeze_suite_api_v1_evaluation_suites__identity__freeze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkSuiteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Freeze Suite",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluation/suites/{identity}/revisions": {
+      "post": {
+        "operationId": "revise_suite_api_v1_evaluation_suites__identity__revisions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuiteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkSuiteView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revise Suite",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluation/tasks": {
+      "get": {
+        "operationId": "list_tasks_api_v1_evaluation_tasks_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "suite",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Suite",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BenchmarkTaskView"
+                  },
+                  "title": "Response List Tasks Api V1 Evaluation Tasks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tasks",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluation/tasks/{identity}": {
+      "get": {
+        "operationId": "get_task_api_v1_evaluation_tasks__identity__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDetails"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Task",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    }
+  }
+}

@@ -28,6 +28,7 @@ from agentcore.artifacts.models import Artifact
 from agentcore.builder.models import BuildArtifact
 from agentcore.compute.models import ToolExecution
 from agentcore.db.base import Base
+from agentcore.evaluation.models import BenchmarkSuite, BenchmarkTask
 from agentcore.gateway.limits import GatewayRate
 from agentcore.gateway.models import AgentConnection, AgentKey, Invitation
 from agentcore.gateway.usage_models import ModelCall, SessionUsageSnapshot
@@ -67,6 +68,8 @@ from agentcore.testing.models import (
 )
 
 __all__ = [
+    "BenchmarkSuite",
+    "BenchmarkTask",
     "AgentBridge",
     "AIJob",
     "RoleAssignment",

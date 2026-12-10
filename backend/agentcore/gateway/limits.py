@@ -57,6 +57,7 @@ def install_gateway_body_limit(app: FastAPI) -> None:
             or path == "/api/v1/pipelines"
             or path.startswith("/api/v1/pipelines/")
             or path.startswith("/api/v1/testing/")
+            or path.startswith("/api/v1/evaluation/")
             or path == "/api/v1/analytics/economics/simulation"
             or path
             in {
@@ -73,6 +74,8 @@ def install_gateway_body_limit(app: FastAPI) -> None:
                 if path.startswith("/api/v1/ai/jobs/") and path.endswith("/complete")
                 else 800 * 1024
                 if execution
+                else 256 * 1024
+                if path.startswith("/api/v1/evaluation/suites")
                 else 128 * 1024
                 if scripts
                 else GATEWAY_BODY_LIMIT
