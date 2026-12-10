@@ -284,6 +284,19 @@
             "title": "Series",
             "type": "array"
           },
+          "services": {
+            "additionalProperties": {
+              "enum": [
+                "healthy",
+                "stale",
+                "unknown",
+                "disabled"
+              ],
+              "type": "string"
+            },
+            "title": "Services",
+            "type": "object"
+          },
           "stages": {
             "additionalProperties": {
               "type": "integer"
@@ -323,7 +336,8 @@
           "approvals",
           "top_skills",
           "activity",
-          "execution_mode"
+          "execution_mode",
+          "services"
         ],
         "title": "Dashboard",
         "type": "object"
@@ -604,6 +618,76 @@
           "project"
         ],
         "title": "SearchResult",
+        "type": "object"
+      },
+      "SystemInformation": {
+        "properties": {
+          "app_version": {
+            "title": "App Version",
+            "type": "string"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "database_version": {
+            "title": "Database Version",
+            "type": "string"
+          },
+          "deployed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployed At"
+          },
+          "execution_mode": {
+            "title": "Execution Mode",
+            "type": "string"
+          },
+          "migrations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Migrations",
+            "type": "array"
+          },
+          "services": {
+            "additionalProperties": {
+              "enum": [
+                "healthy",
+                "stale",
+                "unknown",
+                "disabled"
+              ],
+              "type": "string"
+            },
+            "title": "Services",
+            "type": "object"
+          }
+        },
+        "required": [
+          "app_version",
+          "commit",
+          "deployed_at",
+          "database_version",
+          "migrations",
+          "services",
+          "execution_mode"
+        ],
+        "title": "SystemInformation",
         "type": "object"
       },
       "ValidationError": {
@@ -1617,6 +1701,27 @@
           }
         },
         "summary": "Search",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/workspace/system": {
+      "get": {
+        "operationId": "system_information_api_v1_workspace_system_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemInformation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "System Information",
         "tags": [
           "workspace"
         ]

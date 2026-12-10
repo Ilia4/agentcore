@@ -21,6 +21,7 @@ from agentcore.pipeline.service import recover_pipeline, run_tick
 from agentcore.testing.runs import JOB_KIND as TESTING_JOB
 from agentcore.testing.runs import run_tick as run_testing
 from agentcore.testing.runs import synchronize_runs
+from agentcore.workspace.service_health import write_heartbeat
 
 
 def _run_supported_job(kind: str, payload: dict[str, Any], reply: Connection) -> None:
@@ -108,9 +109,14 @@ def main() -> None:
     try:
         if args.healthcheck:
             raise SystemExit(0 if database.is_ready() else 1)
+        next_heartbeat = 0.0
         while True:
             try:
                 worked = run_one(database, settings)
+                if not args.once and monotonic() >= next_heartbeat:
+                    with database.session.begin() as db:
+                        write_heartbeat(db, "worker", datetime.now(UTC))
+                    next_heartbeat = monotonic() + 30
             except SQLAlchemyError:
                 print(json.dumps({"event": "worker.database_unavailable"}), file=sys.stderr)
                 if args.once:

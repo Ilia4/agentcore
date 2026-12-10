@@ -1,3 +1,5 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -9,11 +11,13 @@ from agentcore.identity.models import User
 from agentcore.identity.passwords import password_hasher
 from agentcore.main import create_app
 from agentcore.registry.models import Skill
+from agentcore.workspace.service_health import write_heartbeat
 
 PASSWORD = "synthetic-only workspace passphrase"
 SEARCH = "/api/v1/workspace/search"
 PROJECTS = "/api/v1/workspace/projects"
 OVERVIEW = "/api/v1/workspace/overview"
+SYSTEM = "/api/v1/workspace/system"
 
 
 def signin(client, name):
@@ -100,4 +104,47 @@ def test_workspace_search_retains_owner_project_and_role_boundaries(migrated_db)
         assert [hit["title"] for hit in viewer.get(SEARCH, params={"q": "excel"}).json()] == [
             "synthetic_excel_private",
         ]
+    database.engine.dispose()
+
+
+def test_system_information_is_owner_only_and_uses_observed_heartbeats(migrated_db):
+    now = datetime.now(UTC)
+    database = Database(migrated_db)
+    bootstrap_admin(database, "synthetic-system-owner", PASSWORD)
+    with database.session.begin() as db:
+        db.add(
+            User(
+                username="synthetic-other-admin",
+                password_hash=password_hasher.hash(PASSWORD),
+                role_name="admin",
+            )
+        )
+        write_heartbeat(db, "worker", now)
+    settings = Settings(
+        database_url=migrated_db, telegram_enabled=True, release="a" * 40, deployed_at=now
+    )
+    app = create_app(settings)
+    with TestClient(app) as owner, TestClient(app) as other:
+        assert owner.get(SYSTEM).status_code == 401
+        assert signin(other, "synthetic-other-admin").status_code == 200
+        assert other.get(SYSTEM).status_code == 403
+        assert signin(owner, "synthetic-system-owner").status_code == 200
+        first = owner.get(SYSTEM)
+        assert first.status_code == 200
+        info = first.json()
+        assert info["commit"] == "a" * 40
+        assert datetime.fromisoformat(info["deployed_at"]) == now
+        assert info["database_version"] and info["app_version"]
+        assert info["migrations"] == ["0037"]
+        assert info["services"] == {
+            "api": "healthy",
+            "database": "healthy",
+            "worker": "healthy",
+            "telegram": "unknown",
+        }
+        with database.session.begin() as db:
+            write_heartbeat(db, "worker", now - timedelta(minutes=3))
+            write_heartbeat(db, "telegram", now)
+        updated = owner.get(OVERVIEW).json()["services"]
+        assert updated == {"worker": "stale", "telegram": "healthy", "bridge": "unknown"}
     database.engine.dispose()

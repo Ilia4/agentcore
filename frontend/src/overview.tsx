@@ -1,6 +1,7 @@
 import { Activity, Bot, Code2, Layers3, Repeat2, Shield } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useState } from "react";
 import { request } from "./api";
+import { ServiceBadge, type ServiceState } from "./system-information";
 import {
   Badge,
   Button,
@@ -65,6 +66,7 @@ type Overview = {
     duration_ms: number | null;
   }[];
   execution_mode: string;
+  services?: Record<string, ServiceState>;
 };
 type Range = { from: string; to: string };
 const fmt = new Intl.NumberFormat("ru-RU");
@@ -586,10 +588,16 @@ export function OverviewPage({
                     <Badge tone="positive">Доступна</Badge>
                   </dd>
                 </div>
-                {["Worker", "Telegram Bot", "Agent Bridge"].map((item) => (
-                  <div key={item}>
-                    <dt>{item}</dt>
-                    <dd>Не измерено</dd>
+                {[
+                  ["worker", "Worker"],
+                  ["telegram", "Telegram Bot"],
+                  ["bridge", "Agent Bridge"],
+                ].map(([key, label]) => (
+                  <div key={key}>
+                    <dt>{label}</dt>
+                    <dd>
+                      <ServiceBadge state={data.services?.[key]} />
+                    </dd>
                   </div>
                 ))}
                 <div>

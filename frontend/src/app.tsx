@@ -29,6 +29,7 @@ import { PatternsPage } from "./patterns";
 import { PlaygroundPage } from "./playground";
 import { ScriptsPage } from "./scripts";
 import { SkillsPage } from "./skills";
+import { SystemInformation } from "./system-information";
 import { SandboxPage, TestingPage } from "./testing";
 import { Badge, Button, Input } from "./ui";
 import { useRemote } from "./use-remote";
@@ -505,6 +506,7 @@ export function App() {
             {platformAccess && <a href="#users-access">Users &amp; Access</a>}
             <a href="#system-status">Состояние сервиса</a>
           </div>
+          {platformAccess && <SystemInformation />}
         </main>
       ) : section === "#patterns" ? (
         <PatternsPage actorRole={identity.value.role} />

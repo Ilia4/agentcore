@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -8,6 +8,8 @@ from pydantic_core import to_jsonable_python
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
+from agentcore.ai.bridge_provider import HEARTBEAT_TTL
+from agentcore.ai.models import AgentBridge
 from agentcore.analytics.aggregation import (
     Bucket,
     UsageFilter,
@@ -28,6 +30,7 @@ from agentcore.jobs.models import Job
 from agentcore.pipeline.models import PIPELINE_GROUPS, PipelineRun
 from agentcore.registry.models import Skill, SkillActive, SkillVersion
 from agentcore.scripts.models import Script
+from agentcore.workspace.service_health import HeartbeatState, heartbeats
 
 router = APIRouter(prefix="/api/v1/workspace", tags=["workspace"])
 
@@ -48,6 +51,7 @@ class Dashboard(BaseModel):
     top_skills: list[dict[str, Any]]
     activity: list[dict[str, Any]]
     execution_mode: str
+    services: dict[str, HeartbeatState]
 
 
 def project_predicate(column, scope: UsageFilter):
@@ -55,6 +59,22 @@ def project_predicate(column, scope: UsageFilter):
         return column == scope.project
     synthetic = column.startswith("synthetic-")
     return synthetic if scope.synthetic else or_(column.is_(None), ~synthetic)
+
+
+def bridge_health(db: Session, owner: UUID, scope: UsageFilter) -> HeartbeatState:
+    latest = db.scalar(
+        select(func.max(AgentBridge.last_heartbeat))
+        .join(Agent, Agent.id == AgentBridge.agent_id)
+        .where(
+            Agent.owner_id == owner,
+            Agent.status == "active",
+            AgentBridge.enabled.is_(True),
+            project_predicate(Agent.project_slug, scope),
+        )
+    )
+    if latest is None:
+        return "unknown"
+    return "healthy" if latest > datetime.now(UTC) - HEARTBEAT_TTL else "stale"
 
 
 def pending_proposals(
@@ -239,4 +259,8 @@ def overview(
         top_skills=popular_skills(db, owner, scope),
         activity=recent_activity(db, owner, scope),
         execution_mode=settings.execution_mode,
+        services={
+            **heartbeats(db, telegram_enabled=settings.telegram_enabled),
+            "bridge": bridge_health(db, owner, scope),
+        },
     )

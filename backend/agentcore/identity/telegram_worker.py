@@ -23,6 +23,7 @@ from agentcore.identity.telegram import (
     render_notice,
     save_delivery,
 )
+from agentcore.workspace.service_health import write_heartbeat
 
 
 def deliver(connection: Connection, bot: Bot, operator: Operator, now: datetime) -> None:
@@ -103,6 +104,8 @@ def main() -> None:
                 try:
                     deliver(connection, bot, operator, datetime.now(UTC))
                     receive(connection, bot, operator)
+                    with Session(connection) as db, db.begin():
+                        write_heartbeat(db, "telegram", datetime.now(UTC))
                 except TelegramUnavailable:
                     print('{"event":"telegram.unavailable"}', file=sys.stderr)
                     sleep(10)

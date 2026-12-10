@@ -40,7 +40,11 @@ services:
   api:
     <<: *running
     image: agentcore-backend:${AGENTCORE_RELEASE:?Set AGENTCORE_RELEASE to a checked commit SHA}
-    environment: *production-env
+    environment:
+      <<: *production-env
+      AGENTCORE_RELEASE: ${AGENTCORE_RELEASE:?Set AGENTCORE_RELEASE to a checked commit SHA}
+      AGENTCORE_DEPLOYED_AT: ${AGENTCORE_DEPLOYED_AT:-}
+      AGENTCORE_TELEGRAM_ENABLED: ${AGENTCORE_TELEGRAM_ENABLED:-false}
     command:
       - uvicorn
       - agentcore.main:create_app

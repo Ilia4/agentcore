@@ -1,18 +1,22 @@
 from datetime import UTC, datetime
+from importlib.metadata import version
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
-from sqlalchemy import Select, func, select, union
+from sqlalchemy import Select, func, select, text, union
 
+from agentcore.config import Settings
 from agentcore.db.dependencies import DbSession
 from agentcore.db.models import Agent
+from agentcore.identity.accounts import require_owner
 from agentcore.identity.sessions import Authenticated
 from agentcore.patterns.models import GroupMember, ScriptGroup, SkillCandidate
 from agentcore.pipeline.models import PipelineRun
 from agentcore.registry.models import Skill
 from agentcore.scripts.models import Script
+from agentcore.workspace.service_health import HeartbeatState, heartbeats
 
 router = APIRouter(prefix="/api/v1/workspace", tags=["workspace"])
 SearchKind = Literal["agent", "script", "skill", "candidate", "pipeline"]
@@ -28,6 +32,35 @@ class SearchResult(BaseModel):
 
 class ProjectList(BaseModel):
     items: list[str]
+
+
+class SystemInformation(BaseModel):
+    app_version: str
+    commit: str | None
+    deployed_at: datetime | None
+    database_version: str
+    migrations: list[str]
+    services: dict[str, HeartbeatState]
+    execution_mode: str
+
+
+@router.get("/system")
+def system_information(actor: Authenticated, db: DbSession, request: Request) -> SystemInformation:
+    require_owner(actor)
+    settings: Settings = request.app.state.settings
+    return SystemInformation(
+        app_version=version("agentcore"),
+        commit=settings.release,
+        deployed_at=settings.deployed_at,
+        database_version=str(db.scalar(text("SHOW server_version"))),
+        migrations=list(db.scalars(text("SELECT version_num FROM alembic_version"))),
+        services={
+            "api": "healthy",
+            "database": "healthy",
+            **heartbeats(db, telegram_enabled=settings.telegram_enabled),
+        },
+        execution_mode=settings.execution_mode,
+    )
 
 
 @router.get("/projects")

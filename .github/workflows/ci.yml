@@ -98,6 +98,7 @@ jobs:
           sh -n scripts/server-preflight.sh
           sh -n scripts/production-compose.sh
           sh -n scripts/backup-production.sh
+          sh -n scripts/deploy-production.sh
           scripts/production-compose.sh config --quiet
           scripts/production-compose.sh up --build --wait --wait-timeout 120
       - run: scripts/check-production-compose.sh
@@ -108,6 +109,25 @@ jobs:
           docker image save "agentcore-backend:$AGENTCORE_RELEASE" "agentcore-ui:$AGENTCORE_RELEASE" |
             gzip -1 > "release/agentcore-$AGENTCORE_RELEASE.tar.gz"
           (cd release && sha256sum ./*.tar.gz > SHA256SUMS)
+      - name: Exercise the operator update on the disposable stack
+        run: |
+          root=$(mktemp -d)
+          previous=$(printf '%040d' 0)
+          old="$root/releases/$previous"
+          new="$root/releases/$AGENTCORE_RELEASE"
+          mkdir -p "$old" "$new"
+          for target in "$old" "$new"; do
+            git archive HEAD compose.yaml compose.production.yaml scripts/production-compose.sh scripts/backup-production.sh | tar -xf - -C "$target"
+          done
+          docker image tag "agentcore-backend:$AGENTCORE_RELEASE" "agentcore-backend:$previous"
+          docker image tag "agentcore-ui:$AGENTCORE_RELEASE" "agentcore-ui:$previous"
+          ln -s "$old" "$root/current"
+          printf 'AGENTCORE_RELEASE=%s\n' "$previous" > "$root/.env.production"
+          cp release/* "$new/"
+          sh scripts/deploy-production.sh "$root" "$AGENTCORE_RELEASE"
+          test "$(readlink -f "$root/current")" = "$new"
+          grep -q '^AGENTCORE_DEPLOYED_AT=' "$root/.env.production"
+          scripts/production-compose.sh exec -T api test -f /var/lib/agentcore/artifacts/.ci-marker
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: agentcore-images-${{ github.sha }}
