@@ -88,6 +88,13 @@ def test_workspace_search_retains_owner_project_and_role_boundaries(migrated_db)
         assert dashboard["series"] == []
         assert dashboard["pending_count"] == 0
         assert dashboard["reuse_rate"] is None
+        production_dashboard = admin.get(OVERVIEW).json()
+        assert production_dashboard["synthetic"] is False
+        assert production_dashboard["agents"] == 0
+        assert production_dashboard["usage"]["total_tokens"] is None
+        synthetic_dashboard = admin.get(OVERVIEW, params={"synthetic": True}).json()
+        assert synthetic_dashboard["synthetic"] is True
+        assert synthetic_dashboard["agents"] == 1
         assert admin.get(OVERVIEW, params={"project": "synthetic-alpha"}).status_code == 422
         assert viewer.get(OVERVIEW).json()["agents"] == 0
         assert [hit["title"] for hit in viewer.get(SEARCH, params={"q": "excel"}).json()] == [
