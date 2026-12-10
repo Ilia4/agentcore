@@ -2,7 +2,13 @@ import { type FormEvent, useState } from "react";
 import { ApiError } from "./api";
 import { type ApprovalMode, loadMode, setMode } from "./approvals-api";
 
-export function ProjectMode({ changed }: { changed: () => void }) {
+export function ProjectMode({
+  changed,
+  project,
+}: {
+  changed: () => void;
+  project?: string;
+}) {
   const [entry, setEntry] = useState<ApprovalMode>();
   const [mode, select] = useState<"manual" | "observation">("manual");
   const [busy, setBusy] = useState(false);
@@ -56,7 +62,12 @@ export function ProjectMode({ changed }: { changed: () => void }) {
       <form className="pattern-main-filters" onSubmit={find}>
         <label>
           Проект для режима
-          <input name="project" required maxLength={64} />
+          <input
+            name="project"
+            required
+            maxLength={64}
+            defaultValue={project}
+          />
         </label>
         <button type="submit" className="button" disabled={busy}>
           Проверить режим

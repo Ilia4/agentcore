@@ -284,12 +284,13 @@ def agents(
     db: DbSession,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
+    project: Annotated[str | None, Query(min_length=1, max_length=64)] = None,
 ) -> list[BridgeView]:
+    query = select(AgentBridge, Agent).join(Agent).where(Agent.owner_id == actor.user.id)
+    if project:
+        query = query.where(Agent.project_slug == project)
     rows = db.execute(
-        select(AgentBridge, Agent)
-        .join(Agent)
-        .where(Agent.owner_id == actor.user.id)
-        .order_by(AgentBridge.last_heartbeat.desc(), AgentBridge.id)
+        query.order_by(AgentBridge.last_heartbeat.desc(), AgentBridge.id)
         .limit(limit)
         .offset(offset)
     )
@@ -355,11 +356,18 @@ def assignments(actor: AdminRead, db: DbSession) -> list[AssignmentInput]:
 
 @admin_router.post("/assignments")
 def assign(body: AssignmentInput, actor: AdminWrite, db: DbSession) -> BridgeView:
+    _, agent = scoped_bridge(db, actor.user.id, body.bridge_id)
+    if agent.project_slug is None:
+        raise ApiError(409, "ai_role_unavailable", "Bridge project is required.")
+    lock_scope(db, actor.user.id, agent.project_slug)
     bridge, agent = scoped_bridge(db, actor.user.id, body.bridge_id, lock=True)
     declaration = BridgeDeclaration.model_validate(bridge.declaration)
     if body.role not in declaration.roles or agent.project_slug is None:
         raise ApiError(409, "ai_role_unavailable", "Bridge did not declare this role.")
     key = (actor.user.id, agent.project_slug, body.role)
+    old = db.get(RoleAssignment, key)
+    previous = str(old.bridge_id) if old else None
+    current = previous
     if body.assigned:
         statement = insert(RoleAssignment).values(
             owner_id=key[0], project_slug=key[1], role=key[2], bridge_id=bridge.id
@@ -374,8 +382,10 @@ def assign(body: AssignmentInput, actor: AdminWrite, db: DbSession) -> BridgeVie
                 set_={"bridge_id": bridge.id},
             )
         )
-    elif (old := db.get(RoleAssignment, key)) is not None and old.bridge_id == bridge.id:
+        current = str(bridge.id)
+    elif old is not None and old.bridge_id == bridge.id:
         db.delete(old)
+        current = None
     db.add(
         AuditLog(
             actor_id=actor.user.id,
@@ -385,6 +395,9 @@ def assign(body: AssignmentInput, actor: AdminWrite, db: DbSession) -> BridgeVie
                 "project": key[1],
                 "role": body.role,
                 "assigned": body.assigned,
+                "previous": previous,
+                "new": current,
+                "result": "success",
             },
         )
     )

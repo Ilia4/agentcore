@@ -1,6 +1,201 @@
 {
   "components": {
     "schemas": {
+      "BudgetLimits-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_daily_tokens": {
+            "default": 150000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Agent Daily Tokens",
+            "type": "integer"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "daily_tokens": {
+            "default": 250000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Daily Tokens",
+            "type": "integer"
+          },
+          "max_calls": {
+            "default": 6,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Max Calls",
+            "type": "integer"
+          },
+          "max_context_bytes": {
+            "default": 65536,
+            "maximum": 163840.0,
+            "minimum": 1024.0,
+            "title": "Max Context Bytes",
+            "type": "integer"
+          },
+          "max_jobs": {
+            "default": 6,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Max Jobs",
+            "type": "integer"
+          },
+          "max_money": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Money"
+          },
+          "max_package_bytes": {
+            "default": 131072,
+            "maximum": 196608.0,
+            "minimum": 1024.0,
+            "title": "Max Package Bytes",
+            "type": "integer"
+          },
+          "max_revisions": {
+            "default": 2,
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Max Revisions",
+            "type": "integer"
+          },
+          "max_seconds": {
+            "default": 900,
+            "maximum": 1800.0,
+            "minimum": 15.0,
+            "title": "Max Seconds",
+            "type": "integer"
+          },
+          "max_tokens": {
+            "default": 50000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Max Tokens",
+            "type": "integer"
+          },
+          "monthly_tokens": {
+            "default": 2500000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Monthly Tokens",
+            "type": "integer"
+          },
+          "parallel_builds": {
+            "default": 1,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Parallel Builds",
+            "type": "integer"
+          },
+          "role_daily_tokens": {
+            "default": 150000,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100000000.0,
+            "title": "Role Daily Tokens",
+            "type": "integer"
+          }
+        },
+        "title": "BudgetLimits",
+        "type": "object"
+      },
+      "ExperimentLimits-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "call_budget": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Call Budget",
+            "type": "integer"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "duration_seconds": {
+            "default": 600,
+            "maximum": 7200.0,
+            "minimum": 1.0,
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "max_correctness_drop": {
+            "default": 0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Max Correctness Drop",
+            "type": "number"
+          },
+          "money_budget": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Money Budget"
+          },
+          "parallelism": {
+            "default": 1,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Parallelism",
+            "type": "integer"
+          },
+          "repetitions": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Repetitions",
+            "type": "integer"
+          },
+          "task_limit": {
+            "default": 1,
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Task Limit",
+            "type": "integer"
+          },
+          "token_budget": {
+            "maximum": 10000000.0,
+            "minimum": 1.0,
+            "title": "Token Budget",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "token_budget",
+          "call_budget"
+        ],
+        "title": "ExperimentLimits",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -52,6 +247,139 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WorkspaceBudgetStatus": {
+        "properties": {
+          "available_daily_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Daily Tokens"
+          },
+          "day_utc": {
+            "format": "date-time",
+            "title": "Day Utc",
+            "type": "string"
+          },
+          "tokens_held": {
+            "title": "Tokens Held",
+            "type": "integer"
+          },
+          "tokens_observed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Observed"
+          },
+          "tokens_reserved": {
+            "title": "Tokens Reserved",
+            "type": "integer"
+          },
+          "unknown_jobs": {
+            "title": "Unknown Jobs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day_utc",
+          "tokens_reserved",
+          "tokens_held",
+          "tokens_observed",
+          "unknown_jobs",
+          "available_daily_tokens"
+        ],
+        "title": "WorkspaceBudgetStatus",
+        "type": "object"
+      },
+      "WorkspaceExecutionPolicy": {
+        "properties": {
+          "admission_requires_verification": {
+            "const": true,
+            "default": true,
+            "title": "Admission Requires Verification",
+            "type": "boolean"
+          },
+          "agent_queue_limit": {
+            "title": "Agent Queue Limit",
+            "type": "integer"
+          },
+          "authority": {
+            "const": "deployment",
+            "default": "deployment",
+            "title": "Authority",
+            "type": "string"
+          },
+          "final_approval_required": {
+            "const": true,
+            "default": true,
+            "title": "Final Approval Required",
+            "type": "boolean"
+          },
+          "isolated_mode_editable": {
+            "const": false,
+            "default": false,
+            "title": "Isolated Mode Editable",
+            "type": "boolean"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "parallel_limit": {
+            "title": "Parallel Limit",
+            "type": "integer"
+          },
+          "policy_version": {
+            "title": "Policy Version",
+            "type": "string"
+          },
+          "project_queue_limit": {
+            "title": "Project Queue Limit",
+            "type": "integer"
+          },
+          "sandbox_adapter_available": {
+            "title": "Sandbox Adapter Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "policy_version",
+          "sandbox_adapter_available",
+          "parallel_limit",
+          "agent_queue_limit",
+          "project_queue_limit"
+        ],
+        "title": "WorkspaceExecutionPolicy",
+        "type": "object"
+      },
+      "WorkspaceExperimentBudget": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/ExperimentLimits-Output"
+          }
+        },
+        "required": [
+          "id",
+          "limits"
+        ],
+        "title": "WorkspaceExperimentBudget",
         "type": "object"
       },
       "WorkspaceJob": {
@@ -316,6 +644,125 @@
         ],
         "title": "WorkspaceJobsPage",
         "type": "object"
+      },
+      "WorkspaceRetention": {
+        "properties": {
+          "artifact_cleanup_grace_hours": {
+            "title": "Artifact Cleanup Grace Hours",
+            "type": "integer"
+          },
+          "artifacts_hours": {
+            "title": "Artifacts Hours",
+            "type": "integer"
+          },
+          "execution_payload_hours": {
+            "title": "Execution Payload Hours",
+            "type": "integer"
+          },
+          "gateway_telemetry_hours": {
+            "title": "Gateway Telemetry Hours",
+            "type": "null"
+          },
+          "jobs_hours": {
+            "title": "Jobs Hours",
+            "type": "null"
+          },
+          "scripts_hours": {
+            "title": "Scripts Hours",
+            "type": "integer"
+          },
+          "session_seconds": {
+            "title": "Session Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scripts_hours",
+          "artifacts_hours",
+          "execution_payload_hours",
+          "artifact_cleanup_grace_hours",
+          "session_seconds"
+        ],
+        "title": "WorkspaceRetention",
+        "type": "object"
+      },
+      "WorkspaceSettings": {
+        "properties": {
+          "budget_editable": {
+            "title": "Budget Editable",
+            "type": "boolean"
+          },
+          "budget_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceBudgetStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "budgets": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetLimits-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "evaluation_available": {
+            "title": "Evaluation Available",
+            "type": "boolean"
+          },
+          "execution": {
+            "$ref": "#/components/schemas/WorkspaceExecutionPolicy"
+          },
+          "experiments": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceExperimentBudget"
+            },
+            "title": "Experiments",
+            "type": "array"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project"
+          },
+          "retention": {
+            "$ref": "#/components/schemas/WorkspaceRetention"
+          },
+          "telegram_configured": {
+            "title": "Telegram Configured",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "environment",
+          "project",
+          "retention",
+          "execution",
+          "budgets",
+          "budget_status",
+          "budget_editable",
+          "experiments",
+          "evaluation_available",
+          "telegram_configured"
+        ],
+        "title": "WorkspaceSettings",
+        "type": "object"
       }
     }
   },
@@ -325,6 +772,57 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/settings": {
+      "get": {
+        "operationId": "platform_settings_api_v1_admin_settings_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Platform Settings",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
     "/api/v1/jobs": {
       "get": {
         "operationId": "list_jobs_api_v1_jobs_get",

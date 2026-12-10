@@ -77,6 +77,7 @@ def set_mode(db: Session, owner: UUID, project: str, mode: str) -> ModeView:
                 "project": project,
                 "previous_mode": before.mode,
                 "new_mode": mode,
+                "result": "success",
             },
         )
     )

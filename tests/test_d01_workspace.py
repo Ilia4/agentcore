@@ -249,6 +249,18 @@ def test_system_information_is_owner_only_and_uses_observed_heartbeats(migrated_
             "telegram": False
         }
         assert other.get("/api/v1/workspace/notifications/preferences").status_code == 403
+        policy = owner.get("/api/v1/admin/settings", params={"project": "synthetic-settings"})
+        assert policy.status_code == 200, policy.text
+        assert policy.json()["execution"]["final_approval_required"] is True
+        assert policy.json()["execution"]["isolated_mode_editable"] is False
+        assert policy.json()["retention"]["gateway_telemetry_hours"] is None
+        assert policy.json()["budget_editable"] is False
+        assert policy.json()["budget_status"]["tokens_observed"] is None
+        assert "database_url" not in policy.text
+        assert (
+            owner.put("/api/v1/admin/settings", json={"execution_mode": "isolated"}).status_code
+            == 405
+        )
         with database.session.begin() as db:
             write_heartbeat(db, "worker", now - timedelta(minutes=3))
             write_heartbeat(db, "telegram", now)

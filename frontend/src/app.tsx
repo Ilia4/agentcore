@@ -45,6 +45,9 @@ const EvaluationPage = lazy(async () => ({
 const AgentCatalog = lazy(async () => ({
   default: (await import("./agent-catalog")).AgentCatalog,
 }));
+const PlatformSettings = lazy(async () => ({
+  default: (await import("./platform-settings")).PlatformSettings,
+}));
 
 const roleLabels = {
   admin: "Администратор",
@@ -421,7 +424,7 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
           selection={query.get("agent") ?? undefined}
         />
       ) : section === "#ai-agents" && identity.value.role === "admin" ? (
-        <AiAgentsPage />
+        <AiAgentsPage key={scopedKey} project={project} />
       ) : section === "#skills" ? (
         <SkillsPage
           key={scopedKey}
@@ -460,14 +463,28 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
           identity={query.get("job") ?? undefined}
         />
       ) : section === "#settings" ? (
-        <main className="content pattern-stack">
-          <h1>Settings</h1>
-          <div className="pattern-card pattern-stack">
-            <a href="#account">Личный кабинет</a>
-            {platformAccess && <a href="#users-access">Users &amp; Access</a>}
-            <a href="#system-status">Состояние сервиса</a>
-          </div>
-        </main>
+        <Suspense
+          fallback={
+            <main className="content" aria-busy="true">
+              {t(["Загрузка настроек", "Loading settings"])}
+            </main>
+          }
+        >
+          <PlatformSettings
+            key={scopedKey}
+            project={project}
+            admin={admin}
+            owner={Boolean(platformAccess)}
+            appearance={
+              <>
+                {languageControl}
+                {themeButton}
+              </>
+            }
+            section={query.get("tab") ?? undefined}
+            changed={() => setApprovalsVersion((value) => value + 1)}
+          />
+        </Suspense>
       ) : section === "#patterns" ? (
         <PatternsPage
           key={scopedKey}

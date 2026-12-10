@@ -850,7 +850,7 @@
             "type": "string"
           },
           "limits": {
-            "$ref": "#/components/schemas/ExperimentLimits"
+            "$ref": "#/components/schemas/ExperimentLimits-Input"
           },
           "name": {
             "maxLength": 128,
@@ -894,7 +894,7 @@
         "title": "ExperimentInput",
         "type": "object"
       },
-      "ExperimentLimits": {
+      "ExperimentLimits-Input": {
         "additionalProperties": false,
         "properties": {
           "call_budget": {

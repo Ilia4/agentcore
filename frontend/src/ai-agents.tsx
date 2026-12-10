@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useCallback, useState } from "react";
 import { csrfToken, request } from "./api";
 import { showDate } from "./patterns-api";
 import { useRemote } from "./use-remote";
@@ -32,8 +32,13 @@ type Bridge = {
 const roles: Role[] = ["builder", "reviewer", "tester"];
 const names = { builder: "Builder", reviewer: "Reviewer", tester: "Tester" };
 const base = "/api/v1/admin/ai";
-const load = (signal: AbortSignal): Promise<Bridge[]> =>
-  request(`${base}/agents`, { signal }).then((response) => response.json());
+const load = (signal: AbortSignal, project?: string): Promise<Bridge[]> =>
+  request(
+    project
+      ? `${base}/agents?${new URLSearchParams({ project })}`
+      : `${base}/agents`,
+    { signal },
+  ).then((response) => response.json());
 
 function modify<T>(path: string, value: unknown): Promise<T> {
   return request(base + path, {
@@ -293,8 +298,10 @@ function BridgeCard({ value, reload }: { value: Bridge; reload: () => void }) {
   );
 }
 
-export function AiAgentsPage() {
-  const { state, reload } = useRemote(load);
+export function AiAgentsPage({ project }: { project?: string } = {}) {
+  const { state, reload } = useRemote(
+    useCallback((signal) => load(signal, project), [project]),
+  );
   return (
     <main className="content patterns" id="ai-agents">
       <header className="page-heading">

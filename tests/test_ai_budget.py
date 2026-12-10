@@ -97,6 +97,15 @@ def test_concurrent_budget_reservation_and_unknown_result_hold(catalog):
     with database.session() as db:
         row = db.get_one(BudgetReservation, identity)
         assert row.status == "held" and row.observed_tokens is None and row.tokens == 75
+    settings_view = client.get("/api/v1/admin/settings", params={"project": PROJECT})
+    assert settings_view.status_code == 200, settings_view.text
+    settings_data = settings_view.json()
+    assert settings_data["budget_editable"] is True
+    assert settings_data["budgets"]["max_tokens"] == 100
+    totals = settings_data["budget_status"]
+    assert totals["tokens_held"] == 75
+    assert totals["tokens_observed"] is None and totals["unknown_jobs"] == 1
+    assert totals["available_daily_tokens"] is None
     with pytest.raises(ApiError, match="token_budget_exceeded"):
         reserve_job(database, owner, build, bridge, pipeline)
 

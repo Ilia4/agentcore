@@ -21,6 +21,7 @@ const notices = {
   budget_exhausted: {
     label: ["Ограничения бюджета", "Budget limits"],
     path: "#settings",
+    tab: "budgets",
   },
   bridge_unavailable: {
     label: ["Bridge без подключения", "Unavailable Bridges"],

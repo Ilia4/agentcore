@@ -37,6 +37,7 @@ from agentcore.workspace.jobs import router as jobs_workspace_router
 from agentcore.workspace.notifications import router as notices_workspace_router
 from agentcore.workspace.overview import router as overview_router
 from agentcore.workspace.routes import router as workspace_router
+from agentcore.workspace.settings import router as settings_workspace_router
 from agentcore.workspace.trends import router as trends_router
 
 
@@ -92,6 +93,7 @@ def create_app(
     app.include_router(agents_workspace_router)
     app.include_router(jobs_workspace_router)
     app.include_router(notices_workspace_router)
+    app.include_router(settings_workspace_router)
     app.include_router(overview_router)
     app.include_router(trends_router)
     app.include_router(pipeline_router)

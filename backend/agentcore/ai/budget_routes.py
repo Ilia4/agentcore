@@ -38,6 +38,7 @@ def change_budget(
 ) -> BudgetLimits:
     permit(request.app.state.settings, body.project)
     lock_scope(db, actor.user.id, body.project)
+    previous = limits_for(db, actor.user.id, body.project).model_dump(mode="json")
     row = db.get(BudgetPolicy, (actor.user.id, body.project))
     if row is None:
         row = BudgetPolicy(owner_id=actor.user.id, project_slug=body.project, limits={})
@@ -45,7 +46,14 @@ def change_budget(
     row.limits = body.limits.model_dump(mode="json")
     db.add(
         AuditLog(
-            actor_id=actor.user.id, action="ai.budget_changed", details={"project": body.project}
+            actor_id=actor.user.id,
+            action="ai.budget_changed",
+            details={
+                "project": body.project,
+                "previous": previous,
+                "new": row.limits,
+                "result": "success",
+            },
         )
     )
     db.commit()
@@ -76,6 +84,9 @@ def price(body: PriceInput, actor: AdminWrite, db: DbSession) -> PriceInput:
                 "provider": body.provider,
                 "model": body.model,
                 "version": body.version,
+                "previous": None,
+                "new": body.model_dump(mode="json", exclude={"source"}),
+                "result": "success",
             },
         )
     )

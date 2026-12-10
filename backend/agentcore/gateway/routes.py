@@ -408,6 +408,7 @@ def set_status(
     agent = managed_agent(db, admin, agent_id)
     if agent.status == "revoked" and body.status != "revoked":
         raise ApiError(409, "agent_revoked", "A revoked agent cannot be reactivated.")
+    previous = agent.status
     agent.status = body.status
     if body.status == "revoked":
         revoke_all(db, agent=agent)
@@ -415,7 +416,12 @@ def set_status(
         AuditLog(
             actor_id=admin.user.id,
             action="agent.status_changed",
-            details={"agent_id": str(agent.id), "status": body.status},
+            details={
+                "agent_id": str(agent.id),
+                "status": body.status,
+                "previous_status": previous,
+                "result": "success",
+            },
         )
     )
     db.commit()
