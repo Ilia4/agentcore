@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -12,7 +13,9 @@ from agentcore.db.models import Agent
 from agentcore.identity.bootstrap import bootstrap_admin
 from agentcore.identity.models import User
 from agentcore.identity.passwords import password_hasher
+from agentcore.jobs.models import Job
 from agentcore.main import create_app
+from agentcore.patterns.models import AnalysisRun
 from agentcore.registry.models import Skill
 from agentcore.workspace.service_health import write_heartbeat
 
@@ -21,6 +24,7 @@ SEARCH = "/api/v1/workspace/search"
 PROJECTS = "/api/v1/workspace/projects"
 OVERVIEW = "/api/v1/workspace/overview"
 SYSTEM = "/api/v1/workspace/system"
+JOBS = "/api/v1/workspace/job-index"
 
 
 def signin(client, name):
@@ -151,4 +155,68 @@ def test_system_information_is_owner_only_and_uses_observed_heartbeats(migrated_
             write_heartbeat(db, "telegram", now)
         updated = owner.get(OVERVIEW).json()["services"]
         assert updated == {"worker": "stale", "telegram": "healthy", "bridge": "unknown"}
+    database.engine.dispose()
+
+
+def test_workspace_jobs_resolve_scope_from_source_records(migrated_db):
+    database = Database(migrated_db)
+    bootstrap_admin(database, "synthetic-index-owner", PASSWORD)
+    with database.session.begin() as db:
+        owner = db.scalar(select(User.id))
+        other = User(
+            username="synthetic-index-other",
+            password_hash=password_hasher.hash(PASSWORD),
+            role_name="viewer",
+        )
+        db.add(other)
+        db.flush()
+        other_owner = other.id
+        job_ids = []
+        for project, user_id, status in (
+            ("synthetic-alpha", owner, "queued"),
+            ("synthetic-beta", owner, "succeeded"),
+            ("synthetic-alpha", other_owner, "queued"),
+        ):
+            identity = uuid4()
+            job_ids.append(identity)
+            db.add(
+                Job(
+                    id=identity,
+                    kind="pattern.analysis",
+                    status=status,
+                    idempotency_key=str(identity),
+                    deadline_at=datetime.now(UTC) + timedelta(minutes=5),
+                    payload={"fixture_marker": "synthetic private payload"},
+                )
+            )
+            db.flush()
+            db.add(
+                AnalysisRun(
+                    owner_id=user_id,
+                    project_slug=project,
+                    job_id=identity,
+                    request_key=uuid4(),
+                    refresh=False,
+                    algorithm="synthetic",
+                    threshold=0.8,
+                    min_tasks=2,
+                )
+            )
+    with TestClient(create_app(Settings(database_url=migrated_db))) as client:
+        assert signin(client, "synthetic-index-owner").status_code == 200
+        params = {"project": "synthetic-alpha"}
+        response = client.get(JOBS, params=params)
+        assert response.status_code == 200, response.text
+        assert response.json()["active"] == 1
+        assert [row["id"] for row in response.json()["items"]] == [str(job_ids[0])]
+        assert "fixture_marker" not in response.text
+        for identity in job_ids[1:]:
+            assert client.get(JOBS, params={**params, "identity": identity}).json()["items"] == []
+            assert client.get(SEARCH, params={**params, "q": identity}).json() == []
+        hits = client.get(SEARCH, params={**params, "q": job_ids[0]}).json()
+        assert [(hit["kind"], hit["identity"]) for hit in hits] == [("job", str(job_ids[0]))]
+        assert client.get(JOBS, params={"project": "synthetic-beta", "limit": 0}).json() == {
+            "active": 0,
+            "items": [],
+        }
     database.engine.dispose()

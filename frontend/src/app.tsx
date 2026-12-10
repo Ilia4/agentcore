@@ -26,6 +26,8 @@ import {
 import { ApprovalsPage } from "./approvals";
 import { BuildPipelinePage } from "./build-pipeline";
 import { ConnectAgentPage } from "./connect-agent";
+import { JobsPage } from "./jobs";
+import { LocaleProvider, useLanguage, useText } from "./locale";
 import { OverviewPage } from "./overview";
 import { PatternsPage } from "./patterns";
 import { PlaygroundPage } from "./playground";
@@ -33,7 +35,7 @@ import { ScriptsPage } from "./scripts";
 import { SkillsPage } from "./skills";
 import { SystemInformation } from "./system-information";
 import { SandboxPage, TestingPage } from "./testing";
-import { Badge, Button, Input } from "./ui";
+import { Badge, Button, Input, Select } from "./ui";
 import { useRemote } from "./use-remote";
 import { ownerSettings, UsersAccess } from "./users-access";
 import { shortcuts, WorkspaceShell } from "./workspace-shell";
@@ -201,26 +203,39 @@ const agentStatuses: Record<AgentSummary["status"], string> = {
   revoked: "Отозван",
 };
 
-function AdminAgents({ identity }: { identity?: string }) {
+function AdminAgents({
+  identity,
+  project,
+}: {
+  identity?: string;
+  project?: string;
+}) {
   const load = useCallback(
     async (signal: AbortSignal) => {
-      if (!identity) return listAgents(signal);
+      if (!identity) return listAgents(signal, project);
       const response = await request(
         `/api/v1/admin/agents/${encodeURIComponent(identity)}`,
         { signal },
       );
-      return { items: [(await response.json()) as AgentSummary], total: 1 };
+      const agent = (await response.json()) as AgentSummary;
+      const items = !project || agent.project_slug === project ? [agent] : [];
+      return { items, total: items.length };
     },
-    [identity],
+    [identity, project],
   );
   const { state, reload } = useRemote(load);
   return (
     <section className="agents-panel" aria-labelledby="agents-title">
       <header className="page-heading">
         <h2 id="agents-title">Подключённые агенты</h2>
-        <button type="button" className="button" onClick={reload}>
-          Обновить список
-        </button>
+        <div className="pattern-actions">
+          <a className="button" href="#connect-agent">
+            Подключить агента
+          </a>
+          <button type="button" className="button" onClick={reload}>
+            Обновить список
+          </button>
+        </div>
       </header>
       {state.kind === "loading" && <p role="status">Загружаем агентов…</p>}
       {state.kind === "error" && (
@@ -364,7 +379,7 @@ function StatusPage({ isAdmin }: { isAdmin: boolean }) {
           </p>
         </>
       )}
-      {isAdmin && <AdminAgents />}
+      {isAdmin && <SystemInformation />}
       <a className="button" href={analyticsLink("Overview")}>
         Аналитика токенов
       </a>
@@ -375,7 +390,7 @@ function StatusPage({ isAdmin }: { isAdmin: boolean }) {
 const sections = new Set<string>([
   ...shortcuts.flatMap((group) => group.items.map((item) => item.path)),
   "#account",
-  "#system-status",
+  "#connect-agent",
 ]);
 
 function currentHash() {
@@ -383,12 +398,48 @@ function currentHash() {
 }
 
 export function App() {
+  const { language, setLanguage } = useLanguage();
+  return (
+    <LocaleProvider language={language}>
+      <WorkspaceApp
+        languageControl={
+          <Select
+            aria-label="Язык / Language"
+            value={language}
+            onChange={(event) =>
+              setLanguage(event.target.value === "en" ? "en" : "ru")
+            }
+          >
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+          </Select>
+        }
+      />
+    </LocaleProvider>
+  );
+}
+
+function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
+  const t = useText();
   const [hash, setHash] = useState(currentHash);
   const [route, rawQuery] = hash.split("?");
   const section = sections.has(route) ? route : "#status";
   const query = new URLSearchParams(rawQuery);
   const [theme, setTheme] = useState<Theme>(initialTheme);
-  const [project, selectProject] = useState<string>();
+  const [selectedProject, setProject] = useState<string>();
+  const project = query.get("project") ?? selectedProject;
+  const routeScope = new URLSearchParams(query);
+  if (project) routeScope.set("project", project);
+  if (section === "#token-analytics" && project)
+    routeScope.set("synthetic", String(project.startsWith("synthetic-")));
+  const scopedKey = `${hash}:${project ?? ""}`;
+  function selectProject(value?: string) {
+    setProject(value);
+    if (hash.includes("?")) {
+      location.hash = section;
+      setHash(section);
+    }
+  }
   const {
     state: identity,
     setState: setIdentity,
@@ -425,7 +476,9 @@ export function App() {
       type="button"
       onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
     >
-      {theme === "dark" ? "Светлая тема" : "Тёмная тема"}
+      {theme === "dark"
+        ? t(["Светлая тема", "Light theme"])
+        : t(["Тёмная тема", "Dark theme"])}
     </button>
   );
 
@@ -445,7 +498,14 @@ export function App() {
 
   if (identity.kind !== "ready" || !identity.value) {
     return (
-      <Frame themeButton={themeButton}>
+      <Frame
+        themeButton={
+          <>
+            {languageControl}
+            {themeButton}
+          </>
+        }
+      >
         {identity.kind === "loading" && (
           <p className="feedback" role="status">
             Проверяем сессию…
@@ -468,11 +528,17 @@ export function App() {
 
   return (
     <WorkspaceShell
-      current={section}
+      current={section === "#connect-agent" ? "#agents" : section}
       profile={identity.value}
-      roleCaption={roleLabels[identity.value.role]}
+      roleCaption={t([
+        roleLabels[identity.value.role],
+        { admin: "Administrator", reviewer: "Reviewer", viewer: "Viewer" }[
+          identity.value.role
+        ],
+      ])}
       brand={<Brand />}
       themeButton={themeButton}
+      languageControl={languageControl}
       signOut={logout}
       leaving={leaving}
       logoutError={logoutError}
@@ -493,17 +559,32 @@ export function App() {
         <AiAgentsPage />
       ) : section === "#skills" ? (
         <SkillsPage
-          key={hash}
+          key={scopedKey}
           actorRole={identity.value.role}
           selection={query.get("skill") ?? undefined}
+          project={project}
         />
       ) : section === "#scripts" ? (
-        <ScriptsPage key={hash} selection={query.get("script") ?? undefined} />
+        <ScriptsPage
+          key={scopedKey}
+          project={project}
+          selection={query.get("script") ?? undefined}
+        />
       ) : section === "#agents" && admin ? (
         <main className="content">
-          <h1>Agents</h1>
-          <AdminAgents identity={query.get("agent") ?? undefined} />
+          <h1>{t(["Агенты", "Agents"])}</h1>
+          <AdminAgents
+            key={scopedKey}
+            project={project}
+            identity={query.get("agent") ?? undefined}
+          />
         </main>
+      ) : section === "#jobs" ? (
+        <JobsPage
+          key={scopedKey}
+          project={project}
+          identity={query.get("job") ?? undefined}
+        />
       ) : section === "#settings" ? (
         <main className="content pattern-stack">
           <h1>Settings</h1>
@@ -512,26 +593,30 @@ export function App() {
             {platformAccess && <a href="#users-access">Users &amp; Access</a>}
             <a href="#system-status">Состояние сервиса</a>
           </div>
-          {platformAccess && <SystemInformation />}
         </main>
       ) : section === "#patterns" ? (
-        <PatternsPage actorRole={identity.value.role} />
+        <PatternsPage
+          key={scopedKey}
+          project={project}
+          actorRole={identity.value.role}
+        />
       ) : section === "#build-pipeline" ? (
         <BuildPipelinePage
-          key={hash}
-          query={hash.split("?")[1]}
+          key={scopedKey}
+          query={routeScope.toString()}
           actorRole={identity.value.role}
         />
       ) : section === "#testing" ? (
         <TestingPage
-          query={hash.split("?")[1]}
+          key={scopedKey}
+          query={routeScope.toString()}
           writable={identity.value.role !== "viewer"}
           admin={identity.value.role === "admin"}
         />
       ) : section === "#token-analytics" ? (
         <AnalyticsPage
-          key={hash}
-          query={hash.split("?")[1]}
+          key={scopedKey}
+          query={routeScope.toString()}
           actorRole={identity.value.role}
         />
       ) : section === "#evaluation" ? (
@@ -542,14 +627,20 @@ export function App() {
             </main>
           }
         >
-          <EvaluationPage key={project} project={project} admin={admin} />
+          <EvaluationPage
+            key={scopedKey}
+            project={project}
+            admin={admin}
+            experiment={query.get("experiment") ?? undefined}
+          />
         </Suspense>
       ) : section === "#sandbox" && identity.value.role === "admin" ? (
         <SandboxPage />
       ) : section === "#approvals" ? (
         <ApprovalsPage
-          key={hash}
+          key={scopedKey}
           actorRole={identity.value.role}
+          project={project}
           candidateId={
             new URLSearchParams(hash.split("?")[1]).get("candidate") ??
             undefined
@@ -586,8 +677,12 @@ export function App() {
             undefined
           }
         />
+      ) : section === "#system-status" ? (
+        <StatusPage isAdmin={Boolean(platformAccess)} />
       ) : (
-        <StatusPage isAdmin={identity.value.role === "admin"} />
+        <main className="content">
+          <p role="alert">{t(["Раздел недоступен.", "Access denied."])}</p>
+        </main>
       )}
     </WorkspaceShell>
   );

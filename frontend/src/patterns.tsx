@@ -297,20 +297,29 @@ function GroupCards({
   );
 }
 
-export function PatternsPage({ actorRole }: { actorRole: Profile["role"] }) {
+export function PatternsPage({
+  actorRole,
+  project,
+}: {
+  actorRole: Profile["role"];
+  project?: string;
+}) {
   const [filter, setFilter] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState("");
-  const summary = useRemote(loadOverview);
+  const summary = useRemote(
+    useCallback((signal) => loadOverview(signal, project), [project]),
+  );
   const groups = useRemote(
     useCallback(
       (signal: AbortSignal) => {
         const params = new URLSearchParams(filter);
+        if (project) params.set("project", project);
         params.set("limit", String(size));
         params.set("offset", String(offset));
         return loadGroups(params.toString(), signal);
       },
-      [filter, offset],
+      [filter, offset, project],
     ),
   );
   const reloadOverview = summary.reload;

@@ -5,21 +5,24 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
-from sqlalchemy import Select, func, select, text, union
+from sqlalchemy import Select, String, cast, func, or_, select, text, union
 
 from agentcore.config import Settings
 from agentcore.db.dependencies import DbSession
 from agentcore.db.models import Agent
+from agentcore.evaluation.models import EvaluationExperiment
+from agentcore.gateway.limits import rate_limit
 from agentcore.identity.accounts import require_owner
 from agentcore.identity.sessions import Authenticated
 from agentcore.patterns.models import GroupMember, ScriptGroup, SkillCandidate
 from agentcore.pipeline.models import PipelineRun
 from agentcore.registry.models import Skill
 from agentcore.scripts.models import Script
+from agentcore.workspace.job_index import job_index
 from agentcore.workspace.service_health import HeartbeatState, heartbeats
 
 router = APIRouter(prefix="/api/v1/workspace", tags=["workspace"])
-SearchKind = Literal["agent", "script", "skill", "candidate", "pipeline"]
+SearchKind = Literal["agent", "script", "skill", "candidate", "pipeline", "experiment", "job"]
 Project = Annotated[str | None, Query(min_length=1, max_length=64)]
 
 
@@ -32,6 +35,42 @@ class SearchResult(BaseModel):
 
 class ProjectList(BaseModel):
     items: list[str]
+
+
+class WorkspaceJobLink(BaseModel):
+    id: UUID
+    kind: str
+    status: str
+    created_at: datetime
+    project_slug: str
+
+
+class WorkspaceJobIndex(BaseModel):
+    active: int
+    items: list[WorkspaceJobLink]
+
+
+@router.get("/job-index")
+def workspace_job_index(
+    actor: Authenticated,
+    db: DbSession,
+    project: Project = None,
+    identity: UUID | None = None,
+    limit: Annotated[int, Query(ge=0, le=50)] = 25,
+) -> WorkspaceJobIndex:
+    jobs = job_index(actor.user.id, project)
+    active = db.scalar(
+        select(func.count()).select_from(jobs).where(jobs.c.status.in_(("queued", "running")))
+    )
+    query = select(jobs).order_by(jobs.c.created_at.desc(), jobs.c.id).limit(limit)
+    if identity is not None:
+        query = query.where(jobs.c.id == identity)
+    items = (
+        [WorkspaceJobLink.model_validate(row) for row in db.execute(query).mappings()]
+        if limit
+        else []
+    )
+    return WorkspaceJobIndex(active=active or 0, items=items)
 
 
 class SystemInformation(BaseModel):
@@ -71,6 +110,7 @@ def projects(actor: Authenticated, db: DbSession) -> ProjectList:
         select(Skill.project_slug).where(Skill.owner_id == owner),
         select(Script.project_slug).where(Script.owner_id == owner),
         select(PipelineRun.project_slug).where(PipelineRun.owner_id == owner),
+        select(EvaluationExperiment.project_slug).where(EvaluationExperiment.owner_id == owner),
     ).subquery()
     slugs = db.scalars(
         select(sources.c.project_slug)
@@ -92,6 +132,7 @@ def search(
     if len(term) < 2:
         return []
     owner = actor.user.id
+    rate_limit(db, subject=str(owner), action="workspace_search", maximum=60)
     now = datetime.now(UTC)
     scripts = select(Script.id, Script.name, Script.project_slug).where(
         Script.owner_id == owner, Script.expires_at > now
@@ -100,6 +141,10 @@ def search(
     pipelines = select(PipelineRun.id, PipelineRun.title, PipelineRun.project_slug).where(
         PipelineRun.owner_id == owner
     )
+    experiments = select(
+        EvaluationExperiment.id, EvaluationExperiment.name, EvaluationExperiment.project_slug
+    ).where(EvaluationExperiment.owner_id == owner)
+    jobs = job_index(owner, project)
     candidates = (
         select(SkillCandidate.id, Script.name, ScriptGroup.project_slug)
         .join(ScriptGroup, SkillCandidate.group_id == ScriptGroup.id)
@@ -114,6 +159,8 @@ def search(
         ("skill", skills),
         ("candidate", candidates),
         ("pipeline", pipelines),
+        ("experiment", experiments),
+        ("job", select(jobs.c.id, jobs.c.kind, jobs.c.project_slug)),
     ]
     if actor.user.role_name == "admin":
         queries.insert(0, ("agent", agent_query))
@@ -121,7 +168,7 @@ def search(
         entity = statement.subquery()
         identity, title, slug = tuple(entity.c)
         query = select(identity, func.min(title).label("title"), slug).where(
-            func.lower(title).contains(term, autoescape=True)
+            or_(func.lower(title).contains(term, autoescape=True), cast(identity, String) == term)
         )
         if project is not None:
             query = query.where(slug == project)

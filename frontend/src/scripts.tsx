@@ -300,8 +300,16 @@ function ScriptCard({ id }: { id: string }) {
   );
 }
 
-export function ScriptsPage({ selection }: { selection?: string } = {}) {
-  const [filter, setFilter] = useState("");
+export function ScriptsPage({
+  selection,
+  project,
+}: {
+  selection?: string;
+  project?: string;
+} = {}) {
+  const [filter, setFilter] = useState(() =>
+    project ? new URLSearchParams({ project }).toString() : "",
+  );
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState(selection);
   const load = useCallback(
@@ -346,7 +354,12 @@ export function ScriptsPage({ selection }: { selection?: string } = {}) {
         </label>
         <label>
           Проект
-          <input name="project" maxLength={64} placeholder="Название проекта" />
+          <input
+            name="project"
+            maxLength={64}
+            defaultValue={project}
+            placeholder="Название проекта"
+          />
         </label>
         <label>
           Агент

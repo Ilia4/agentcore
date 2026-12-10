@@ -160,8 +160,13 @@ export async function serviceStatus(
   };
 }
 
-export async function listAgents(signal: AbortSignal): Promise<AgentPage> {
-  const body = await request("/api/v1/admin/agents?limit=50&offset=0", {
+export async function listAgents(
+  signal: AbortSignal,
+  project?: string,
+): Promise<AgentPage> {
+  const params = new URLSearchParams({ limit: "50", offset: "0" });
+  if (project) params.set("project", project);
+  const body = await request(`/api/v1/admin/agents?${params}`, {
     signal,
   }).then((response) => response.json());
   if (

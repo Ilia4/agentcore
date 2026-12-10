@@ -126,12 +126,15 @@ export function loadProposals(
 
 export async function loadPendingApprovals(
   signal: AbortSignal,
+  project?: string,
 ): Promise<number> {
-  const result = await loadProposals(
-    new URLSearchParams({ status: "pending", limit: "1" }),
-    signal,
-  );
-  return result.total;
+  const filters = new URLSearchParams({ status: "pending", limit: "1" });
+  if (project) filters.set("project", project);
+  const [proposals, publications] = await Promise.all([
+    loadProposals(filters, signal),
+    loadPublications(filters, signal),
+  ]);
+  return proposals.total + publications.total;
 }
 
 export function loadApprovalHistory(

@@ -49,10 +49,10 @@ function WaitingForTester() {
   );
 }
 
-function SuiteList() {
+function SuiteList({ project }: { project?: string }) {
   const [filters, setFilters] = useState({
     search: "",
-    project: "",
+    project: project ?? "",
     status: "",
     sort: "newest",
     page: 0,
@@ -103,7 +103,7 @@ function SuiteList() {
         </label>
         <label>
           Проект
-          <input name="project" maxLength={64} />
+          <input name="project" defaultValue={project} maxLength={64} />
         </label>
         <label>
           Состояние
@@ -222,7 +222,8 @@ export function TestingPage({
   writable: boolean;
   admin: boolean;
 }) {
-  const suite = new URLSearchParams(query).get("suite");
+  const scope = new URLSearchParams(query);
+  const suite = scope.get("suite");
   return (
     <main className="content patterns pipeline pattern-stack testing">
       {(suite || admin) && (
@@ -231,7 +232,11 @@ export function TestingPage({
           {admin && <a href="#sandbox">Управление Sandbox</a>}
         </nav>
       )}
-      {suite ? <TestingDetail id={suite} writable={writable} /> : <SuiteList />}
+      {suite ? (
+        <TestingDetail id={suite} writable={writable} />
+      ) : (
+        <SuiteList project={scope.get("project") ?? undefined} />
+      )}
     </main>
   );
 }

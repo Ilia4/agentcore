@@ -12,16 +12,20 @@ it("searches the selected project and links to the real destination", async () =
     if (path.includes("/search")) {
       return Response.json([
         {
-          identity: "synthetic-run",
-          kind: "pipeline",
-          title: "Synthetic Excel pipeline",
+          identity: "synthetic-experiment",
+          kind: "experiment",
+          title: "Synthetic Excel experiment",
           project: "synthetic-alpha",
         },
       ]);
     }
     if (path.includes("/projects"))
       return Response.json({ items: ["synthetic-alpha", "synthetic-beta"] });
-    return Response.json({ items: [], total: 0 });
+    if (path.includes("/job-index"))
+      return Response.json({ active: 2, items: [] });
+    if (path.includes("/publications"))
+      return Response.json({ items: [], total: 3 });
+    return Response.json({ items: [], total: 4 });
   });
   vi.stubGlobal("fetch", fetcher);
   render(
@@ -45,21 +49,29 @@ it("searches the selected project and links to the real destination", async () =
       <main>Overview</main>
     </WorkspaceShell>,
   );
-  expect(screen.queryByRole("link", { name: "Users & Access" })).toBeNull();
-  expect(screen.queryByRole("link", { name: "Agents" })).toBeNull();
+  expect(
+    screen.queryByRole("link", { name: "Пользователи и доступ" }),
+  ).toBeNull();
+  expect(screen.queryByRole("link", { name: "Агенты" })).toBeNull();
   expect(await screen.findByLabelText("Текущий проект")).toBeTruthy();
-  fireEvent.change(
-    screen.getByRole("searchbox", { name: "Глобальный поиск" }),
-    {
-      target: { value: "Excel" },
-    },
-  );
+  const search = screen.getByRole("searchbox", { name: "Глобальный поиск" });
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  expect(document.activeElement).toBe(search);
+  fireEvent.change(search, { target: { value: "Excel" } });
   const hit = await screen.findByRole("link", {
-    name: /Synthetic Excel pipeline/,
+    name: /Synthetic Excel experiment/,
   });
+  fireEvent.keyDown(search, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(hit);
   expect(hit.getAttribute("href")).toBe(
-    "#build-pipeline?run=synthetic-run&project=synthetic-alpha",
+    "#evaluation?experiment=synthetic-experiment&project=synthetic-alpha",
   );
+  expect(
+    screen.getByRole("link", { name: "Задания и активность" }).textContent,
+  ).toContain("2");
+  expect(
+    screen.getByRole("link", { name: "Согласования" }).textContent,
+  ).toContain("7");
   expect(
     fetcher.mock.calls.some(([path]) =>
       path.includes("project=synthetic-alpha"),

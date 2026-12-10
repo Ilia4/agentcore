@@ -9,6 +9,7 @@ import {
   Gauge,
   Home,
   Layers3,
+  ListTodo,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -31,11 +32,12 @@ import {
   useState,
 } from "react";
 import { type Profile, request } from "./api";
-import { ApprovalsBadge } from "./approvals";
+import { loadPendingApprovals } from "./approvals-api";
+import { useText } from "./locale";
 import { Badge, Button, Input, Select } from "./ui";
 import { useRemote } from "./use-remote";
 
-type SearchKind = "agent" | "script" | "skill" | "candidate" | "pipeline";
+type SearchKind = keyof typeof category;
 type Result = {
   identity: string;
   kind: SearchKind;
@@ -45,53 +47,118 @@ type Result = {
 export const shortcuts = [
   {
     heading: "Workspace",
+    ru: "Рабочая область",
     items: [
-      { path: "#status", title: "Overview", Icon: Home },
-      { path: "#agents", title: "Agents", Icon: Bot },
-      { path: "#scripts", title: "Scripts", Icon: Code2 },
-      { path: "#patterns", title: "Patterns", Icon: FolderKanban },
-      { path: "#skills", title: "Skills", Icon: Layers3 },
-      { path: "#playground", title: "Playground", Icon: Terminal },
+      { path: "#status", title: "Overview", ru: "Обзор", Icon: Home },
+      { path: "#agents", title: "Agents", ru: "Агенты", Icon: Bot },
+      { path: "#scripts", title: "Scripts", ru: "Скрипты", Icon: Code2 },
+      {
+        path: "#patterns",
+        title: "Patterns",
+        ru: "Группы скриптов",
+        Icon: FolderKanban,
+      },
+      { path: "#skills", title: "Skills", ru: "Инструменты", Icon: Layers3 },
+      {
+        path: "#playground",
+        title: "Playground",
+        ru: "Песочница инструментов",
+        Icon: Terminal,
+      },
     ],
   },
   {
     heading: "Development",
+    ru: "Разработка",
     items: [
-      { path: "#approvals", title: "Approvals", Icon: Shield },
-      { path: "#build-pipeline", title: "Build Pipeline", Icon: Workflow },
-      { path: "#testing", title: "Testing", Icon: FlaskConical },
+      {
+        path: "#approvals",
+        title: "Approvals",
+        ru: "Согласования",
+        Icon: Shield,
+      },
+      {
+        path: "#build-pipeline",
+        title: "Build Pipeline",
+        ru: "Конвейер разработки",
+        Icon: Workflow,
+      },
+      {
+        path: "#testing",
+        title: "Testing",
+        ru: "Тестирование",
+        Icon: FlaskConical,
+      },
     ],
   },
   {
     heading: "Analytics",
+    ru: "Аналитика",
     items: [
       {
         path: "#token-analytics",
         title: "Token Analytics",
+        ru: "Расход токенов",
         Icon: SquareChartGantt,
       },
-      { path: "#evaluation", title: "Evaluation Lab", Icon: Gauge },
+      {
+        path: "#evaluation",
+        title: "Evaluation Lab",
+        ru: "Лаборатория оценки",
+        Icon: Gauge,
+      },
     ],
   },
   {
     heading: "Administration",
+    ru: "Управление",
     items: [
-      { path: "#ai-agents", title: "AI Agents", Icon: Bot },
-      { path: "#sandbox", title: "Sandbox", Icon: Box },
-      { path: "#connect-agent", title: "Connect Agent", Icon: Terminal },
-      { path: "#settings", title: "Settings", Icon: Settings },
-      { path: "#users-access", title: "Users & Access", Icon: Users },
+      { path: "#ai-agents", title: "AI Agents", ru: "Роли ИИ", Icon: Bot },
+      {
+        path: "#jobs",
+        title: "Jobs & Activity",
+        ru: "Задания и активность",
+        Icon: ListTodo,
+      },
+      { path: "#sandbox", title: "Sandbox", ru: "Изоляция", Icon: Box },
+      {
+        path: "#system-status",
+        title: "System Status",
+        ru: "Состояние системы",
+        Icon: SquareActivity,
+      },
+      { path: "#settings", title: "Settings", ru: "Настройки", Icon: Settings },
+      {
+        path: "#users-access",
+        title: "Users & Access",
+        ru: "Пользователи и доступ",
+        Icon: Users,
+      },
     ],
   },
 ] as const;
 
 const category = {
-  agent: { title: "Агент", path: "#agents", key: "agent" },
-  script: { title: "Скрипт", path: "#scripts", key: "script" },
-  skill: { title: "Инструмент", path: "#skills", key: "skill" },
-  candidate: { title: "Кандидат", path: "#approvals", key: "candidate" },
-  pipeline: { title: "Конвейер", path: "#build-pipeline", key: "run" },
-};
+  agent: { label: ["Агент", "Agent"], path: "#agents", key: "agent" },
+  script: { label: ["Скрипт", "Script"], path: "#scripts", key: "script" },
+  skill: { label: ["Инструмент", "Skill"], path: "#skills", key: "skill" },
+  candidate: {
+    label: ["Кандидат", "Candidate"],
+    path: "#approvals",
+    key: "candidate",
+  },
+  pipeline: {
+    label: ["Конвейер", "Pipeline"],
+    path: "#build-pipeline",
+    key: "run",
+  },
+  experiment: {
+    label: ["Эксперимент", "Experiment"],
+    path: "#evaluation",
+    key: "experiment",
+  },
+  job: { label: ["Задание", "Job"], path: "#jobs", key: "job" },
+} as const;
 
 async function loadProjects(signal: AbortSignal): Promise<string[]> {
   const result = await (
@@ -101,12 +168,14 @@ async function loadProjects(signal: AbortSignal): Promise<string[]> {
 }
 
 function GlobalSearch({ project }: { project?: string }) {
+  const t = useText();
   const ref = useRef<HTMLInputElement>(null);
   const searchBox = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "error">("ready");
   const [items, setItems] = useState<Result[]>([]);
+  const links = useRef<HTMLUListElement>(null);
   const term = query.trim();
   useEffect(() => {
     function keypress(event: KeyboardEvent) {
@@ -171,23 +240,66 @@ function GlobalSearch({ project }: { project?: string }) {
           type="search"
           maxLength={100}
           value={query}
-          aria-label="Глобальный поиск"
-          placeholder="Поиск агентов, скриптов и инструментов"
+          aria-label={t(["Глобальный поиск", "Global search"])}
+          placeholder={t(["Поиск по рабочей области", "Search workspace"])}
+          aria-controls={
+            active && term.length >= 2 ? "workspace-search-results" : undefined
+          }
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" && active) {
+              event.preventDefault();
+              links.current?.querySelector("a")?.focus();
+            }
+            if (event.key === "Enter" && active)
+              links.current?.querySelector("a")?.click();
+          }}
           onFocus={() => setActive(true)}
           onChange={(event) => {
             setActive(true);
+            if (event.target.value.trim() !== term) {
+              setItems([]);
+              setState("loading");
+            }
             setQuery(event.target.value);
           }}
         />
         <kbd>Ctrl K</kbd>
       </label>
       {active && term.length >= 2 && (
-        <div className="workspace-menu search-results">
-          {state === "loading" && <p role="status">Ищем…</p>}
-          {state === "error" && <p role="alert">Поиск временно недоступен.</p>}
+        <div
+          className="workspace-menu search-results"
+          id="workspace-search-results"
+        >
+          {state === "loading" && (
+            <p role="status">{t(["Ищем…", "Searching…"])}</p>
+          )}
+          {state === "error" && (
+            <p role="alert">
+              {t(["Поиск временно недоступен.", "Search is unavailable."])}
+            </p>
+          )}
           {state === "ready" &&
             (items.length ? (
-              <ul aria-label="Результаты поиска">
+              <ul
+                aria-label={t(["Результаты поиска", "Search results"])}
+                ref={links}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    ref.current?.focus();
+                    setActive(false);
+                  }
+                  if (event.key !== "ArrowDown" && event.key !== "ArrowUp")
+                    return;
+                  event.preventDefault();
+                  const results = [
+                    ...event.currentTarget.querySelectorAll("a"),
+                  ];
+                  if (!(event.target instanceof HTMLAnchorElement)) return;
+                  const index = results.indexOf(event.target);
+                  const next = index + (event.key === "ArrowDown" ? 1 : -1);
+                  (results[next] ?? ref.current)?.focus();
+                }}
+              >
                 {items.map((item) => {
                   const detail = category[item.kind];
                   const params = new URLSearchParams({
@@ -207,14 +319,14 @@ function GlobalSearch({ project }: { project?: string }) {
                           {item.title}
                           <small>{item.project}</small>
                         </span>
-                        <Badge>{detail.title}</Badge>
+                        <Badge>{t(detail.label)}</Badge>
                       </a>
                     </li>
                   );
                 })}
               </ul>
             ) : (
-              <p role="status">Ничего не найдено.</p>
+              <p role="status">{t(["Ничего не найдено.", "No results."])}</p>
             ))}
         </div>
       )}
@@ -228,6 +340,7 @@ export function WorkspaceShell({
   roleCaption,
   brand,
   themeButton,
+  languageControl,
   signOut,
   leaving,
   logoutError,
@@ -242,6 +355,7 @@ export function WorkspaceShell({
   roleCaption: string;
   brand: ReactNode;
   themeButton: ReactNode;
+  languageControl?: ReactNode;
   signOut: () => void;
   leaving: boolean;
   logoutError: boolean;
@@ -251,6 +365,7 @@ export function WorkspaceShell({
   selectProject: (project?: string) => void;
   children: ReactNode;
 }) {
+  const t = useText();
   const [compact, setCompact] = useState(false);
   const [mobile, setMobile] = useState(false);
   const navigationButton = useRef<HTMLButtonElement>(null);
@@ -264,6 +379,33 @@ export function WorkspaceShell({
     [],
   );
   const { state: projects } = useRemote(projectsLoad);
+  const loadCounters = useCallback(
+    async (signal: AbortSignal) => {
+      const params = new URLSearchParams({ limit: "0" });
+      if (project) params.set("project", project);
+      const [approvals, jobs] = await Promise.allSettled([
+        loadPendingApprovals(signal, project),
+        request(`/api/v1/workspace/job-index?${params}`, { signal })
+          .then((response) => response.json())
+          .then((value: { active: number }) => value.active),
+      ]);
+      return {
+        project,
+        version: approvalsVersion,
+        approvals:
+          approvals.status === "fulfilled" ? approvals.value : undefined,
+        jobs: jobs.status === "fulfilled" ? jobs.value : undefined,
+      };
+    },
+    [project, approvalsVersion],
+  );
+  const { state: counts } = useRemote(loadCounters);
+  const counters =
+    counts.kind === "ready" &&
+    counts.value.project === project &&
+    counts.value.version === approvalsVersion
+      ? counts.value
+      : undefined;
   const admin = profile.role === "admin";
   const show = (path: string) =>
     path === "#users-access"
@@ -296,7 +438,7 @@ export function WorkspaceShell({
         <button
           className="workspace-backdrop"
           type="button"
-          aria-label="Закрыть меню"
+          aria-label={t(["Закрыть меню", "Close menu"])}
           tabIndex={-1}
           onClick={closeMenu}
         />
@@ -312,8 +454,16 @@ export function WorkspaceShell({
           <Button
             className="sidebar-collapse"
             variant="quiet"
-            title={compact ? "Развернуть меню" : "Свернуть меню"}
-            aria-label={compact ? "Развернуть меню" : "Свернуть меню"}
+            title={
+              compact
+                ? t(["Развернуть меню", "Expand menu"])
+                : t(["Свернуть меню", "Collapse menu"])
+            }
+            aria-label={
+              compact
+                ? t(["Развернуть меню", "Expand menu"])
+                : t(["Свернуть меню", "Collapse menu"])
+            }
             onClick={() => setCompact(!compact)}
           >
             {compact ? (
@@ -326,32 +476,40 @@ export function WorkspaceShell({
             ref={closeButton}
             variant="quiet"
             className="workspace-mobile-close"
-            aria-label="Закрыть меню"
+            aria-label={t(["Закрыть меню", "Close menu"])}
             onClick={closeMenu}
           >
             <X size={20} aria-hidden="true" />
           </Button>
         </div>
-        <nav aria-label="Основное меню">
-          {shortcuts.map(({ heading, items }) => (
-            <section key={heading} aria-label={heading}>
-              <p>{heading}</p>
+        <nav aria-label={t(["Основное меню", "Main navigation"])}>
+          {shortcuts.map(({ heading, ru, items }) => (
+            <section key={heading} aria-label={t([ru, heading])}>
+              <p>{t([ru, heading])}</p>
               {items
                 .filter(({ path }) => show(path))
-                .map(({ path, title, Icon }) => (
+                .map(({ path, title, ru, Icon }) => (
                   <a
                     key={path}
-                    href={path}
-                    title={title}
-                    aria-label={title}
+                    href={
+                      project
+                        ? `${path}?${new URLSearchParams({ project })}`
+                        : path
+                    }
+                    title={t([ru, title])}
+                    aria-label={t([ru, title])}
                     className={current === path ? "nav-active" : "nav-link"}
                     aria-current={current === path ? "page" : undefined}
                     onClick={mobile ? closeMenu : undefined}
                   >
                     <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
-                    <span className="sidebar-label">{title}</span>
-                    {path === "#approvals" && (
-                      <ApprovalsBadge key={approvalsVersion} />
+                    <span className="sidebar-label">{t([ru, title])}</span>
+                    {path === "#approvals" &&
+                      counters?.approvals !== undefined && (
+                        <Badge>{counters.approvals}</Badge>
+                      )}
+                    {path === "#jobs" && counters?.jobs !== undefined && (
+                      <Badge>{counters.jobs}</Badge>
                     )}
                     {path === "#users-access" && Boolean(pending) && (
                       <Badge>{pending}</Badge>
@@ -368,24 +526,24 @@ export function WorkspaceShell({
             ref={navigationButton}
             variant="quiet"
             className="workspace-mobile-toggle"
-            aria-label="Открыть меню"
+            aria-label={t(["Открыть меню", "Open menu"])}
             aria-expanded={mobile}
             aria-controls="workspace-sidebar"
             onClick={() => setMobile(!mobile)}
           >
             <Menu size={21} aria-hidden="true" />
           </Button>
-          <GlobalSearch project={project} />
-          {projects.kind === "ready" && projects.value.length > 1 && (
+          <GlobalSearch key={project} project={project} />
+          {projects.kind === "ready" && projects.value.length > 0 && (
             <Select
               className="workspace-project"
-              aria-label="Текущий проект"
+              aria-label={t(["Текущий проект", "Current project"])}
               value={project ?? ""}
               onChange={(event) =>
                 selectProject(event.target.value || undefined)
               }
             >
-              <option value="">Все проекты</option>
+              <option value="">{t(["Все проекты", "All projects"])}</option>
               {projects.value.map((slug) => (
                 <option key={slug} value={slug}>
                   {slug}
@@ -395,22 +553,37 @@ export function WorkspaceShell({
           )}
           {themeButton}
           <details className="workspace-details workspace-notifications">
-            <summary title="Уведомления" aria-label="Уведомления">
+            <summary
+              title={t(["Уведомления", "Notifications"])}
+              aria-label={t(["Уведомления", "Notifications"])}
+            >
               <Bell size={18} aria-hidden="true" />
             </summary>
             <div className="workspace-menu">
-              <a href="#approvals">
-                На рассмотрении <ApprovalsBadge key={approvalsVersion} />
+              <a
+                href={
+                  project
+                    ? `#approvals?${new URLSearchParams({ project })}`
+                    : "#approvals"
+                }
+              >
+                {t(["Ожидают решения", "Awaiting decision"])}{" "}
+                {counters?.approvals !== undefined && (
+                  <Badge>{counters.approvals}</Badge>
+                )}
               </a>
               {pending !== undefined && (
                 <a href="#users-access">
-                  Заявки на регистрацию <Badge>{pending}</Badge>
+                  {t(["Заявки на регистрацию", "Registration requests"])}{" "}
+                  <Badge>{pending}</Badge>
                 </a>
               )}
             </div>
           </details>
           <details className="workspace-details workspace-profile">
-            <summary aria-label={`Профиль ${profile.username}`}>
+            <summary
+              aria-label={`${t(["Профиль", "Profile"])} ${profile.username}`}
+            >
               <span className="workspace-avatar" aria-hidden="true">
                 {profile.username.slice(0, 2).toUpperCase()}
               </span>
@@ -423,16 +596,22 @@ export function WorkspaceShell({
             <div className="workspace-menu">
               <a href="#account">
                 <UserRound size={16} aria-hidden="true" />
-                Личный кабинет
+                {t(["Личный кабинет", "Account"])}
               </a>
-              <a href="#system-status">
-                <SquareActivity size={16} aria-hidden="true" />
-                Состояние сервиса
-              </a>
+              {languageControl}
               <Button disabled={leaving} onClick={signOut}>
-                {leaving ? "Выходим…" : "Выйти"}
+                {leaving
+                  ? t(["Выходим…", "Signing out…"])
+                  : t(["Выйти", "Sign out"])}
               </Button>
-              {logoutError && <p role="alert">Не удалось завершить сессию.</p>}
+              {logoutError && (
+                <p role="alert">
+                  {t([
+                    "Не удалось завершить сессию.",
+                    "Could not end the session.",
+                  ])}
+                </p>
+              )}
             </div>
           </details>
         </header>

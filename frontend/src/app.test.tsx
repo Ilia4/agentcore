@@ -93,7 +93,7 @@ describe("AgentCore UI", () => {
   });
 
   it("shows admin agent loading, empty, activity and error states", async () => {
-    history.replaceState(null, "", "#system-status");
+    history.replaceState(null, "", "#agents");
     let agents: "empty" | "ready" | "error" = "empty";
     vi.stubGlobal(
       "fetch",
@@ -140,5 +140,31 @@ describe("AgentCore UI", () => {
     agents = "error";
     fireEvent.click(screen.getByRole("button", { name: "Обновить список" }));
     await screen.findByText("Не удалось получить список агентов.");
+  });
+
+  it("restores the selected navigation language", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (path: string) => {
+        if (path === "/api/v1/auth/session")
+          return Response.json(syntheticProfile);
+        return Response.json({ items: [], total: 0 });
+      }),
+    );
+    history.replaceState(null, "", "#jobs");
+    const first = render(<App />);
+    await screen.findByRole("navigation", { name: "Основное меню" });
+    fireEvent.change(screen.getByLabelText("Язык / Language"), {
+      target: { value: "en" },
+    });
+    expect(
+      await screen.findByRole("navigation", { name: "Main navigation" }),
+    ).toBeTruthy();
+    expect(document.documentElement.lang).toBe("en");
+    first.unmount();
+    render(<App />);
+    expect(
+      await screen.findByRole("searchbox", { name: "Global search" }),
+    ).toBeTruthy();
   });
 });

@@ -161,8 +161,13 @@ async function mutate<T>(path: string, payload: unknown): Promise<T> {
   ).json();
 }
 
-export const loadOverview = (signal: AbortSignal) =>
-  read<Overview>(`${root}/overview`, signal);
+export const loadOverview = (signal: AbortSignal, project?: string) =>
+  read<Overview>(
+    project
+      ? `${root}/overview?${new URLSearchParams({ project })}`
+      : `${root}/overview`,
+    signal,
+  );
 export const loadGroups = (query: string, signal: AbortSignal) =>
   read<{ items: Group[]; total: number }>(`${root}/groups?${query}`, signal);
 export const loadGroup = (id: string, signal: AbortSignal) =>

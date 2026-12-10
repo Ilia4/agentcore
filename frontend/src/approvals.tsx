@@ -19,6 +19,7 @@ import {
   type Publication,
 } from "./approvals-api";
 import { useRemote } from "./use-remote";
+import { projectQuery } from "./workspace-scope";
 
 const tabs = [
   ["pending", "Предложения"],
@@ -69,9 +70,11 @@ function FilterSelect({
 function Filters({
   tab,
   apply,
+  project,
 }: {
   tab: Tab;
   apply: (params: string) => void;
+  project?: string;
 }) {
   const proposal = !["publication", "history"].includes(tab);
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -100,7 +103,7 @@ function Filters({
         )}
         <label>
           Проект
-          <input name="project" maxLength={64} />
+          <input name="project" defaultValue={project} maxLength={64} />
         </label>
         <label>
           Дата от
@@ -332,10 +335,12 @@ export function ApprovalsPage({
   actorRole,
   candidateId,
   changed,
+  project,
 }: {
   actorRole: Profile["role"];
   candidateId?: string;
   changed: () => void;
+  project?: string;
 }) {
   const [tab, setTab] = useState<Tab>("pending");
   const [params, setParams] = useState("");
@@ -345,8 +350,8 @@ export function ApprovalsPage({
   );
   const { state, reload } = useRemote(
     useCallback(
-      (signal) => queue(tab, params, offset, signal),
-      [tab, params, offset],
+      (signal) => queue(tab, projectQuery(project, params), offset, signal),
+      [tab, params, offset, project],
     ),
   );
   const choose = (value: Tab) => {
@@ -392,6 +397,7 @@ export function ApprovalsPage({
           <Filters
             key={tab}
             tab={tab}
+            project={project}
             apply={(query) => {
               setParams(query);
               setOffset(0);

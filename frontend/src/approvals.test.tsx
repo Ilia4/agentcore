@@ -106,6 +106,8 @@ it("shows a real queue count and recovers from a list error", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (path: string) => {
+      if (path.includes("/publications"))
+        return Response.json({ items: [], total: 0 });
       if (path.includes("limit=1&") || path.endsWith("limit=1")) {
         return Response.json({ items: [sample], total: 3 });
       }

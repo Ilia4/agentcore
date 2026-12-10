@@ -812,12 +812,16 @@ function ReportPanel({
 export function EvaluationPage({
   project,
   admin,
+  experiment,
 }: {
   project?: string;
   admin: boolean;
+  experiment?: string;
 }) {
-  const [tab, selectTab] = useState<(typeof pages)[number]>("Overview");
-  const [identity, selectExperiment] = useState<string>();
+  const [tab, selectTab] = useState<(typeof pages)[number]>(
+    experiment ? "Results" : "Overview",
+  );
+  const [identity, selectExperiment] = useState<string | undefined>(experiment);
   const [error, setError] = useState("");
   const query = queryProject(project);
   const load = useCallback(
@@ -829,12 +833,20 @@ export function EvaluationPage({
           `/summary${query}`,
           signal,
         ),
+        experiment
+          ? readEvaluation<Experiment>(
+              `/experiments/${encodeURIComponent(experiment)}`,
+              signal,
+            )
+          : Promise.resolve(undefined),
       ]),
-    [query],
+    [query, experiment],
   );
   const { state, reload } = useRemote(load);
   const entries = state.kind === "ready" ? state.value : undefined;
-  const selected = entries?.[1].find((item) => item.id === identity);
+  const selected =
+    entries?.[1].find((item) => item.id === identity) ??
+    (entries?.[3]?.id === identity ? entries?.[3] : undefined);
   useEffect(() => {
     if (!selected || !active(selected.status)) return;
     const timer = setInterval(reload, 5000);

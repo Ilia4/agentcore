@@ -10,11 +10,15 @@ const PAGE_SIZE = 12;
 export function SkillsPage({
   actorRole,
   selection,
+  project,
 }: {
   actorRole: Profile["role"];
   selection?: string;
+  project?: string;
 }) {
-  const [filter, setFilter] = useState("");
+  const [filter, setFilter] = useState(() =>
+    project ? new URLSearchParams({ project }).toString() : "",
+  );
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(selection);
   const load = useCallback(
@@ -61,7 +65,12 @@ export function SkillsPage({
         </label>
         <label>
           Проект
-          <input name="project" maxLength={64} placeholder="Любой проект" />
+          <input
+            name="project"
+            defaultValue={project}
+            maxLength={64}
+            placeholder="Любой проект"
+          />
         </label>
         <label>
           Статус
