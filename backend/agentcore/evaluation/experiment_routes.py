@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, Response
 from pydantic import JsonValue
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from agentcore.analytics.routes import csv_value
 from agentcore.api.errors import ApiError
@@ -26,6 +26,8 @@ from agentcore.evaluation.experiments import (
 )
 from agentcore.evaluation.metrics import evaluation_metrics
 from agentcore.evaluation.models import (
+    BenchmarkSuite,
+    BenchmarkTask,
     EvaluationExperiment,
     EvaluationPairRecord,
     EvaluationResult,
@@ -33,6 +35,7 @@ from agentcore.evaluation.models import (
     EvaluationRun,
 )
 from agentcore.evaluation.planning import ExperimentConfiguration
+from agentcore.evaluation.registry import task_contract
 from agentcore.evaluation.worker import terminate
 from agentcore.gateway.events import KNOWN_SECRET
 from agentcore.gateway.limits import rate_limit
@@ -71,6 +74,7 @@ class EvaluationRunView(StrictModel):
     usage: dict[str, JsonValue] | None = None
     wall_ms: int | None = None
     output: dict[str, JsonValue] | None = None
+    task: dict[str, JsonValue] | None = None
 
 
 class EvaluationPairView(StrictModel):
@@ -79,6 +83,15 @@ class EvaluationPairView(StrictModel):
     repetition: int
     position: int
     first_mode: str
+
+
+class EvaluationDashboard(StrictModel):
+    experiments: int
+    active_experiments: int
+    completed_runs: int
+    evaluated_runs: int
+    correctness: float | None
+    observed_token_saving: int | None = None
 
 
 def experiment_view(row: EvaluationExperiment) -> EvaluationExperimentView:
@@ -116,6 +129,49 @@ def run_view(
         wall_ms=result.wall_ms if result else None,
         output=result.output if detail and result else None,
     )
+
+
+@router.get("/summary")
+def evaluation_dashboard(
+    actor: Authenticated, db: DbSession, project: ProjectSlug | None = None
+) -> dict[str, EvaluationDashboard]:
+    scoped = (
+        select(EvaluationExperiment.id)
+        .join(BenchmarkSuite, BenchmarkSuite.id == EvaluationExperiment.suite_id)
+        .where(
+            EvaluationExperiment.owner_id == actor.user.id,
+        )
+    )
+    if project is not None:
+        scoped = scoped.where(EvaluationExperiment.project_slug == project)
+    dashboard = {}
+    for source in ("approved", "synthetic"):
+        subset = scoped.where(BenchmarkSuite.source == source)
+        experiments, running = db.execute(
+            select(
+                func.count(), func.count().filter(EvaluationExperiment.status.in_(ACTIVE[:2]))
+            ).where(EvaluationExperiment.id.in_(subset))
+        ).one()
+        terminal = db.execute(
+            select(EvaluationRun.status, func.count())
+            .where(EvaluationRun.experiment_id.in_(subset))
+            .group_by(EvaluationRun.status)
+        ).all()
+        counts = {status: count for status, count in terminal}
+        evaluated = sum(counts.get(status, 0) for status in ("correct", "incorrect", "partial"))
+        finished = sum(
+            count
+            for status, count in counts.items()
+            if status not in {"pending", "queued", "running"}
+        )
+        dashboard[source] = EvaluationDashboard(
+            experiments=experiments,
+            active_experiments=running,
+            completed_runs=finished,
+            evaluated_runs=evaluated,
+            correctness=counts.get("correct", 0) / evaluated if evaluated else None,
+        )
+    return dashboard
 
 
 @router.get("/experiments")
@@ -349,7 +405,18 @@ def owned_run(db: DbSession, owner: UUID, identity: UUID) -> EvaluationRun:
 @router.get("/runs/{identity}")
 def get_run(identity: UUID, actor: Authenticated, db: DbSession) -> EvaluationRunView:
     run = owned_run(db, actor.user.id, identity)
-    return run_view(run, db.get(EvaluationResult, identity), detail=actor.user.role_name == "admin")
+    row = db.get(EvaluationResult, identity)
+    allowed = row is not None and actor.user.role_name == "admin"
+    reply = run_view(run, row, detail=allowed)
+    if allowed:
+        pair = db.get_one(EvaluationPairRecord, run.pair_id)
+        task = task_contract(db.get_one(BenchmarkTask, pair.task_id))
+        reply.task = {
+            "prompt": task.prompt,
+            "input": task.input,
+            "assertion": task.assertion.model_dump(mode="json"),
+        }
+    return reply
 
 
 @router.post("/runs/{identity}/review", status_code=201)

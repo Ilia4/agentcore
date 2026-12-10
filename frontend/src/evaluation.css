@@ -1,0 +1,29 @@
+.evaluation-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+}
+
+.evaluation-fields label {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+}
+
+.evaluation-kpi dd {
+  margin: 0.3rem 0 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.evaluation-json {
+  overflow: auto;
+  max-height: 23rem;
+  padding: 0.75rem;
+  margin: 0;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

@@ -6,6 +6,7 @@ import {
   Code2,
   FlaskConical,
   FolderKanban,
+  Gauge,
   Home,
   Layers3,
   Menu,
@@ -69,6 +70,7 @@ export const shortcuts = [
         title: "Token Analytics",
         Icon: SquareChartGantt,
       },
+      { path: "#evaluation", title: "Evaluation Lab", Icon: Gauge },
     ],
   },
   {

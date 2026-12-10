@@ -698,6 +698,7 @@ export function AnalyticsPage({
       <header className="pattern-section-header">
         <div>
           <h1>Token Analytics</h1>
+          <a href="#evaluation">Evaluation Lab</a>
           <p>Телеметрия, стоимость и экономика инструментов</p>
         </div>
         {synthetic && (

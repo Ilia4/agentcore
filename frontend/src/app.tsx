@@ -1,7 +1,9 @@
 import { Box, Eye, EyeOff } from "lucide-react";
 import {
   type FormEvent,
+  lazy,
   type ReactNode,
+  Suspense,
   useCallback,
   useEffect,
   useState,
@@ -37,6 +39,10 @@ import { ownerSettings, UsersAccess } from "./users-access";
 import { shortcuts, WorkspaceShell } from "./workspace-shell";
 
 type Theme = "light" | "dark";
+
+const EvaluationPage = lazy(async () => ({
+  default: (await import("./evaluation")).EvaluationPage,
+}));
 
 const roleLabels = {
   admin: "Администратор",
@@ -528,6 +534,16 @@ export function App() {
           query={hash.split("?")[1]}
           actorRole={identity.value.role}
         />
+      ) : section === "#evaluation" ? (
+        <Suspense
+          fallback={
+            <main className="content" aria-busy="true">
+              Загрузка Evaluation Lab…
+            </main>
+          }
+        >
+          <EvaluationPage key={project} project={project} admin={admin} />
+        </Suspense>
       ) : section === "#sandbox" && identity.value.role === "admin" ? (
         <SandboxPage />
       ) : section === "#approvals" ? (
