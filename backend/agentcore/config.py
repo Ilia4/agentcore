@@ -6,6 +6,7 @@ from pydantic import Field, PrivateAttr, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 if TYPE_CHECKING:
+    from agentcore.evaluation.adapters import EvaluationAdapter
     from agentcore.testing.sandbox import SandboxBackend
 
 
@@ -13,6 +14,7 @@ class Settings(BaseSettings):
     # Only trusted application composition can install the Supervisor adapter.
     # Environment variables and API payloads cannot select a transport.
     _sandbox_backend: "SandboxBackend | None" = PrivateAttr(default=None)
+    _evaluation_adapter: "EvaluationAdapter | None" = PrivateAttr(default=None)
     model_config = SettingsConfigDict(
         env_prefix="AGENTCORE_", env_ignore_empty=True, hide_input_in_errors=True
     )
@@ -49,3 +51,9 @@ class Settings(BaseSettings):
     @property
     def sandbox_backend(self) -> "SandboxBackend | None":
         return self._sandbox_backend if self.execution_mode == "isolated" else None
+
+    @property
+    def evaluation_adapter(self) -> "EvaluationAdapter | None":
+        if self.environment in {"development", "test"} and self.ai_synthetic_mode:
+            return self._evaluation_adapter
+        return None

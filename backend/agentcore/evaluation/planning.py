@@ -47,7 +47,9 @@ class ExperimentLimits(StrictModel):
     token_budget: int = Field(ge=1, le=10_000_000)
     call_budget: int = Field(ge=1, le=10_000)
     duration_seconds: int = Field(default=600, ge=1, le=7200)
-    money_budget: Decimal | None = Field(default=None, gt=0, max_digits=12, decimal_places=4)
+    money_budget: Decimal | None = Field(
+        default=None, gt=0, max_digits=12, decimal_places=4, strict=False
+    )
     currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     max_correctness_drop: float = Field(default=0, ge=0, le=1)
 

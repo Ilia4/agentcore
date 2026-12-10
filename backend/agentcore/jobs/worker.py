@@ -13,6 +13,8 @@ from agentcore.compute.service import JOB_KIND
 from agentcore.compute.working import execution_slot, run_execution, synchronize_recovered
 from agentcore.config import Settings
 from agentcore.db.connection import Database
+from agentcore.evaluation.experiments import JOB_KIND as EVALUATION_JOB
+from agentcore.evaluation.worker import execute_turn, synchronize_evaluations
 from agentcore.jobs.queue import Lease, Outcome, claim, finish, still_owned
 from agentcore.patterns.grouping import JOB_KIND as PATTERN_JOB
 from agentcore.patterns.grouping import run_pattern_job
@@ -73,6 +75,7 @@ def run_one(database: Database, settings: Settings | None = None) -> bool:
             lease = claim(db, exclude_kind=None if slot else JOB_KIND)
             synchronize_recovered(db)
             synchronize_runs(db)
+            synchronize_evaluations(db)
         if lease is None:
             return recover_pipeline(database, config)
         if lease.kind == JOB_KIND:
@@ -86,6 +89,9 @@ def run_one(database: Database, settings: Settings | None = None) -> bool:
             return True
         if lease.kind == TESTING_JOB:
             run_testing(database, lease, config)
+            return True
+        if lease.kind == EVALUATION_JOB:
+            execute_turn(database, config, lease)
             return True
     if (outcome := _execute(database, lease)) is not None:
         with database.session.begin() as db:

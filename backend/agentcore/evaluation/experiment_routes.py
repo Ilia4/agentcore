@@ -1,0 +1,315 @@
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Query, Request
+from pydantic import JsonValue
+from sqlalchemy import select
+
+from agentcore.api.errors import ApiError
+from agentcore.db.dependencies import DbSession
+from agentcore.evaluation.contracts import ProjectSlug
+from agentcore.evaluation.evaluator import Assessment, ReviewInput
+from agentcore.evaluation.experiments import (
+    ACTIVE,
+    ExperimentInput,
+    Preflight,
+    create_experiment,
+    next_run,
+    owned_experiment,
+    prepare,
+)
+from agentcore.evaluation.models import (
+    EvaluationExperiment,
+    EvaluationPairRecord,
+    EvaluationResult,
+    EvaluationReview,
+    EvaluationRun,
+)
+from agentcore.evaluation.planning import ExperimentConfiguration
+from agentcore.evaluation.worker import terminate
+from agentcore.gateway.events import KNOWN_SECRET
+from agentcore.gateway.limits import rate_limit
+from agentcore.gateway.routes import AdminWrite
+from agentcore.identity.sessions import Authenticated
+from agentcore.jobs.queue import cancel
+from agentcore.patterns.grouping import lock_scope
+from agentcore.registry.manifest import StrictModel
+
+router = APIRouter(prefix="/api/v1/evaluation", tags=["evaluation"])
+
+
+class EvaluationExperimentView(StrictModel):
+    id: UUID
+    name: str
+    suite_id: UUID
+    project_slug: str
+    status: str
+    fingerprint: str
+    provenance: str
+    reason: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class EvaluationRunView(StrictModel):
+    id: UUID
+    pair_id: UUID
+    mode: str
+    position: int
+    status: str
+    started_at: datetime | None
+    finished_at: datetime | None
+    assessment: Assessment | None = None
+    usage: dict[str, JsonValue] | None = None
+    wall_ms: int | None = None
+    output: dict[str, JsonValue] | None = None
+
+
+class EvaluationPairView(StrictModel):
+    id: UUID
+    task_id: UUID
+    repetition: int
+    position: int
+    first_mode: str
+
+
+def experiment_view(row: EvaluationExperiment) -> EvaluationExperimentView:
+    configuration = ExperimentConfiguration.model_validate(
+        row.configuration["snapshot"], strict=False
+    )
+    return EvaluationExperimentView(
+        id=row.id,
+        name=row.name,
+        suite_id=row.suite_id,
+        project_slug=row.project_slug,
+        status=row.status,
+        fingerprint=row.fingerprint,
+        provenance=configuration.profile.provenance,
+        reason=row.reason,
+        created_at=row.created_at,
+        started_at=row.started_at,
+        finished_at=row.finished_at,
+    )
+
+
+def run_view(
+    run: EvaluationRun, result: EvaluationResult | None, *, detail: bool = False
+) -> EvaluationRunView:
+    return EvaluationRunView(
+        id=run.id,
+        pair_id=run.pair_id,
+        mode=run.mode,
+        position=run.position,
+        status=run.status,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        assessment=Assessment.model_validate(result.assessment) if result else None,
+        usage=result.usage if result else None,
+        wall_ms=result.wall_ms if result else None,
+        output=result.output if detail and result else None,
+    )
+
+
+@router.get("/experiments")
+def list_experiments(
+    actor: Authenticated,
+    db: DbSession,
+    project: ProjectSlug | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    offset: Annotated[int, Query(ge=0, le=10000)] = 0,
+) -> list[EvaluationExperimentView]:
+    query = select(EvaluationExperiment).where(EvaluationExperiment.owner_id == actor.user.id)
+    if project is not None:
+        query = query.where(EvaluationExperiment.project_slug == project)
+    return [
+        experiment_view(row)
+        for row in db.scalars(
+            query.order_by(EvaluationExperiment.created_at.desc(), EvaluationExperiment.id)
+            .offset(offset)
+            .limit(limit)
+        )
+    ]
+
+
+@router.post("/experiments/preflight")
+def preflight(
+    body: ExperimentInput, actor: AdminWrite, db: DbSession, request: Request
+) -> Preflight:
+    rate_limit(db, subject=f"evaluation:{actor.user.id}", action="evaluation-preflight", maximum=20)
+    return prepare(db, request.app.state.settings, actor.user.id, body, UUID(int=0))[0]
+
+
+@router.post("/experiments", status_code=201)
+def new_experiment(
+    body: ExperimentInput, actor: AdminWrite, db: DbSession, request: Request
+) -> EvaluationExperimentView:
+    rate_limit(db, subject=f"evaluation:{actor.user.id}", action="evaluation-write", maximum=12)
+    row = create_experiment(db, request.app.state.settings, actor.user.id, body)
+    db.commit()
+    return experiment_view(row)
+
+
+@router.get("/experiments/{identity}")
+def get_experiment(identity: UUID, actor: Authenticated, db: DbSession) -> EvaluationExperimentView:
+    return experiment_view(owned_experiment(db, actor.user.id, identity))
+
+
+@router.post("/experiments/{identity}/start")
+def start_experiment(
+    identity: UUID, actor: AdminWrite, db: DbSession, request: Request
+) -> EvaluationExperimentView:
+    row = owned_experiment(db, actor.user.id, identity)
+    lock_scope(db, row.owner_id, row.project_slug)
+    db.refresh(row, with_for_update=True)
+    if row.status in {"queued", "running", "completed"}:
+        return experiment_view(row)
+    if row.status != "paused":
+        raise ApiError(
+            409, "evaluation_not_startable", "Create a separate experiment for a new run."
+        )
+    existing = db.scalar(
+        select(EvaluationExperiment.id)
+        .where(
+            EvaluationExperiment.owner_id == row.owner_id,
+            EvaluationExperiment.project_slug == row.project_slug,
+            EvaluationExperiment.status.in_(ACTIVE[:2]),
+            EvaluationExperiment.id != row.id,
+        )
+        .limit(1)
+    )
+    if existing is not None:
+        raise ApiError(
+            409, "evaluation_project_busy", "This project already has an active experiment."
+        )
+    body = ExperimentInput.model_validate(row.configuration["request"])
+    report, current, _ = prepare(db, request.app.state.settings, actor.user.id, body, row.id)
+    if not report.ready or current is None or current.fingerprint != row.fingerprint:
+        raise ApiError(
+            409,
+            "evaluation_preflight_blocked",
+            ", ".join(report.blockers or ["configuration_changed"]),
+        )
+    now = datetime.now(UTC)
+    row.started_at, row.status = now, "queued"
+    row.deadline = now + timedelta(seconds=body.limits.duration_seconds)
+    next_run(db, row, now)
+    db.commit()
+    return experiment_view(row)
+
+
+@router.post("/experiments/{identity}/cancel")
+def cancel_experiment(identity: UUID, actor: AdminWrite, db: DbSession) -> EvaluationExperimentView:
+    row = owned_experiment(db, actor.user.id, identity, lock=True)
+    if row.status in ACTIVE:
+        for run in db.scalars(
+            select(EvaluationRun)
+            .where(
+                EvaluationRun.experiment_id == row.id,
+                EvaluationRun.status.in_(("queued", "running")),
+            )
+            .with_for_update()
+        ):
+            if run.job_id is not None:
+                cancel(db, run.job_id)
+            run.status, run.finished_at = "cancelled", datetime.now(UTC)
+        terminate(db, row, "cancelled", "cancelled_by_owner")
+        db.commit()
+    return experiment_view(row)
+
+
+@router.get("/experiments/{identity}/runs")
+def list_runs(
+    identity: UUID,
+    actor: Authenticated,
+    db: DbSession,
+    offset: Annotated[int, Query(ge=0, le=600)] = 0,
+) -> list[EvaluationRunView]:
+    owned_experiment(db, actor.user.id, identity)
+    query = select(EvaluationRun, EvaluationResult).outerjoin(
+        EvaluationResult, EvaluationResult.run_id == EvaluationRun.id
+    )
+    return [
+        run_view(item, result)
+        for item, result in db.execute(
+            query.where(EvaluationRun.experiment_id == identity)
+            .order_by(EvaluationRun.position)
+            .offset(offset)
+            .limit(100)
+        )
+    ]
+
+
+@router.get("/experiments/{identity}/pairs")
+def list_pairs(
+    identity: UUID,
+    actor: Authenticated,
+    db: DbSession,
+    offset: Annotated[int, Query(ge=0, le=300)] = 0,
+) -> list[EvaluationPairView]:
+    owned_experiment(db, actor.user.id, identity)
+    query = (
+        select(EvaluationPairRecord)
+        .where(EvaluationPairRecord.experiment_id == identity)
+        .order_by(EvaluationPairRecord.position)
+        .offset(offset)
+        .limit(100)
+    )
+    return [
+        EvaluationPairView.model_validate(pair, from_attributes=True) for pair in db.scalars(query)
+    ]
+
+
+def owned_run(db: DbSession, owner: UUID, identity: UUID) -> EvaluationRun:
+    run = db.scalar(
+        select(EvaluationRun)
+        .join(EvaluationExperiment, EvaluationExperiment.id == EvaluationRun.experiment_id)
+        .where(EvaluationRun.id == identity, EvaluationExperiment.owner_id == owner)
+    )
+    if run is None:
+        raise ApiError(404, "not_found", "Evaluation run not found.")
+    return run
+
+
+@router.get("/runs/{identity}")
+def get_run(identity: UUID, actor: Authenticated, db: DbSession) -> EvaluationRunView:
+    run = owned_run(db, actor.user.id, identity)
+    return run_view(run, db.get(EvaluationResult, identity), detail=actor.user.role_name == "admin")
+
+
+@router.post("/runs/{identity}/review", status_code=201)
+def review_run(
+    identity: UUID, body: ReviewInput, actor: AdminWrite, db: DbSession
+) -> dict[str, str]:
+    run = owned_run(db, actor.user.id, identity)
+    db.refresh(run, with_for_update=True)
+    if db.get(EvaluationResult, identity) is None or body.rubric_version != "evaluation-v1":
+        raise ApiError(
+            409, "evaluation_review_unavailable", "The run needs a result and the frozen rubric."
+        )
+    if KNOWN_SECRET.search(body.comment):
+        raise ApiError(422, "sensitive_review", "Do not include credentials in a review.")
+    already = db.scalar(
+        select(EvaluationReview).where(
+            EvaluationReview.run_id == identity,
+            EvaluationReview.reviewer_id == actor.user.id,
+            EvaluationReview.rubric_version == body.rubric_version,
+        )
+    )
+    if already is not None:
+        if (already.outcome, already.comment) != (body.status, body.comment):
+            raise ApiError(409, "evaluation_review_exists", "This rubric already has a decision.")
+        return {"id": str(already.id)}
+    review = EvaluationReview(
+        run_id=identity,
+        reviewer_id=actor.user.id,
+        rubric_version=body.rubric_version,
+        outcome=body.status,
+        comment=body.comment,
+    )
+    db.add(review)
+    db.flush()
+    result = {"id": str(review.id)}
+    db.commit()
+    return result

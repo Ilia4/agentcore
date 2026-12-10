@@ -175,8 +175,6 @@ class HermesEvaluationAdapter:
             observed = (
                 Usage.model_validate(wire.get("usage")) if wire.get("usage") is not None else None
             )
-            return TurnResult(
-                outcome="completed", output=output, usage=observed, wall_ms=elapsed
-            )
+            return TurnResult(outcome="completed", output=output, usage=observed, wall_ms=elapsed)
         except ValidationError:
             return TurnResult(outcome="invalid_output", wall_ms=elapsed)
