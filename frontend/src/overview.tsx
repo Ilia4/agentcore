@@ -144,6 +144,7 @@ function TokenChart({ result }: { result: Overview }) {
         <label>
           Источник
           <select
+            aria-label="Источник"
             value={cohort}
             onChange={(event) => {
               setCohort(event.target.value as typeof cohort);

@@ -267,6 +267,8 @@
   .workspace-mobile-toggle,
   .workspace-mobile-close {
     display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
   }
   .sidebar-collapse {
     display: none;

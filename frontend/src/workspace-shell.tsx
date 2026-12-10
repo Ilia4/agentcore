@@ -252,6 +252,11 @@ export function WorkspaceShell({
   const [compact, setCompact] = useState(false);
   const [mobile, setMobile] = useState(false);
   const navigationButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => {
+    setMobile(false);
+    requestAnimationFrame(() => navigationButton.current?.focus());
+  }, []);
   const projectsLoad = useCallback(
     (signal: AbortSignal) => loadProjects(signal),
     [],
@@ -267,15 +272,21 @@ export function WorkspaceShell({
 
   useEffect(() => {
     if (!mobile) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobile(false);
-        navigationButton.current?.focus();
-      }
+    closeButton.current?.focus();
+    const desktop = window.matchMedia("(min-width: 801px)");
+    const resize = () => {
+      if (desktop.matches) setMobile(false);
     };
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeMenu();
+    };
+    desktop.addEventListener("change", resize);
     window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [mobile]);
+    return () => {
+      desktop.removeEventListener("change", resize);
+      window.removeEventListener("keydown", close);
+    };
+  }, [mobile, closeMenu]);
 
   return (
     <div className={`shell workspace-shell ${compact ? "is-compact" : ""}`}>
@@ -284,10 +295,8 @@ export function WorkspaceShell({
           className="workspace-backdrop"
           type="button"
           aria-label="Закрыть меню"
-          onClick={() => {
-            setMobile(false);
-            navigationButton.current?.focus();
-          }}
+          tabIndex={-1}
+          onClick={closeMenu}
         />
       )}
       <aside
@@ -312,13 +321,11 @@ export function WorkspaceShell({
             )}
           </Button>
           <Button
+            ref={closeButton}
             variant="quiet"
             className="workspace-mobile-close"
             aria-label="Закрыть меню"
-            onClick={() => {
-              setMobile(false);
-              navigationButton.current?.focus();
-            }}
+            onClick={closeMenu}
           >
             <X size={20} aria-hidden="true" />
           </Button>
@@ -337,7 +344,7 @@ export function WorkspaceShell({
                     aria-label={title}
                     className={current === path ? "nav-active" : "nav-link"}
                     aria-current={current === path ? "page" : undefined}
-                    onClick={() => setMobile(false)}
+                    onClick={mobile ? closeMenu : undefined}
                   >
                     <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
                     <span className="sidebar-label">{title}</span>
@@ -353,7 +360,7 @@ export function WorkspaceShell({
           ))}
         </nav>
       </aside>
-      <div className="workspace-main">
+      <div className="workspace-main" inert={mobile}>
         <header className="workspace-header">
           <Button
             ref={navigationButton}
