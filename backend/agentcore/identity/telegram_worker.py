@@ -23,7 +23,35 @@ from agentcore.identity.telegram import (
     render_notice,
     save_delivery,
 )
+from agentcore.workspace.notifications import claim_digest
 from agentcore.workspace.service_health import write_heartbeat
+
+
+def deliver_workspace_digest(
+    connection: Connection, bot: Bot, operator: Operator, settings: Settings, now: datetime
+) -> None:
+    with Session(connection) as db, db.begin():
+        items = claim_digest(db, settings, now)
+    if not items:
+        return
+    labels = {
+        "candidate_review": "Кандидаты на согласовании",
+        "publication_review": "Заявки на публикацию",
+        "pipeline_stopped": "Остановленные разработки",
+        "budget_exhausted": "Ограничения бюджета",
+        "bridge_unavailable": "Назначенные Bridge без подключения",
+        "experiment_finished": "Завершённые эксперименты",
+        "component_stale": "Компоненты с устаревшим сигналом",
+    }
+    summary = "\n".join(f"{labels[item.kind]} · {item.count}" for item in items)
+    bot.call(
+        "sendMessage",
+        {
+            "chat_id": operator.chat_id,
+            "text": f"AgentCore\n{summary}\n{operator.validated_site()}",
+            "link_preview_options": {"is_disabled": True},
+        },
+    )
 
 
 def deliver(connection: Connection, bot: Bot, operator: Operator, now: datetime) -> None:
@@ -104,6 +132,7 @@ def main() -> None:
                 try:
                     deliver(connection, bot, operator, datetime.now(UTC))
                     receive(connection, bot, operator)
+                    deliver_workspace_digest(connection, bot, operator, settings, datetime.now(UTC))
                     with Session(connection) as db, db.begin():
                         write_heartbeat(db, "telegram", datetime.now(UTC))
                 except TelegramUnavailable:

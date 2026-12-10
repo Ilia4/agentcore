@@ -378,7 +378,10 @@ export function PlaygroundPage({
   const [id, setId] = useState(initial.get("tool") ?? "");
   const [version, setVersion] = useState(initial.get("version") ?? "");
   const [record, setRecord] = useState<Execution>();
-  const [inspect, setInspect] = useState<{ id: string }>();
+  const [inspect, setInspect] = useState<{ id: string } | undefined>(() => {
+    const execution = initial.get("execution");
+    return execution ? { id: execution } : undefined;
+  });
   const [pollError, setPollError] = useState(false);
   const tools = useRemote(loadTools);
   const { state: history, reload: reloadHistory } = useRemote(loadHistory);

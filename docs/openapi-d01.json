@@ -887,6 +887,16 @@
             "title": "Migrations",
             "type": "array"
           },
+          "observations": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SystemObservation"
+            },
+            "title": "Observations",
+            "type": "object"
+          },
+          "resources": {
+            "$ref": "#/components/schemas/WorkspaceResources"
+          },
           "services": {
             "additionalProperties": {
               "enum": [
@@ -908,9 +918,54 @@
           "database_version",
           "migrations",
           "services",
-          "execution_mode"
+          "execution_mode",
+          "observations",
+          "resources"
         ],
         "title": "SystemInformation",
+        "type": "object"
+      },
+      "SystemObservation": {
+        "properties": {
+          "observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "source": {
+            "enum": [
+              "live",
+              "heartbeat",
+              "configuration",
+              "unavailable"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "healthy",
+              "stale",
+              "unknown",
+              "disabled"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "observed_at",
+          "source"
+        ],
+        "title": "SystemObservation",
         "type": "object"
       },
       "TrendCount": {
@@ -1644,6 +1699,162 @@
           "project_slug"
         ],
         "title": "WorkspaceJobLink",
+        "type": "object"
+      },
+      "WorkspaceNotice": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "candidate_review",
+              "publication_review",
+              "pipeline_stopped",
+              "budget_exhausted",
+              "bridge_unavailable",
+              "experiment_finished",
+              "component_stale"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Observed At"
+          }
+        },
+        "required": [
+          "kind",
+          "count",
+          "last_observed_at"
+        ],
+        "title": "WorkspaceNotice",
+        "type": "object"
+      },
+      "WorkspaceNoticePreference": {
+        "properties": {
+          "telegram": {
+            "default": false,
+            "title": "Telegram",
+            "type": "boolean"
+          }
+        },
+        "title": "WorkspaceNoticePreference",
+        "type": "object"
+      },
+      "WorkspaceNotices": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceNotice"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "tls_expiry": {
+            "title": "Tls Expiry",
+            "type": "null"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "WorkspaceNotices",
+        "type": "object"
+      },
+      "WorkspaceResources": {
+        "properties": {
+          "artifacts_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Artifacts Bytes"
+          },
+          "cpu_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Percent"
+          },
+          "database_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Database Bytes"
+          },
+          "disk_available_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Available Bytes"
+          },
+          "memory_available_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Available Bytes"
+          },
+          "memory_used_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memory Used Bytes"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "database_bytes",
+          "queued",
+          "running"
+        ],
+        "title": "WorkspaceResources",
         "type": "object"
       },
       "WorkspaceTrends": {
@@ -3050,6 +3261,127 @@
           }
         },
         "summary": "Workspace Job Index",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/workspace/notifications": {
+      "get": {
+        "operationId": "notifications_api_v1_workspace_notifications_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project"
+            }
+          },
+          {
+            "in": "query",
+            "name": "synthetic",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Synthetic",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceNotices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Notifications",
+        "tags": [
+          "workspace"
+        ]
+      }
+    },
+    "/api/v1/workspace/notifications/preferences": {
+      "get": {
+        "operationId": "notice_preference_api_v1_workspace_notifications_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceNoticePreference"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Notice Preference",
+        "tags": [
+          "workspace"
+        ]
+      },
+      "put": {
+        "operationId": "set_notice_preference_api_v1_workspace_notifications_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkspaceNoticePreference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceNoticePreference"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Notice Preference",
         "tags": [
           "workspace"
         ]

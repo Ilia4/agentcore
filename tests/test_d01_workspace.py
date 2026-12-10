@@ -17,6 +17,7 @@ from agentcore.jobs.models import Job
 from agentcore.main import create_app
 from agentcore.patterns.models import AnalysisRun
 from agentcore.registry.models import Skill
+from agentcore.workspace.notifications import claim_digest
 from agentcore.workspace.service_health import write_heartbeat
 
 PASSWORD = "synthetic-only workspace passphrase"
@@ -238,11 +239,37 @@ def test_system_information_is_owner_only_and_uses_observed_heartbeats(migrated_
             "worker": "healthy",
             "telegram": "unknown",
         }
+        assert info["observations"]["api"]["source"] == "live"
+        assert info["observations"]["worker"]["source"] == "heartbeat"
+        assert datetime.fromisoformat(info["observations"]["worker"]["observed_at"]) == now
+        assert info["resources"]["memory_used_bytes"] is None
+        assert info["resources"]["database_bytes"] > 0
+        assert owner.get("/api/v1/workspace/notifications").status_code == 200
+        assert owner.get("/api/v1/workspace/notifications/preferences").json() == {
+            "telegram": False
+        }
+        assert other.get("/api/v1/workspace/notifications/preferences").status_code == 403
         with database.session.begin() as db:
             write_heartbeat(db, "worker", now - timedelta(minutes=3))
             write_heartbeat(db, "telegram", now)
         updated = owner.get(OVERVIEW).json()["services"]
         assert updated == {"worker": "stale", "telegram": "healthy", "bridge": "unknown"}
+        preference = "/api/v1/workspace/notifications/preferences"
+        assert owner.put(preference, json={"telegram": True}).status_code == 403
+        with database.session.begin() as db:
+            assert claim_digest(db, settings, now) == []
+        assert (
+            owner.put(
+                preference,
+                headers={"X-CSRF-Token": owner.cookies["agentcore_csrf"]},
+                json={"telegram": True},
+            ).status_code
+            == 200
+        )
+        with database.session.begin() as db:
+            assert [item.kind for item in claim_digest(db, settings, now)] == ["component_stale"]
+        with database.session.begin() as db:
+            assert claim_digest(db, settings, now + timedelta(seconds=10)) == []
     database.engine.dispose()
 
 
@@ -306,5 +333,23 @@ def test_workspace_jobs_resolve_scope_from_source_records(migrated_db):
         assert client.get(JOBS, params={"project": "synthetic-beta", "limit": 0}).json() == {
             "active": 0,
             "items": [],
+        }
+        detailed = client.get(f"/api/v1/jobs/{job_ids[0]}", params=params)
+        assert detailed.status_code == 200, detailed.text
+        job = detailed.json()["job"]
+        assert job["source"] == "analysis"
+        assert job["status"] == "queued" and job["attempts"] == 0
+        assert job["lease_state"] is None and job["started_at"] is None
+        assert "fixture_marker" not in detailed.text
+        assert "lease_token" not in detailed.text
+        assert client.get(f"/api/v1/jobs/{job_ids[1]}", params=params).status_code == 404
+        assert client.get(f"/api/v1/jobs/{job_ids[2]}", params=params).status_code == 404
+        assert (
+            client.get("/api/v1/jobs", params={**params, "status": "succeeded"}).json()["total"]
+            == 0
+        )
+        assert client.get("/api/v1/jobs", params={**params, "limit": 1, "offset": 1}).json() == {
+            "items": [],
+            "total": 1,
         }
     database.engine.dispose()

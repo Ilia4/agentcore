@@ -11,6 +11,7 @@ M09_PREFIXES = ("/api/v1/ai/", "/api/v1/admin/ai/", "/api/v1/pipelines")
 M10_PREFIXES = ("/api/v1/testing/", "/api/v1/admin/sandbox/")
 M11_PREFIXES = ("/api/v1/analytics/",)
 M12_PREFIXES = ("/api/v1/evaluation/",)
+M13_PREFIXES = ("/api/v1/jobs", "/api/v1/admin/settings")
 D01_PREFIXES = (
     "/api/v1/admin/access/",
     "/api/v1/auth/registration",
@@ -60,6 +61,7 @@ def main() -> None:
         (ROOT / "docs" / "openapi-m10.json", select_contract(schema, M10_PREFIXES)),
         (ROOT / "docs" / "openapi-m11.json", select_contract(schema, M11_PREFIXES)),
         (ROOT / "docs" / "openapi-m12.json", select_contract(schema, M12_PREFIXES)),
+        (ROOT / "docs" / "openapi-m13.json", select_contract(schema, M13_PREFIXES)),
         (ROOT / "docs" / "openapi-d01.json", select_contract(schema, D01_PREFIXES)),
     ):
         target.write_text(

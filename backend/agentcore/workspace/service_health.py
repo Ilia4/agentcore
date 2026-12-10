@@ -21,10 +21,9 @@ def write_heartbeat(db: Session, service: Service, now: datetime) -> None:
     )
 
 
-def heartbeats(db: Session, *, telegram_enabled: bool) -> dict[str, HeartbeatState]:
-    limit = datetime.now(UTC) - timedelta(minutes=2)
-    states: dict[str, HeartbeatState] = {"worker": "unknown", "telegram": "unknown"}
-    records = db.scalars(select(Setting).where(Setting.key.in_([PREFIX + name for name in states])))
+def heartbeat_times(db: Session) -> dict[str, datetime | None]:
+    times: dict[str, datetime | None] = {"worker": None, "telegram": None}
+    records = db.scalars(select(Setting).where(Setting.key.in_([PREFIX + name for name in times])))
     for record in records:
         timestamp = record.value.get("at")
         if not isinstance(timestamp, str):
@@ -34,7 +33,21 @@ def heartbeats(db: Session, *, telegram_enabled: bool) -> dict[str, HeartbeatSta
         except ValueError:
             continue
         if observed.tzinfo is not None:
-            states[record.key.removeprefix(PREFIX)] = "healthy" if observed > limit else "stale"
+            times[record.key.removeprefix(PREFIX)] = observed
+    return times
+
+
+def heartbeats(
+    db: Session, *, telegram_enabled: bool, times: dict[str, datetime | None] | None = None
+) -> dict[str, HeartbeatState]:
+    now = datetime.now(UTC)
+    limit = now - timedelta(minutes=2)
+    states: dict[str, HeartbeatState] = {}
+    for service, observed in (times if times is not None else heartbeat_times(db)).items():
+        if observed is None or observed > now:
+            states[service] = "unknown"
+        else:
+            states[service] = "healthy" if observed > limit else "stale"
     if not telegram_enabled:
         states["telegram"] = "disabled"
     return states

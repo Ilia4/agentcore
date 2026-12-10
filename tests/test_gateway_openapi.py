@@ -7,6 +7,7 @@ from scripts.export_openapi import (
     M10_PREFIXES,
     M11_PREFIXES,
     M12_PREFIXES,
+    M13_PREFIXES,
     approvals_contract,
     select_contract,
 )
@@ -33,6 +34,7 @@ def test_checked_in_openapi_matches_gateway_contract() -> None:
                 *M10_PREFIXES,
                 *M11_PREFIXES,
                 *M12_PREFIXES,
+                *M13_PREFIXES,
                 *D01_PREFIXES,
             )
         )
@@ -49,6 +51,8 @@ def test_checked_in_openapi_matches_gateway_contract() -> None:
     assert analytics == select_contract(generated, M11_PREFIXES)
     evaluation = json.loads((root / "docs" / "openapi-m12.json").read_text(encoding="utf-8"))
     assert evaluation == select_contract(generated, M12_PREFIXES)
+    dashboard = json.loads((root / "docs" / "openapi-m13.json").read_text(encoding="utf-8"))
+    assert dashboard == select_contract(generated, M13_PREFIXES)
     access = json.loads((root / "docs" / "openapi-d01.json").read_text(encoding="utf-8"))
     assert access == select_contract(generated, D01_PREFIXES)
     registry = json.loads((root / "docs" / "openapi-m04.json").read_text(encoding="utf-8"))

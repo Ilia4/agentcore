@@ -36,6 +36,7 @@ import { loadPendingApprovals } from "./approvals-api";
 import { useText } from "./locale";
 import { Badge, Button, Input, Select } from "./ui";
 import { useRemote } from "./use-remote";
+import { WorkspaceNotices } from "./workspace-notices";
 
 type SearchKind = keyof typeof category;
 type Result = {
@@ -368,6 +369,7 @@ export function WorkspaceShell({
   const t = useText();
   const [compact, setCompact] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const [noticeOpen, setNoticeOpen] = useState(false);
   const navigationButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const closeMenu = useCallback(() => {
@@ -552,7 +554,10 @@ export function WorkspaceShell({
             </Select>
           )}
           {themeButton}
-          <details className="workspace-details workspace-notifications">
+          <details
+            className="workspace-details workspace-notifications"
+            onToggle={(event) => setNoticeOpen(event.currentTarget.open)}
+          >
             <summary
               title={t(["Уведомления", "Notifications"])}
               aria-label={t(["Уведомления", "Notifications"])}
@@ -577,6 +582,9 @@ export function WorkspaceShell({
                   {t(["Заявки на регистрацию", "Registration requests"])}{" "}
                   <Badge>{pending}</Badge>
                 </a>
+              )}
+              {noticeOpen && (
+                <WorkspaceNotices key={project} project={project} />
               )}
             </div>
           </details>
