@@ -13,10 +13,7 @@ import { AiAgentsPage } from "./ai-agents";
 import { AnalyticsPage } from "./analytics";
 import { analyticsLink } from "./analytics-api";
 import {
-  type AgentSummary,
-  listAgents,
   type Profile,
-  request,
   serviceStatus,
   session,
   signIn,
@@ -35,7 +32,7 @@ import { ScriptsPage } from "./scripts";
 import { SkillsPage } from "./skills";
 import { SystemInformation } from "./system-information";
 import { SandboxPage, TestingPage } from "./testing";
-import { Badge, Button, Input, Select } from "./ui";
+import { Button, Input, Select } from "./ui";
 import { useRemote } from "./use-remote";
 import { ownerSettings, UsersAccess } from "./users-access";
 import { shortcuts, WorkspaceShell } from "./workspace-shell";
@@ -44,6 +41,9 @@ type Theme = "light" | "dark";
 
 const EvaluationPage = lazy(async () => ({
   default: (await import("./evaluation")).EvaluationPage,
+}));
+const AgentCatalog = lazy(async () => ({
+  default: (await import("./agent-catalog")).AgentCatalog,
 }));
 
 const roleLabels = {
@@ -179,141 +179,6 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
       >
         Восстановить доступ
       </button>
-    </section>
-  );
-}
-
-function formatActivity(value: string | null): ReactNode {
-  if (!value) return "Неизвестно";
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return "Неизвестно";
-  return (
-    <time dateTime={value}>
-      {parsed.toLocaleString("ru-RU", {
-        dateStyle: "short",
-        timeStyle: "short",
-      })}
-    </time>
-  );
-}
-
-const agentStatuses: Record<AgentSummary["status"], string> = {
-  active: "Активен",
-  disabled: "Отключён",
-  revoked: "Отозван",
-};
-
-function AdminAgents({
-  identity,
-  project,
-}: {
-  identity?: string;
-  project?: string;
-}) {
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      if (!identity) return listAgents(signal, project);
-      const response = await request(
-        `/api/v1/admin/agents/${encodeURIComponent(identity)}`,
-        { signal },
-      );
-      const agent = (await response.json()) as AgentSummary;
-      const items = !project || agent.project_slug === project ? [agent] : [];
-      return { items, total: items.length };
-    },
-    [identity, project],
-  );
-  const { state, reload } = useRemote(load);
-  return (
-    <section className="agents-panel" aria-labelledby="agents-title">
-      <header className="page-heading">
-        <h2 id="agents-title">Подключённые агенты</h2>
-        <div className="pattern-actions">
-          <a className="button" href="#connect-agent">
-            Подключить агента
-          </a>
-          <button type="button" className="button" onClick={reload}>
-            Обновить список
-          </button>
-        </div>
-      </header>
-      {state.kind === "loading" && <p role="status">Загружаем агентов…</p>}
-      {state.kind === "error" && (
-        <p className="feedback error" role="alert">
-          Не удалось получить список агентов.
-        </p>
-      )}
-      {state.kind === "ready" && state.value.items.length === 0 && (
-        <p className="feedback">Агенты пока не зарегистрированы.</p>
-      )}
-      {state.kind === "ready" && state.value.items.length > 0 && (
-        <>
-          <div className="agents-list">
-            {state.value.items.map((agent) => {
-              const age =
-                Date.now() - new Date(agent.last_heartbeat_at ?? "").getTime();
-              const known = Number.isFinite(age) && age >= 0;
-              const online = known && age < 5 * 60_000;
-              const health =
-                agent.status !== "active"
-                  ? agentStatuses[agent.status]
-                  : known
-                    ? online
-                      ? "Online"
-                      : "Offline"
-                    : "Статус неизвестен";
-              return (
-                <article className="agent-row" key={agent.id}>
-                  <div>
-                    <strong>{agent.name}</strong>
-                    <span>
-                      {agent.runtime}
-                      {agent.runtime_version ? ` ${agent.runtime_version}` : ""}{" "}
-                      · {agent.project_slug ?? "Проект неизвестен"}
-                    </span>
-                    <span>Модель {agent.model_name ?? "не указана"}</span>
-                  </div>
-                  <div>
-                    <Badge
-                      tone={
-                        agent.status === "active" && online
-                          ? "positive"
-                          : "neutral"
-                      }
-                    >
-                      {health}
-                    </Badge>
-                    <span>
-                      Активность: {formatActivity(agent.last_activity_at)}
-                    </span>
-                    <span>
-                      Heartbeat: {formatActivity(agent.last_heartbeat_at)}
-                    </span>
-                    <a
-                      href={analyticsLink("Agents", {
-                        agent_id: agent.id,
-                        synthetic: String(
-                          agent.project_slug?.startsWith("synthetic-") ?? false,
-                        ),
-                      })}
-                    >
-                      Usage агента
-                    </a>
-                    <a href={`#connect-agent?agent=${agent.id}`}>
-                      Настройки подключения
-                    </a>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-          {state.value.total > state.value.items.length && (
-            <p className="checked-at">
-              Показаны первые {state.value.items.length} из {state.value.total}.
-            </p>
-          )}
-        </>
-      )}
     </section>
   );
 }
@@ -574,14 +439,20 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
           dateTo={query.get("date_to") ?? undefined}
         />
       ) : section === "#agents" && admin ? (
-        <main className="content">
-          <h1>{t(["Агенты", "Agents"])}</h1>
-          <AdminAgents
+        <Suspense
+          fallback={
+            <main className="content" aria-busy="true">
+              {t(["Загрузка агентов", "Loading agents"])}
+            </main>
+          }
+        >
+          <AgentCatalog
             key={scopedKey}
             project={project}
             identity={query.get("agent") ?? undefined}
+            event={query.get("event") ?? undefined}
           />
-        </main>
+        </Suspense>
       ) : section === "#jobs" ? (
         <JobsPage
           key={scopedKey}

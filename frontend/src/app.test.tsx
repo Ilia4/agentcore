@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./app";
 
@@ -98,6 +104,31 @@ describe("AgentCore UI", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (path: string) => {
+        if (path.startsWith("/api/v1/workspace/agents?")) {
+          if (agents === "error") throw new Error("Synthetic network error");
+          return Response.json({
+            total: agents === "empty" ? 0 : 1,
+            items:
+              agents === "empty"
+                ? []
+                : [
+                    {
+                      id: "synthetic-agent-id",
+                      name: "synthetic Hermes",
+                      runtime: "hermes",
+                      project_slug: "synthetic-project",
+                      state: "unknown",
+                      key_state: "missing",
+                      last_activity_at: "2026-01-01T10:00:00Z",
+                      last_heartbeat_at: null,
+                      tasks: 0,
+                      known_token_rows: 0,
+                      usage_rows: 0,
+                      total_tokens: null,
+                    },
+                  ],
+          });
+        }
         switch (path) {
           case "/api/v1/auth/session":
             return Response.json({ ...syntheticProfile, role: "admin" });
@@ -107,25 +138,6 @@ describe("AgentCore UI", () => {
             return Response.json({ status: "live" });
           case "/health/ready":
             return Response.json({ status: "ready" });
-          case "/api/v1/admin/agents?limit=50&offset=0":
-            if (agents === "error") throw new Error("Synthetic network error");
-            return Response.json({
-              total: agents === "empty" ? 0 : 1,
-              items:
-                agents === "empty"
-                  ? []
-                  : [
-                      {
-                        id: "synthetic-agent-id",
-                        name: "synthetic Hermes",
-                        runtime: "hermes",
-                        project_slug: "synthetic-project",
-                        status: "active",
-                        last_activity_at: "2026-01-01T10:00:00Z",
-                        last_heartbeat_at: null,
-                      },
-                    ],
-            });
           default:
             throw new Error("Unexpected synthetic request");
         }
@@ -136,7 +148,9 @@ describe("AgentCore UI", () => {
     agents = "ready";
     fireEvent.click(screen.getByRole("button", { name: "Обновить список" }));
     await screen.findByText("synthetic Hermes");
-    expect(screen.getByText(/Heartbeat: Неизвестно/)).toBeTruthy();
+    expect(
+      within(screen.getByRole("table")).getByText("Статус неизвестен"),
+    ).toBeTruthy();
     agents = "error";
     fireEvent.click(screen.getByRole("button", { name: "Обновить список" }));
     await screen.findByText("Не удалось получить список агентов.");

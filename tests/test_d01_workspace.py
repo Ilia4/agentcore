@@ -26,6 +26,7 @@ OVERVIEW = "/api/v1/workspace/overview"
 SYSTEM = "/api/v1/workspace/system"
 JOBS = "/api/v1/workspace/job-index"
 TRENDS = "/api/v1/workspace/trends"
+AGENTS = "/api/v1/workspace/agents"
 
 
 def signin(client, name):
@@ -167,6 +168,37 @@ def test_overview_heartbeat_and_registration_have_different_denominators(migrate
         assert (counts["registered_agents"], counts["agents"]) == (5, 3)
         assert (counts["online_agents"], counts["unknown_agents"]) == (1, 1)
         assert sum(row["kind"] == "agent.heartbeat" for row in counts["operational_activity"]) == 4
+        scope = {"project": "synthetic-heartbeats", "synthetic": True}
+        listing = client.get(AGENTS, params=scope)
+        assert listing.status_code == 200, listing.text
+        by_state = {item["state"]: item for item in listing.json()["items"]}
+        assert set(by_state) == {"online", "stale", "unknown", "disabled", "revoked"}
+        assert client.get(AGENTS, params={**scope, "state": "stale"}).json()["total"] == 1
+        identity = by_state["unknown"]["id"]
+        details = client.get(f"{AGENTS}/{identity}", params=scope)
+        assert details.status_code == 200, details.text
+        assert details.json()["agent"]["total_tokens"] is None
+        assert details.json()["connection"]["scopes"] == []
+        assert details.json()["bridge_enabled"] is None
+        assert "token_hash" not in details.text
+        assert (
+            client.get(
+                f"{AGENTS}/{identity}", params={**scope, "project": "synthetic-other"}
+            ).status_code
+            == 404
+        )
+        with database.session.begin() as db:
+            db.add(
+                User(
+                    username="synthetic-agent-admin",
+                    password_hash=password_hasher.hash(PASSWORD),
+                    role_name="admin",
+                )
+            )
+        with TestClient(create_app(Settings(database_url=migrated_db))) as other:
+            assert signin(other, "synthetic-agent-admin").status_code == 200
+            assert other.get(f"{AGENTS}/{identity}", params=scope).status_code == 404
+            assert other.get(f"/api/v1/admin/agents/{identity}").status_code == 404
     database.engine.dispose()
 
 

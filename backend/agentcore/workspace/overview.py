@@ -39,6 +39,7 @@ from agentcore.workspace.activity import (
     operational_activity,
     project_predicate,
 )
+from agentcore.workspace.agents import connection_state
 from agentcore.workspace.service_health import HeartbeatState, heartbeats
 
 router = APIRouter(prefix="/api/v1/workspace", tags=["workspace"])
@@ -75,25 +76,15 @@ class Dashboard(BaseModel):
     services: dict[str, HeartbeatState]
 
 
-CONNECTOR_HEARTBEAT_TTL = timedelta(minutes=5)
-
-
 def registered_agents(db: Session, owner: UUID, scope: UsageFilter) -> tuple[int, int, int, int]:
-    now = datetime.now(UTC)
+    state = connection_state(datetime.now(UTC))
     enabled = Agent.status == "active"
     active, registered, online, unknown = db.execute(
         select(
             func.count().filter(enabled),
             func.count(),
-            func.count().filter(
-                enabled,
-                Agent.last_heartbeat_at > now - CONNECTOR_HEARTBEAT_TTL,
-                Agent.last_heartbeat_at <= now,
-            ),
-            func.count().filter(
-                enabled,
-                Agent.last_heartbeat_at.is_(None) | (Agent.last_heartbeat_at > now),
-            ),
+            func.count().filter(state == "online"),
+            func.count().filter(state == "unknown"),
         ).where(Agent.owner_id == owner, project_predicate(Agent.project_slug, scope))
     ).one()
     return active, registered, online, unknown

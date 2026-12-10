@@ -160,15 +160,20 @@ AdminRead = Annotated[Principal, Depends(_admin_read)]
 AdminWrite = Annotated[Principal, Depends(_admin_write)]
 
 
+def managed_agent(db: DbSession, actor: Principal, identity: UUID) -> Agent:
+    agent = db.get(Agent, identity)
+    if agent is None or (not actor.user.is_platform_owner and agent.owner_id != actor.user.id):
+        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    return agent
+
+
 @router.get("/admin/agent-owners")
 def agent_owners(admin: AdminRead, db: DbSession, response: Response) -> list[ActiveOwner]:
     response.headers["Cache-Control"] = "no-store"
-    users = db.execute(
-        select(User.id, User.username)
-        .where(User.is_active.is_(True))
-        .order_by(User.username)
-        .limit(100)
-    )
+    query = select(User.id, User.username).where(User.is_active.is_(True))
+    if not admin.user.is_platform_owner:
+        query = query.where(User.id == admin.user.id)
+    users = db.execute(query.order_by(User.username).limit(100))
     return [ActiveOwner(id=user.id, username=user.username) for user in users]
 
 
@@ -217,6 +222,8 @@ def invite(
     body: InvitationInput, admin: AdminWrite, db: DbSession, response: Response
 ) -> InvitationOutput:
     owner_id = body.owner_id or admin.user.id
+    if owner_id != admin.user.id and not admin.user.is_platform_owner:
+        raise ApiError(404, "owner_not_found", "Active owner was not found.")
     owner = db.get(User, owner_id)
     if owner is None or not owner.is_active:
         raise ApiError(404, "owner_not_found", "Active owner was not found.")
@@ -344,6 +351,8 @@ def list_agents(
     if not 1 <= limit <= 100 or offset < 0:
         raise ApiError(422, "invalid_page", "Pagination is invalid.")
     query = select(Agent)
+    if not admin.user.is_platform_owner:
+        query = query.where(Agent.owner_id == admin.user.id)
     if project is not None:
         query = query.where(Agent.project_slug == project)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
@@ -356,10 +365,7 @@ def list_agents(
 @router.get("/admin/agents/{agent_id}")
 def get_agent(agent_id: UUID, admin: AdminRead, db: DbSession, response: Response) -> AgentView:
     response.headers["Cache-Control"] = "no-store"
-    agent = db.get(Agent, agent_id)
-    if agent is None:
-        raise ApiError(404, "agent_not_found", "Agent was not found.")
-    return _view(agent)
+    return _view(managed_agent(db, admin, agent_id))
 
 
 @router.get("/admin/agents/{agent_id}/keys")
@@ -374,8 +380,7 @@ def list_keys(
     response.headers["Cache-Control"] = "no-store"
     if not 1 <= limit <= 100 or offset < 0:
         raise ApiError(422, "invalid_page", "Pagination is invalid.")
-    if db.get(Agent, agent_id) is None:
-        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    managed_agent(db, admin, agent_id)
     query = select(AgentKey).where(AgentKey.agent_id == agent_id)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     keys = db.scalars(query.order_by(AgentKey.created_at, AgentKey.id).limit(limit).offset(offset))
@@ -392,8 +397,7 @@ def agent_monitoring(
     agent_id: UUID, admin: AdminRead, db: DbSession, response: Response
 ) -> AgentMonitoring:
     response.headers["Cache-Control"] = "no-store"
-    if db.get(Agent, agent_id) is None:
-        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    managed_agent(db, admin, agent_id)
     return summarize_connection(db, agent_id, datetime.now(UTC))
 
 
@@ -401,9 +405,7 @@ def agent_monitoring(
 def set_status(
     agent_id: UUID, body: AgentStatusInput, admin: AdminWrite, db: DbSession
 ) -> AgentView:
-    agent = db.get(Agent, agent_id)
-    if agent is None:
-        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    agent = managed_agent(db, admin, agent_id)
     if agent.status == "revoked" and body.status != "revoked":
         raise ApiError(409, "agent_revoked", "A revoked agent cannot be reactivated.")
     agent.status = body.status
@@ -424,9 +426,7 @@ def set_status(
 def rotate(
     agent_id: UUID, key_id: UUID, admin: AdminWrite, db: DbSession, response: Response
 ) -> KeyOutput:
-    agent = db.get(Agent, agent_id)
-    if agent is None:
-        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    agent = managed_agent(db, admin, agent_id)
     key, raw = rotate_key(db, agent=agent, key_id=key_id)
     db.add(
         AuditLog(
@@ -442,9 +442,7 @@ def rotate(
 
 @router.delete("/admin/agents/{agent_id}/keys/{key_id}", status_code=204)
 def revoke(agent_id: UUID, key_id: UUID, admin: AdminWrite, db: DbSession) -> None:
-    agent = db.get(Agent, agent_id)
-    if agent is None:
-        raise ApiError(404, "agent_not_found", "Agent was not found.")
+    agent = managed_agent(db, admin, agent_id)
     revoke_key(db, agent=agent, key_id=key_id)
     db.add(
         AuditLog(
