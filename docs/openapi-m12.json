@@ -51,6 +51,30 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "tool_trace": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "tool_hit",
+                    "tool_miss",
+                    "tool_selected",
+                    "tool_executed",
+                    "tool_failed",
+                    "fallback_used",
+                    "no_tool_used"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 128,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Trace"
           }
         },
         "required": [
@@ -425,6 +449,34 @@
         "title": "EvaluationExperimentView",
         "type": "object"
       },
+      "EvaluationOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolPin"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "profile",
+          "tools"
+        ],
+        "title": "EvaluationOptions",
+        "type": "object"
+      },
       "EvaluationPairView": {
         "additionalProperties": false,
         "properties": {
@@ -459,6 +511,145 @@
           "first_mode"
         ],
         "title": "EvaluationPairView",
+        "type": "object"
+      },
+      "EvaluationProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "base_tools": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Base Tools",
+            "type": "array"
+          },
+          "bridge_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bridge Version"
+          },
+          "cancellation": {
+            "title": "Cancellation",
+            "type": "boolean"
+          },
+          "connector_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connector Version"
+          },
+          "fresh_sessions": {
+            "title": "Fresh Sessions",
+            "type": "boolean"
+          },
+          "hard_budget_control": {
+            "title": "Hard Budget Control",
+            "type": "boolean"
+          },
+          "isolated_profile": {
+            "title": "Isolated Profile",
+            "type": "boolean"
+          },
+          "max_parallel": {
+            "default": 1,
+            "maximum": 8.0,
+            "minimum": 1.0,
+            "title": "Max Parallel",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "provenance": {
+            "enum": [
+              "fake",
+              "hermes_loopback",
+              "model_synthetic_input",
+              "model_approved_input"
+            ],
+            "title": "Provenance",
+            "type": "string"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "runtime": {
+            "title": "Runtime",
+            "type": "string"
+          },
+          "runtime_version": {
+            "title": "Runtime Version",
+            "type": "string"
+          },
+          "usage": {
+            "title": "Usage",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "runtime",
+          "runtime_version",
+          "provider",
+          "model",
+          "provenance",
+          "fresh_sessions",
+          "isolated_profile",
+          "cancellation",
+          "usage",
+          "hard_budget_control"
+        ],
+        "title": "EvaluationProfile",
         "type": "object"
       },
       "EvaluationRunView": {
@@ -636,6 +827,18 @@
       "ExperimentInput": {
         "additionalProperties": false,
         "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
           "cache": {
             "default": "unknown",
             "enum": [
@@ -2387,6 +2590,49 @@
           }
         },
         "summary": "Freeze Suite",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/api/v1/evaluation/suites/{identity}/options": {
+      "get": {
+        "operationId": "evaluation_options_api_v1_evaluation_suites__identity__options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evaluation Options",
         "tags": [
           "evaluation"
         ]

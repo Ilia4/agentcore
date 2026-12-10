@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from agentcore.evaluation.adapters import TurnResult
+from agentcore.evaluation.adapters import ToolEvent, TurnResult
 from agentcore.evaluation.contracts import TaskInput
 from agentcore.registry.manifest import StrictModel, validate_payload
 from agentcore.testing.harness import invariant_holds, values_match
@@ -31,6 +31,7 @@ class Assessment(StrictModel):
     checks_passed: int = Field(default=0, ge=0)
     checks_total: int = Field(default=0, ge=0)
     reason: str | None = None
+    tool_trace: tuple[ToolEvent, ...] | None = Field(default=None, max_length=128, strict=False)
 
 
 class ReviewInput(StrictModel):

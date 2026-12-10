@@ -3,13 +3,14 @@ from typing import cast
 from uuid import UUID, uuid4
 
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from agentcore.ai.budget import limits_for
 from agentcore.api.errors import ApiError
 from agentcore.config import Settings
-from agentcore.evaluation.adapters import Mode
+from agentcore.db.models import Agent
+from agentcore.evaluation.adapters import EvaluationProfile, Mode
 from agentcore.evaluation.models import (
     BenchmarkTask,
     EvaluationExperiment,
@@ -38,6 +39,7 @@ ACTIVE = ("queued", "running", "paused")
 
 class ExperimentInput(StrictModel):
     suite_id: UUID = Field(strict=False)
+    agent_id: UUID | None = Field(default=None, strict=False)
     name: Title
     request_key: Identifier
     limits: ExperimentLimits
@@ -56,6 +58,31 @@ class Preflight(StrictModel):
     max_model_calls: int | None
     estimated_cost: None = None
     provenance: str | None
+
+
+def adapter_profile(settings: Settings) -> EvaluationProfile | None:
+    adapter = settings.evaluation_adapter
+    if adapter is not None:
+        try:
+            return adapter.inspect()
+        except (ValueError, OSError):
+            pass
+    return None
+
+
+def active_evaluation_agent(
+    db: Session, profile: EvaluationProfile, owner: UUID, project: str
+) -> bool:
+    if profile.provenance == "fake":
+        return True
+    agent = db.get(Agent, profile.agent_id) if profile.agent_id is not None else None
+    return agent is not None and (
+        agent.owner_id,
+        agent.project_slug,
+        agent.runtime,
+        agent.runtime_version,
+        agent.status,
+    ) == (owner, project, "hermes", profile.runtime_version, "active")
 
 
 def owned_experiment(
@@ -86,12 +113,7 @@ def prepare(
     if body.limits.money_budget is not None:
         blockers.append("commercial_budget_unavailable")
     requests = body.limits.task_limit * body.limits.repetitions
-    profile = None
-    if (adapter := settings.evaluation_adapter) is not None:
-        try:
-            profile = adapter.inspect()
-        except (ValueError, OSError):
-            pass
+    profile = adapter_profile(settings)
     if profile is None:
         blockers.append("evaluation_adapter_unavailable")
     elif not (
@@ -99,7 +121,14 @@ def prepare(
         and profile.isolated_profile
         and profile.cancellation
         and profile.usage
-        and profile.hard_budget_control
+        and (
+            profile.hard_budget_control
+            or (
+                profile.provenance == "hermes_loopback"
+                and settings.execution_mode == "trusted_fixture"
+                and settings.registry_fixture_mode
+            )
+        )
         and profile.connector_version
         and profile.model
         and profile.provider
@@ -107,6 +136,10 @@ def prepare(
         blockers.append("adapter_capabilities_unverified")
     elif profile.provenance not in {"fake", "hermes_loopback"}:
         blockers.append("commercial_profile_not_authorized")
+    if profile is not None and not active_evaluation_agent(db, profile, owner, suite.project_slug):
+        blockers.append("evaluation_agent_scope")
+    if body.agent_id is not None and (profile is None or body.agent_id != profile.agent_id):
+        blockers.append("evaluation_agent_scope")
     if len({pin.tool for pin in body.tools}) != len(body.tools):
         blockers.append("duplicate_tool_version")
     try:
@@ -260,6 +293,11 @@ def next_run(db: Session, row: EvaluationExperiment, now: datetime) -> None:
     assert row.deadline is not None
     if row.deadline <= now:
         row.status, row.finished_at, row.reason = "partial", now, "experiment_deadline"
+        db.execute(
+            update(EvaluationRun)
+            .where(EvaluationRun.experiment_id == row.id, EvaluationRun.status == "pending")
+            .values(status="not_evaluated", finished_at=now)
+        )
         return
     run.job_id = enqueue(
         db,

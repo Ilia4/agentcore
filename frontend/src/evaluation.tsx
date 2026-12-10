@@ -2,6 +2,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { ApiError } from "./api";
 import {
   EVALUATION_API,
+  type EvaluationOptions,
   type EvaluationOverview,
   type Experiment,
   type Preflight,
@@ -174,11 +175,29 @@ function ExperimentForm({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const frozen = suites.filter((item) => item.status === "frozen");
+  const loadOptions = useCallback(
+    (signal: AbortSignal) =>
+      suite
+        ? readEvaluation<EvaluationOptions>(`/suites/${suite}/options`, signal)
+        : Promise.resolve({ profile: null, tools: [] }),
+    [suite],
+  );
+  const { state: options } = useRemote(loadOptions);
   async function preview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     const body = {
       suite_id: suite,
+      agent_id:
+        options.kind === "ready"
+          ? (options.value.profile?.agent_id ?? null)
+          : null,
+      tools:
+        options.kind === "ready"
+          ? options.value.tools.filter((pin) =>
+              values.getAll("tool").includes(pin.tool),
+            )
+          : [],
       name: String(values.get("name")),
       request_key: crypto.randomUUID(),
       seed: Number(values.get("seed")),
@@ -258,6 +277,38 @@ function ExperimentForm({
       {step === 2 && (
         <form className="pattern-stack" onSubmit={preview}>
           <p>Профиль вычислителя и доступность A/B проверяются сервером.</p>
+          {options.kind === "loading" && <Skeleton label="Проверка профиля" />}
+          {options.kind === "error" && (
+            <Toast error>Профиль и доступные инструменты не загружены.</Toast>
+          )}
+          {options.kind === "ready" && (
+            <>
+              <label htmlFor="evaluation-profile">
+                Агент и модель{" "}
+                <Select
+                  id="evaluation-profile"
+                  disabled={!options.value.profile}
+                >
+                  <option>
+                    {options.value.profile
+                      ? `${options.value.profile.runtime} · ${options.value.profile.model ?? "модель неизвестна"}`
+                      : "Доступный профиль отсутствует"}
+                  </option>
+                </Select>
+              </label>
+              {options.value.tools.length > 0 && (
+                <fieldset className="pattern-stack">
+                  <legend>Инструменты режима B</legend>
+                  {options.value.tools.map((pin) => (
+                    <label key={pin.tool}>
+                      <input type="checkbox" name="tool" value={pin.tool} />{" "}
+                      {pin.tool} · {pin.version}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+            </>
+          )}
           <div className="evaluation-fields">
             <label htmlFor="evaluation-name">
               Название{" "}

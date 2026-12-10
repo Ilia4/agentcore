@@ -35,6 +35,7 @@ afterEach(() => {
 function api(path: string) {
   if (path.endsWith("/summary")) return { approved: empty, synthetic: empty };
   if (path.endsWith("/suites")) return { items: [suite] };
+  if (path.endsWith("/options")) return { profile: null, tools: [] };
   if (path.endsWith("/experiments/preflight"))
     return {
       ready: false,

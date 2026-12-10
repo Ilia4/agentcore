@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi.testclient import TestClient
@@ -11,6 +12,8 @@ from agentcore.db.connection import Database
 from agentcore.evaluation.adapters import FakeEvaluationAdapter, TurnResult
 from agentcore.evaluation.models import BenchmarkTask
 from agentcore.identity.bootstrap import bootstrap_admin
+from agentcore.jobs.models import Job
+from agentcore.jobs.queue import claim
 from agentcore.jobs.worker import run_one
 from agentcore.main import create_app
 
@@ -132,4 +135,46 @@ def test_production_and_low_budgets_are_blocked(migrated_db):
             "evaluation_adapter_unavailable"
             in client.post(endpoint, headers=headers, json=body).json()["blockers"]
         )
+    database.engine.dispose()
+
+
+def test_lost_lease_is_partial_and_excess_use_stops_remaining_turns(migrated_db):
+    database = Database(migrated_db)
+    bootstrap_admin(database, "synthetic-evaluator", PASSWORD)
+    settings = Settings(database_url=migrated_db, ai_synthetic_mode=True, environment="test")
+    with TestClient(create_app(settings)) as client:
+        headers = authenticate(client, "synthetic-evaluator")
+        body, task_id, expected = stage_suite(client, database, headers)
+        observed = TurnResult(outcome="completed", output=expected, usage=Usage(total_tokens=3010))
+        settings._evaluation_adapter = FakeEvaluationAdapter(
+            {(task_id, mode): observed for mode in ("A", "B")}
+        )
+        endpoint = API + "/experiments"
+
+        def experiment(data):
+            created = client.post(endpoint, headers=headers, json=data)
+            assert created.status_code == 201, created.text
+            target = endpoint + "/" + created.json()["id"]
+            assert client.post(target + "/start", headers=headers).status_code == 200
+            return target
+
+        first = experiment(body)
+        with database.session.begin() as db:
+            leased = claim(db)
+            assert leased is not None
+            job = db.get_one(Job, leased.job_id)
+            job.lease_expires_at = datetime.now(UTC) - timedelta(seconds=2)
+        assert not run_one(database, settings)
+        assert client.get(first).json()["reason"] == "run_outcome_unknown"
+        assert client.get(first).json()["status"] == "partial"
+        assert all(run["usage"] is None for run in client.get(first + "/runs").json())
+        second = experiment({**body, "request_key": "synthetic-over-limit"})
+        assert run_one(database, settings)
+        assert client.get(second).json()["status"] == "budget_exceeded"
+        runs = client.get(second + "/runs").json()
+        assert {run["status"] for run in runs} == {"correct", "not_evaluated"}
+        assert (
+            next(run for run in runs if run["usage"] is not None)["usage"]["total_tokens"] == 3010
+        )
+        assert not run_one(database, settings)
     database.engine.dispose()

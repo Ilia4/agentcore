@@ -36,9 +36,25 @@ class HermesAdapter:
         seconds: float,
         cancelled: Callable[[], bool],
     ) -> JsonObject:
+        return self._execute({"payload": payload}, seconds, cancelled)
+
+    def execute_evaluation(
+        self,
+        payload: JsonObject,
+        seconds: float,
+        cancelled: Callable[[], bool],
+        connector: JsonObject,
+    ) -> JsonObject:
+        return self._execute(
+            {"payload": payload, "evaluation_connector": connector}, seconds, cancelled
+        )
+
+    def _execute(
+        self, request: JsonObject, seconds: float, cancelled: Callable[[], bool]
+    ) -> JsonObject:
         self.verify()
         message = json.dumps(
-            {"payload": payload, "provider": self.provider_origin}, allow_nan=False
+            {**request, "provider": self.provider_origin}, allow_nan=False
         ).encode()
         with TemporaryDirectory(prefix="agentcore-bridge-profile-") as root:
             env = {

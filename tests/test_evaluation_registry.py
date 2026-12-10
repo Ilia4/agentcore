@@ -90,9 +90,11 @@ def test_benchmark_versions_are_scoped_and_oracles_are_private(migrated_db):
         assert {"prompt", "input", "input_digest"} <= detail.keys()
         assert {"assertion", "oracle_note", "expected"}.isdisjoint(detail)
         assert other.get(url).status_code == 404
-        assert (
-            owner.get(url, headers={"Authorization": "Bearer synthetic-agent"}).status_code == 200
-        )
+        with TestClient(app) as agent:
+            assert (
+                agent.get(url, headers={"Authorization": "Bearer synthetic-agent"}).status_code
+                == 401
+            )
         assert (
             viewer.get(url, headers={"Authorization": "Bearer synthetic-agent"}).status_code == 403
         )

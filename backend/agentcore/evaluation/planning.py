@@ -18,15 +18,6 @@ from agentcore.registry.models import Skill, SkillActive, SkillPackage, SkillVer
 from agentcore.testing.specification import Digest, Identifier, content_digest
 
 CacheState = Literal["cold", "warm", "unknown"]
-ToolEvent = Literal[
-    "tool_hit",
-    "tool_miss",
-    "tool_selected",
-    "tool_executed",
-    "tool_failed",
-    "fallback_used",
-    "no_tool_used",
-]
 
 
 class ToolPin(StrictModel):
@@ -141,24 +132,32 @@ def turn_for(experiment: UUID, pair: PlannedPair, mode: Mode) -> EvaluationTurn:
 
 
 def check_pins(db: Session, suite: BenchmarkSuite, pins: tuple[ToolPin, ...]) -> None:
+    if not pins:
+        return
+    available = {record.tool: record for record in available_pins(db, suite)}
     for pin in pins:
-        matches = db.scalar(
-            select(SkillVersion.id)
-            .join(Skill, SkillVersion.skill_id == Skill.id)
-            .join(SkillActive, SkillActive.version_id == SkillVersion.id)
-            .join(SkillPackage, SkillVersion.package_id == SkillPackage.id)
-            .where(
-                Skill.owner_id == suite.owner_id,
-                Skill.project_slug == suite.project_slug,
-                Skill.tool_id == pin.tool,
-                Skill.enabled.is_(True),
-                SkillVersion.version == pin.version,
-                SkillVersion.origin == "trusted_fixture",
-                SkillVersion.status == "published",
-                SkillPackage.digest == pin.digest,
-            )
-        )
-        if matches is None:
+        if available.get(pin.tool) != pin:
             raise ApiError(
                 409, "evaluation_tool_changed", "A pinned tool is unavailable in this project."
             )
+
+
+def available_pins(db: Session, suite: BenchmarkSuite) -> list[ToolPin]:
+    rows = db.execute(
+        select(Skill.tool_id, SkillVersion.version, SkillPackage.digest)
+        .join(Skill, SkillVersion.skill_id == Skill.id)
+        .join(SkillActive, SkillActive.version_id == SkillVersion.id)
+        .join(SkillPackage, SkillVersion.package_id == SkillPackage.id)
+        .where(
+            Skill.owner_id == suite.owner_id,
+            Skill.project_slug == suite.project_slug,
+            Skill.tool_id.in_(("aggregate_table", "compare_columns", "merge_tables")),
+            Skill.enabled.is_(True),
+            SkillVersion.origin == "trusted_fixture",
+            SkillVersion.status == "published",
+        )
+    )
+    return [
+        ToolPin.model_validate({"tool": tool, "version": version, "digest": digest})
+        for tool, version, digest in rows
+    ]

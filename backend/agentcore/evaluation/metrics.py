@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from agentcore.ai.contracts import Usage
 from agentcore.analytics.economics import measured_economy
+from agentcore.evaluation.evaluator import Assessment
 from agentcore.evaluation.models import (
     BenchmarkTask,
     EvaluationExperiment,
@@ -46,6 +47,7 @@ def clustered_interval(values: dict[str, list[int]], seed: int) -> list[float] |
 
 def run_evidence(run: EvaluationRun, result: EvaluationResult | None) -> dict:
     evidence = Usage.model_validate(result.usage) if result and result.usage else None
+    trace = Assessment.model_validate(result.assessment).tool_trace if result else None
     return {
         "id": str(run.id),
         "status": run.status,
@@ -54,6 +56,10 @@ def run_evidence(run: EvaluationRun, result: EvaluationResult | None) -> dict:
         "total_tokens": evidence.total_tokens if evidence else None,
         "observed_calls": evidence.observed_calls if evidence else None,
         "wall_ms": result.wall_ms if result else None,
+        "tool_calls": trace.count("tool_selected") if trace is not None else None,
+        "search_hits": trace.count("tool_hit") if trace is not None else None,
+        "search_misses": trace.count("tool_miss") if trace is not None else None,
+        "fallback": trace.count("fallback_used") if trace is not None else None,
     }
 
 
@@ -71,11 +77,11 @@ def side_summary(runs: list[dict]) -> dict:
         "success_rate": evaluated / len(runs) if runs else None,
         **{field: known_numbers([run[field] for run in runs]) for field in OBSERVATIONS},
         "cost": None,
-        "tool_calls": None,
+        "tool_calls": known_numbers([run.get("tool_calls") for run in runs])["total"],
         "script_submissions": None,
-        "search_hits": None,
-        "search_misses": None,
-        "fallback": None,
+        "search_hits": known_numbers([run.get("search_hits") for run in runs])["total"],
+        "search_misses": known_numbers([run.get("search_misses") for run in runs])["total"],
+        "fallback": known_numbers([run.get("fallback") for run in runs])["total"],
     }
 
 

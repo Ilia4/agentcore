@@ -9,8 +9,9 @@ from agentcore.api.errors import ApiError
 from agentcore.config import Settings
 from agentcore.db.connection import Database
 from agentcore.evaluation.adapters import Provenance, TurnResult
+from agentcore.evaluation.attribution import attribute_pair
 from agentcore.evaluation.evaluator import evaluate
-from agentcore.evaluation.experiments import make_turn, next_run
+from agentcore.evaluation.experiments import active_evaluation_agent, make_turn, next_run
 from agentcore.evaluation.models import (
     BenchmarkSuite,
     EvaluationExperiment,
@@ -21,6 +22,7 @@ from agentcore.evaluation.planning import ExperimentConfiguration, check_pins
 from agentcore.gateway.events import KNOWN_SECRET
 from agentcore.jobs.models import Job
 from agentcore.jobs.queue import Lease, finish, still_owned
+from agentcore.patterns.grouping import lock_scope
 from agentcore.testing.specification import content_digest
 
 
@@ -66,7 +68,13 @@ def execute_turn(database: Database, settings: Settings, lease: Lease) -> None:
         )
         suite = db.get_one(BenchmarkSuite, experiment.suite_id)
         try:
-            ready = adapter is not None and adapter.inspect() == config.profile
+            ready = (
+                adapter is not None
+                and adapter.inspect() == config.profile
+                and active_evaluation_agent(
+                    db, config.profile, experiment.owner_id, experiment.project_slug
+                )
+            )
             check_pins(db, suite, config.tools)
         except (ApiError, ValueError, OSError):
             ready = False
@@ -80,6 +88,12 @@ def execute_turn(database: Database, settings: Settings, lease: Lease) -> None:
             terminate(db, experiment, "blocked", "configuration_changed")
             return
         task, turn = make_turn(db, experiment, run)
+        if turn.mode == "B":
+            turn = turn.model_copy(
+                update={
+                    "tool_pins": {pin.tool: (pin.version, pin.digest) for pin in config.tools},
+                }
+            )
         run.status, run.started_at = "running", datetime.now(UTC)
         experiment.status = "running"
         provenance = cast(Provenance, config.profile.provenance)
@@ -94,8 +108,13 @@ def execute_turn(database: Database, settings: Settings, lease: Lease) -> None:
     except (ValueError, OSError, TimeoutError):
         result = TurnResult(outcome="model_error")
     if result.output is not None and KNOWN_SECRET.search(result.model_dump_json()):
-        result = TurnResult(outcome="invalid_output", usage=result.usage, wall_ms=result.wall_ms)
-    assessment = evaluate(task, result)
+        result = TurnResult(
+            outcome="invalid_output",
+            usage=result.usage,
+            wall_ms=result.wall_ms,
+            tool_trace=result.tool_trace,
+        )
+    assessment = evaluate(task, result).model_copy(update={"tool_trace": result.tool_trace})
     usage = result.usage
     coherent = usage is None or (
         usage.source == "synthetic"
@@ -119,7 +138,10 @@ def execute_turn(database: Database, settings: Settings, lease: Lease) -> None:
     )
     with database.session.begin() as db:
         run = db.get_one(EvaluationRun, identity)
-        experiment = db.get_one(EvaluationExperiment, run.experiment_id, with_for_update=True)
+        experiment = db.get_one(EvaluationExperiment, run.experiment_id)
+        if provenance == "hermes_loopback":
+            lock_scope(db, experiment.owner_id, experiment.project_slug)
+        db.refresh(experiment, with_for_update=True)
         if not finish(db, lease, "succeeded"):
             return
         db.add(
@@ -138,4 +160,6 @@ def execute_turn(database: Database, settings: Settings, lease: Lease) -> None:
         elif not coherent or (usage is None and result.outcome in {"timeout", "model_error"}):
             terminate(db, experiment, "partial", "usage_unconfirmed")
         else:
+            db.flush()
+            attribute_pair(db, experiment, run, config, run.finished_at)
             next_run(db, experiment, run.finished_at)

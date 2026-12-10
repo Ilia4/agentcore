@@ -13,12 +13,15 @@ from sqlalchemy import func, select
 from agentcore.analytics.routes import csv_value
 from agentcore.api.errors import ApiError
 from agentcore.db.dependencies import DbSession
+from agentcore.evaluation.adapters import EvaluationProfile
 from agentcore.evaluation.contracts import ProjectSlug
 from agentcore.evaluation.evaluator import Assessment, ReviewInput
 from agentcore.evaluation.experiments import (
     ACTIVE,
     ExperimentInput,
     Preflight,
+    active_evaluation_agent,
+    adapter_profile,
     create_experiment,
     next_run,
     owned_experiment,
@@ -34,8 +37,8 @@ from agentcore.evaluation.models import (
     EvaluationReview,
     EvaluationRun,
 )
-from agentcore.evaluation.planning import ExperimentConfiguration
-from agentcore.evaluation.registry import task_contract
+from agentcore.evaluation.planning import ExperimentConfiguration, ToolPin, available_pins
+from agentcore.evaluation.registry import owned_suite, task_contract
 from agentcore.evaluation.worker import terminate
 from agentcore.gateway.events import KNOWN_SECRET
 from agentcore.gateway.limits import rate_limit
@@ -92,6 +95,11 @@ class EvaluationDashboard(StrictModel):
     evaluated_runs: int
     correctness: float | None
     observed_token_saving: int | None = None
+
+
+class EvaluationOptions(StrictModel):
+    profile: EvaluationProfile | None
+    tools: list[ToolPin]
 
 
 def experiment_view(row: EvaluationExperiment) -> EvaluationExperimentView:
@@ -172,6 +180,21 @@ def evaluation_dashboard(
             correctness=counts.get("correct", 0) / evaluated if evaluated else None,
         )
     return dashboard
+
+
+@router.get("/suites/{identity}/options")
+def evaluation_options(
+    identity: UUID, actor: Authenticated, db: DbSession, request: Request
+) -> EvaluationOptions:
+    suite = owned_suite(db, actor.user.id, identity)
+    profile = adapter_profile(request.app.state.settings) if suite.source == "synthetic" else None
+    if profile is not None and not active_evaluation_agent(
+        db, profile, suite.owner_id, suite.project_slug
+    ):
+        profile = None
+    return EvaluationOptions(
+        profile=profile, tools=available_pins(db, suite) if profile is not None else []
+    )
 
 
 @router.get("/experiments")

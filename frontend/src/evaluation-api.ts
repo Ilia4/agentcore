@@ -44,6 +44,15 @@ export type Preflight = {
   provenance: string | null;
 };
 
+export type EvaluationOptions = {
+  profile: {
+    agent_id: string | null;
+    runtime: string;
+    model: string | null;
+  } | null;
+  tools: { tool: string; version: string; digest: string }[];
+};
+
 export type Measurement = {
   total: number | null;
   known: number;
