@@ -170,7 +170,12 @@ export function BuildPipelinePage({
   query?: string;
   actorRole: Profile["role"];
 }) {
-  const [filter, setFilter] = useState({ query: "", page: 0 });
+  const [filter, setFilter] = useState(() => {
+    const params = new URLSearchParams(query);
+    params.delete("run");
+    params.delete("tab");
+    return { query: params.toString(), page: 0 };
+  });
   const selected = new URLSearchParams(query).get("run");
   const tab = new URLSearchParams(query).get("tab");
   const load = useCallback(
@@ -199,7 +204,9 @@ export function BuildPipelinePage({
           </p>
         </div>
         <div className="pattern-actions">
-          <span className="pipeline-pill">Синтетический контур</span>
+          {new URLSearchParams(filter.query).get("synthetic") === "true" && (
+            <span className="pipeline-pill">Синтетический контур</span>
+          )}
           <button type="button" className="button" onClick={reload}>
             Обновить
           </button>

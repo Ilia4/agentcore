@@ -12,6 +12,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   localStorage.clear();
+  history.replaceState(null, "", "/");
 });
 
 describe("AgentCore UI", () => {
@@ -44,6 +45,7 @@ describe("AgentCore UI", () => {
   });
 
   it("reports DB readiness from the API and refreshes the result", async () => {
+    history.replaceState(null, "", "#system-status");
     let databaseReady = false;
     vi.stubGlobal(
       "fetch",
@@ -75,6 +77,7 @@ describe("AgentCore UI", () => {
   });
 
   it("shows a status error if an API request fails", async () => {
+    history.replaceState(null, "", "#system-status");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (path: string) => {
@@ -90,6 +93,7 @@ describe("AgentCore UI", () => {
   });
 
   it("shows admin agent loading, empty, activity and error states", async () => {
+    history.replaceState(null, "", "#system-status");
     let agents: "empty" | "ready" | "error" = "empty";
     vi.stubGlobal(
       "fetch",

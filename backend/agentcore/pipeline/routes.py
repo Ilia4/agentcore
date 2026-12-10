@@ -22,7 +22,7 @@ from agentcore.db.dependencies import DbSession
 from agentcore.db.models import Agent
 from agentcore.identity.sessions import Authenticated, CsrfProtected
 from agentcore.patterns.grouping import lock_scope
-from agentcore.pipeline.models import PipelineRun, PipelineStage
+from agentcore.pipeline.models import PIPELINE_GROUPS, PipelineRun, PipelineStage
 from agentcore.pipeline.service import (
     TERMINAL,
     current_input,
@@ -238,6 +238,11 @@ def list_pipelines(
     db: DbSession,
     project: Annotated[str | None, Query(max_length=64)] = None,
     status: Annotated[str | None, Query(max_length=32)] = None,
+    stage: Literal[
+        "building", "review", "testing", "approval", "published", "blocked", "failed", "cancelled"
+    ]
+    | None = None,
+    synthetic: bool | None = None,
     search: Annotated[str | None, Query(max_length=100)] = None,
     bridge_id: UUID | None = None,
     role: Role | None = None,
@@ -266,6 +271,11 @@ def list_pipelines(
         query = query.where(PipelineRun.project_slug == project)
     if status:
         query = query.where(PipelineRun.status == status)
+    if stage:
+        query = query.where(PipelineRun.status.in_(PIPELINE_GROUPS[stage]))
+    if synthetic is not None:
+        cohort = PipelineRun.project_slug.startswith("synthetic-")
+        query = query.where(cohort if synthetic else ~cohort)
     if search:
         query = query.where(
             or_(

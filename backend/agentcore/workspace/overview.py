@@ -1,0 +1,242 @@
+from datetime import timedelta
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel
+from pydantic_core import to_jsonable_python
+from sqlalchemy import case, func, or_, select
+from sqlalchemy.orm import Session
+
+from agentcore.analytics.aggregation import (
+    Bucket,
+    UsageFilter,
+    period_rows,
+    summary_for,
+    time_series,
+)
+from agentcore.analytics.report_money import TariffTimeline, report_money
+from agentcore.api.errors import ApiError
+from agentcore.approvals.proposals import proposal_ids, view_proposal
+from agentcore.compute.models import ToolExecution
+from agentcore.config import Settings
+from agentcore.db.dependencies import DbSession
+from agentcore.db.models import Agent, Event
+from agentcore.gateway.usage_models import ModelCall
+from agentcore.identity.sessions import Authenticated
+from agentcore.jobs.models import Job
+from agentcore.pipeline.models import PIPELINE_GROUPS, PipelineRun
+from agentcore.registry.models import Skill, SkillActive, SkillVersion
+from agentcore.scripts.models import Script
+
+router = APIRouter(prefix="/api/v1/workspace", tags=["workspace"])
+
+
+class Dashboard(BaseModel):
+    synthetic: bool
+    usage: dict[str, Any]
+    series: list[dict[str, Any]]
+    agent_series: list[dict[str, Any]]
+    job_series: list[dict[str, Any]]
+    agents: int
+    published_skills: int
+    scripts: int
+    pending_count: int
+    reuse_rate: None = None
+    stages: dict[str, int]
+    approvals: list[dict[str, Any]]
+    top_skills: list[dict[str, Any]]
+    activity: list[dict[str, Any]]
+    execution_mode: str
+
+
+def project_predicate(column, scope: UsageFilter):
+    if scope.project is not None:
+        return column == scope.project
+    synthetic = column.startswith("synthetic-")
+    return synthetic if scope.synthetic else or_(column.is_(None), ~synthetic)
+
+
+def pending_proposals(
+    db: Session, owner: UUID, scope: UsageFilter, settings: Settings
+) -> tuple[int, list[dict]]:
+    total = 0
+    summaries: list[dict] = []
+    for identity in proposal_ids(db, owner, scope.project):
+        try:
+            row = view_proposal(db, owner, identity, settings)
+        except ApiError as error:
+            if error.status == 404:
+                continue
+            raise
+        if row.status != "pending" or row.project_slug.startswith("synthetic-") != scope.synthetic:
+            continue
+        total += 1
+        if len(summaries) >= 5:
+            continue
+        candidate = row.candidate
+        proposal = candidate.proposal if candidate is not None else None
+        summaries.append(
+            {
+                "id": row.id,
+                "name": proposal.name if proposal else None,
+                "purpose": proposal.purpose if proposal else None,
+                "tasks": candidate.task_count if candidate else None,
+                "project": row.project_slug,
+                "status": row.status,
+                "updated_at": row.updated_at,
+            }
+        )
+    return total, summaries
+
+
+def pipeline_counts(db: Session, owner: UUID, scope: UsageFilter) -> dict[str, int]:
+    records = db.execute(
+        select(PipelineRun.status, func.count())
+        .where(
+            PipelineRun.owner_id == owner,
+            project_predicate(PipelineRun.project_slug, scope),
+            PipelineRun.created_at >= scope.date_from,
+            PipelineRun.created_at < scope.date_to,
+        )
+        .group_by(PipelineRun.status)
+    )
+    counts = {status: count for status, count in records}
+    return {
+        stage: sum(counts.get(status, 0) for status in statuses)
+        for stage, statuses in PIPELINE_GROUPS.items()
+    }
+
+
+def popular_skills(db: Session, owner: UUID, scope: UsageFilter) -> list[dict]:
+    category = SkillVersion.manifest["category"].astext
+    runs = func.count(ToolExecution.id).label("executions")
+    query = (
+        select(
+            ToolExecution.skill_id.label("id"),
+            ToolExecution.tool_id.label("name"),
+            category.label("category"),
+            ToolExecution.version,
+            SkillVersion.status,
+            runs,
+        )
+        .join(Job, ToolExecution.job_id == Job.id)
+        .join(SkillVersion, ToolExecution.version_id == SkillVersion.id)
+        .where(
+            ToolExecution.owner_id == owner,
+            project_predicate(ToolExecution.project_slug, scope),
+            ToolExecution.finished_at >= scope.date_from,
+            ToolExecution.finished_at < scope.date_to,
+            Job.status == "succeeded",
+            ToolExecution.output_validated.is_(True),
+        )
+        .group_by(
+            ToolExecution.skill_id,
+            ToolExecution.tool_id,
+            category,
+            ToolExecution.version,
+            SkillVersion.status,
+        )
+        .order_by(runs.desc(), ToolExecution.tool_id, ToolExecution.version)
+        .limit(6)
+    )
+    return [dict(row) for row in db.execute(query).mappings()]
+
+
+def recent_activity(db: Session, owner: UUID, scope: UsageFilter) -> list[dict]:
+    status = Event.payload["status"].astext
+    safe_status = case(
+        (status.in_(("success", "succeeded", "failed", "error", "cancelled", "timeout")), status)
+    )
+    query = (
+        select(
+            Event.id,
+            Agent.id.label("agent_id"),
+            Agent.name.label("agent"),
+            Event.task_id,
+            Event.project_slug.label("project"),
+            Event.event_type,
+            Event.occurred_at,
+            safe_status.label("status"),
+            ModelCall.total_tokens,
+            ModelCall.duration_ms,
+        )
+        .join(Agent, Agent.id == Event.agent_id)
+        .outerjoin(ModelCall, ModelCall.event_row_id == Event.id)
+        .where(
+            Agent.owner_id == owner,
+            project_predicate(Event.project_slug, scope),
+            Event.occurred_at >= scope.date_from,
+            Event.occurred_at < scope.date_to,
+        )
+        .order_by(Event.occurred_at.desc(), Event.id)
+        .limit(10)
+    )
+    return [dict(row) for row in db.execute(query).mappings()]
+
+
+@router.get("/overview")
+def overview(
+    actor: Authenticated,
+    db: DbSession,
+    request: Request,
+    scope: Annotated[UsageFilter, Query()],
+) -> Dashboard:
+    if scope.project is not None and scope.project.startswith("synthetic-") != scope.synthetic:
+        raise ApiError(422, "invalid_cohort", "Select the cohort matching the project.")
+    owner = actor.user.id
+    settings: Settings = request.app.state.settings
+    rows = period_rows(owner, scope)
+    bucket: Bucket = (
+        "hour" if scope.date_to - scope.date_from <= timedelta(days=1, minutes=1) else "day"
+    )
+    agents = select(rows).where(rows.c.grain != "ai_job").subquery()
+    jobs = select(rows).where(rows.c.grain == "ai_job").subquery()
+    usage = summary_for(db, rows)
+    money, truncated = report_money(db, TariffTimeline(db, owner, scope), rows)
+    usage["money"] = money.get(None, {"known": 0, "by_currency": {}})
+    usage["money_truncated"] = truncated
+    pending_count, approvals = pending_proposals(db, owner, scope, settings)
+    return Dashboard(
+        synthetic=scope.synthetic,
+        usage=to_jsonable_python(usage),
+        series=time_series(db, rows, scope, bucket),
+        agent_series=time_series(db, agents, scope, bucket),
+        job_series=time_series(db, jobs, scope, bucket),
+        agents=db.scalar(
+            select(func.count(Agent.id)).where(
+                Agent.owner_id == owner,
+                Agent.status == "active",
+                project_predicate(Agent.project_slug, scope),
+            )
+        )
+        or 0,
+        published_skills=db.scalar(
+            select(func.count(Skill.id))
+            .join(SkillActive, SkillActive.skill_id == Skill.id)
+            .join(SkillVersion, SkillVersion.id == SkillActive.version_id)
+            .where(
+                Skill.owner_id == owner,
+                Skill.enabled.is_(True),
+                SkillVersion.status == "published",
+                project_predicate(Skill.project_slug, scope),
+            )
+        )
+        or 0,
+        scripts=db.scalar(
+            select(func.count(Script.id)).where(
+                Script.owner_id == owner,
+                Script.expires_at > func.now(),
+                Script.created_at >= scope.date_from,
+                Script.created_at < scope.date_to,
+                project_predicate(Script.project_slug, scope),
+            )
+        )
+        or 0,
+        pending_count=pending_count,
+        stages={"candidate": pending_count, **pipeline_counts(db, owner, scope)},
+        approvals=approvals,
+        top_skills=popular_skills(db, owner, scope),
+        activity=recent_activity(db, owner, scope),
+        execution_mode=settings.execution_mode,
+    )

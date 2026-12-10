@@ -44,6 +44,34 @@ PIPELINE_STATES = (
 )
 
 
+PIPELINE_GROUPS = {
+    "building": (
+        "awaiting_builder",
+        "queued",
+        "waiting_for_agent",
+        "building",
+        "validating",
+        "static_analysis",
+        "revision",
+        "needs_revision",
+    ),
+    "review": ("reviewing",),
+    "testing": (
+        "awaiting_testing",
+        "waiting_for_tester",
+        "generating_tests",
+        "validating_tests",
+        "awaiting_oracle_confirmation",
+        "testing",
+    ),
+    "approval": ("awaiting_publication",),
+    "published": ("published",),
+    "blocked": ("waiting_for_sandbox", "publication_blocked", "requires_reconsideration"),
+    "failed": ("tests_failed", "failed"),
+    "cancelled": ("cancelled",),
+}
+
+
 class PipelineRun(Base):
     __tablename__ = "ai_pipeline_runs"
     __table_args__ = (

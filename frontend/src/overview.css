@@ -1,0 +1,187 @@
+.overview {
+  display: grid;
+  gap: 1.15rem;
+}
+.overview > .page-heading {
+  margin: 0;
+}
+.overview-heading-controls,
+.overview-custom-range,
+.overview-chart-controls,
+.overview-chart-values,
+.overview-stage-exceptions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.overview :is(select, input) {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.45rem;
+  font: inherit;
+}
+.overview label {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+.overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 146px), 1fr));
+  gap: 0.8rem;
+}
+.overview-metric {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  align-content: start;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  text-decoration: none;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+.overview-metric:hover {
+  border-color: var(--accent);
+}
+.overview-metric-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.55rem;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.overview-metric-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.overview-metric strong {
+  grid-column: 1 / -1;
+  font-size: clamp(1.05rem, 1.7vw, 1.55rem);
+  overflow-wrap: anywhere;
+}
+.overview-metric small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+.overview-grid > section {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 0.82rem;
+}
+.overview-grid > section > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.overview-chart {
+  width: 100%;
+  min-height: 8rem;
+}
+.overview-chart text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.overview-chart .chart-grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.overview-chart .chart-series {
+  fill: currentColor;
+  stroke: currentColor;
+}
+.overview-chart-values .total,
+.overview-chart .total {
+  color: var(--accent);
+}
+.overview-chart-values .input,
+.overview-chart .input {
+  color: var(--success);
+}
+.overview-chart-values .output,
+.overview-chart .output {
+  color: var(--warn);
+}
+.overview-stages {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  gap: 0.35rem;
+}
+.overview-stages a {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.46rem;
+  padding: 0.55rem 0.18rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+  font-size: 0.74rem;
+}
+.overview-stages a:hover {
+  color: var(--accent);
+}
+.overview-stages strong {
+  display: grid;
+  place-items: center;
+  min-width: 2.15rem;
+  min-height: 2.15rem;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.overview-approvals {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.overview-approvals li,
+.overview-system div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0.42rem;
+  border-bottom: 1px solid var(--line);
+}
+.overview-approvals p,
+.overview-approvals small {
+  color: var(--muted);
+}
+.overview-system,
+.overview-system dd {
+  margin: 0;
+}
+@media (max-width: 1160px) {
+  .overview-stages {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 960px) {
+  .overview-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

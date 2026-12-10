@@ -24,6 +24,7 @@ import {
 import { ApprovalsPage } from "./approvals";
 import { BuildPipelinePage } from "./build-pipeline";
 import { ConnectAgentPage } from "./connect-agent";
+import { OverviewPage } from "./overview";
 import { PatternsPage } from "./patterns";
 import { PlaygroundPage } from "./playground";
 import { ScriptsPage } from "./scripts";
@@ -446,7 +447,9 @@ export function App() {
       project={project}
       selectProject={selectProject}
     >
-      {section === "#connect-agent" && identity.value.role === "admin" ? (
+      {section === "#status" ? (
+        <OverviewPage key={project} project={project} admin={admin} />
+      ) : section === "#connect-agent" && identity.value.role === "admin" ? (
         <ConnectAgentPage profile={identity.value} />
       ) : section === "#ai-agents" && identity.value.role === "admin" ? (
         <AiAgentsPage />
@@ -476,6 +479,7 @@ export function App() {
         <PatternsPage actorRole={identity.value.role} />
       ) : section === "#build-pipeline" ? (
         <BuildPipelinePage
+          key={hash}
           query={hash.split("?")[1]}
           actorRole={identity.value.role}
         />

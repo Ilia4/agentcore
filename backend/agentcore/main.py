@@ -30,6 +30,7 @@ from agentcore.registry.search import router as registry_search_router
 from agentcore.scripts.routes import router as script_router
 from agentcore.testing.routes import router as testing_router
 from agentcore.testing.routes import sandbox_router
+from agentcore.workspace.overview import router as overview_router
 from agentcore.workspace.routes import router as workspace_router
 
 
@@ -80,6 +81,7 @@ def create_app(
     app.include_router(ai_budgets_router)
     app.include_router(analytics_router)
     app.include_router(workspace_router)
+    app.include_router(overview_router)
     app.include_router(pipeline_router)
     app.include_router(testing_router)
     app.include_router(sandbox_router)

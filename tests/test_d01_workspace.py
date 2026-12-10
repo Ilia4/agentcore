@@ -13,6 +13,7 @@ from agentcore.registry.models import Skill
 PASSWORD = "synthetic-only workspace passphrase"
 SEARCH = "/api/v1/workspace/search"
 PROJECTS = "/api/v1/workspace/projects"
+OVERVIEW = "/api/v1/workspace/overview"
 
 
 def signin(client, name):
@@ -77,6 +78,18 @@ def test_workspace_search_retains_owner_project_and_role_boundaries(migrated_db)
         }
         assert admin.get(SEARCH, params={"q": "%%"}).json() == []
         assert admin.get(PROJECTS).json()["items"] == ["synthetic-alpha", "synthetic-beta"]
+        private_preview = admin.get(
+            OVERVIEW, params={"project": "synthetic-alpha", "synthetic": True}
+        )
+        assert private_preview.status_code == 200, private_preview.text
+        dashboard = private_preview.json()
+        assert dashboard["agents"] == 1
+        assert dashboard["usage"]["total_tokens"] is None
+        assert dashboard["series"] == []
+        assert dashboard["pending_count"] == 0
+        assert dashboard["reuse_rate"] is None
+        assert admin.get(OVERVIEW, params={"project": "synthetic-alpha"}).status_code == 422
+        assert viewer.get(OVERVIEW).json()["agents"] == 0
         assert [hit["title"] for hit in viewer.get(SEARCH, params={"q": "excel"}).json()] == [
             "synthetic_excel_private",
         ]
