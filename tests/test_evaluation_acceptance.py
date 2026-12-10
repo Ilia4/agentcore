@@ -101,6 +101,18 @@ def test_synthetic_holdout_verifies_quality_loss_and_incomplete_telemetry(migrat
         assert summary["approved"]["completed_runs"] == 0
         assert summary["synthetic"]["completed_runs"] == 48
         assert summary["synthetic"]["observed_token_saving"] is None
+        trend_response = client.get(
+            "/api/v1/workspace/trends",
+            params={"project": "synthetic-holdout", "synthetic": True},
+        )
+        assert trend_response.status_code == 200, trend_response.text
+        [trend] = trend_response.json()["evaluations"]
+        assert trend["provenance"] == "fake"
+        assert trend["evaluated_tasks"] == 24
+        assert trend["modes"]["B"]["correctness"] == result["modes"]["B"]["correctness"]
+        assert trend["modes"]["B"]["total_tokens"] == 1380
+        assert trend["modes"]["B"]["known_token_runs"] == 23
+        assert client.get("/api/v1/workspace/trends").json()["evaluations"] == []
         exported = client.get(url + "/export?format=json").text
         assert not {"prompt", "output", "assertion", "session_id"}.intersection(
             json.loads(exported)

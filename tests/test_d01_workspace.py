@@ -25,6 +25,7 @@ PROJECTS = "/api/v1/workspace/projects"
 OVERVIEW = "/api/v1/workspace/overview"
 SYSTEM = "/api/v1/workspace/system"
 JOBS = "/api/v1/workspace/job-index"
+TRENDS = "/api/v1/workspace/trends"
 
 
 def signin(client, name):
@@ -89,6 +90,15 @@ def test_workspace_search_retains_owner_project_and_role_boundaries(migrated_db)
         }
         assert admin.get(SEARCH, params={"q": "%%"}).json() == []
         assert admin.get(PROJECTS).json()["items"] == ["synthetic-alpha", "synthetic-beta"]
+        trend = admin.get(TRENDS, params={"project": "synthetic-alpha", "synthetic": True})
+        assert trend.status_code == 200, trend.text
+        assert trend.json() == {
+            "synthetic": True,
+            "counts": [],
+            "evaluations": [],
+            "evaluation_truncated": False,
+        }
+        assert admin.get(TRENDS, params={"project": "synthetic-alpha"}).status_code == 422
         private_preview = admin.get(
             OVERVIEW, params={"project": "synthetic-alpha", "synthetic": True}
         )

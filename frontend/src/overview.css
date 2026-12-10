@@ -119,6 +119,13 @@
 .overview-chart .output {
   color: var(--warn);
 }
+.overview-chart-values .cached,
+.overview-chart .cached {
+  color: var(--muted);
+}
+.overview-trend-bar {
+  fill: var(--accent);
+}
 .overview-stages {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

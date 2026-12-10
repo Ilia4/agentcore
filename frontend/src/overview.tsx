@@ -3,6 +3,7 @@ import { type FormEvent, type ReactNode, useCallback, useState } from "react";
 import type { Economics } from "./analytics-api";
 import { request } from "./api";
 import { useText } from "./locale";
+import { OverviewTrends } from "./overview-trends";
 import { ServiceBadge, type ServiceState } from "./system-information";
 import {
   Badge,
@@ -22,6 +23,7 @@ type Usage = {
   input_tokens: number | null;
   output_tokens: number | null;
   total_tokens: number | null;
+  cached_input_tokens?: number | null;
 };
 type Overview = {
   synthetic: boolean;
@@ -117,6 +119,7 @@ const seriesStyle = [
   ["total_tokens", "Всего", "total"],
   ["input_tokens", "Вход", "input"],
   ["output_tokens", "Выход", "output"],
+  ["cached_input_tokens", "Кэш", "cached"],
 ] as const;
 
 function makeRange(days: number): Range {
@@ -155,11 +158,13 @@ function TokenChart({ result }: { result: Overview }) {
     "series" | "agent_series" | "job_series"
   >("series");
   const [point, setPoint] = useState("");
+  const [hidden, setHidden] = useState<string[]>([]);
+  const visible = seriesStyle.filter(([field]) => !hidden.includes(field));
   const data = result[cohort];
   const selected = data.find((row) => row.key === point) ?? data.at(-1);
   const max = Math.max(
     1,
-    ...data.flatMap((row) => seriesStyle.map(([field]) => row[field] ?? 0)),
+    ...data.flatMap((row) => visible.map(([field]) => row[field] ?? 0)),
   );
   const x = (index: number) =>
     48 + (data.length < 2 ? 270 : (540 * index) / (data.length - 1));
@@ -182,8 +187,24 @@ function TokenChart({ result }: { result: Overview }) {
             <option value="job_series">Внутренние AI Jobs</option>
           </select>
         </label>
+        {seriesStyle.map(([field, title]) => (
+          <label key={field}>
+            <input
+              type="checkbox"
+              checked={!hidden.includes(field)}
+              onChange={() =>
+                setHidden((values) =>
+                  values.includes(field)
+                    ? values.filter((value) => value !== field)
+                    : [...values, field],
+                )
+              }
+            />
+            {title}
+          </label>
+        ))}
       </div>
-      {data.some((row) => seriesStyle.some(([field]) => row[field] !== null)) &&
+      {data.some((row) => visible.some(([field]) => row[field] != null)) &&
       selected ? (
         <>
           <svg
@@ -206,11 +227,11 @@ function TokenChart({ result }: { result: Overview }) {
                 </text>
               </g>
             ))}
-            {seriesStyle.map(([field, , style]) => {
+            {visible.map(([field, title, style]) => {
               const path: string[] = [];
               let connected = false;
               for (const [index, row] of data.entries()) {
-                if (row[field] === null) connected = false;
+                if (row[field] == null) connected = false;
                 else {
                   path.push(
                     `${connected ? "L" : "M"}${x(index)} ${y(row[field])}`,
@@ -223,13 +244,17 @@ function TokenChart({ result }: { result: Overview }) {
                   <path d={path.join(" ")} fill="none" strokeWidth="2" />
                   {data.map(
                     (row, index) =>
-                      row[field] !== null && (
+                      row[field] != null && (
                         <circle
                           key={row.key}
                           cx={x(index)}
                           cy={y(row[field])}
                           r={selected.key === row.key ? "4" : "2.2"}
-                        />
+                        >
+                          <title>
+                            {stamp(row.key)} · {title} {display(row[field])}
+                          </title>
+                        </circle>
                       ),
                   )}
                 </g>
@@ -250,12 +275,13 @@ function TokenChart({ result }: { result: Overview }) {
                 ))}
               </select>
             </label>
-            {seriesStyle.map(([field, title, style]) => (
+            {visible.map(([field, title, style]) => (
               <span className={style} key={field}>
                 {title} <strong>{display(selected[field])}</strong>
               </span>
             ))}
           </div>
+          <small>Пропуск означает отсутствие известного значения.</small>
         </>
       ) : (
         <EmptyState>За этот период расход токенов не измерен.</EmptyState>
@@ -503,6 +529,11 @@ export function OverviewPage({
               href={link("#approvals")}
             />
           </div>
+          <OverviewTrends
+            key={params.toString()}
+            scope={params.toString()}
+            project={project}
+          />
           <div className="overview-grid">
             <Card className="overview-token">
               <header>

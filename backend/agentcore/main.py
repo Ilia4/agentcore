@@ -34,6 +34,7 @@ from agentcore.testing.routes import router as testing_router
 from agentcore.testing.routes import sandbox_router
 from agentcore.workspace.overview import router as overview_router
 from agentcore.workspace.routes import router as workspace_router
+from agentcore.workspace.trends import router as trends_router
 
 
 def create_app(
@@ -86,6 +87,7 @@ def create_app(
     app.include_router(experiment_router)
     app.include_router(workspace_router)
     app.include_router(overview_router)
+    app.include_router(trends_router)
     app.include_router(pipeline_router)
     app.include_router(testing_router)
     app.include_router(sandbox_router)
