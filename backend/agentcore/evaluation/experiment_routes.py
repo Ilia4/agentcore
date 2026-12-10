@@ -1,11 +1,16 @@
+import csv
 from datetime import UTC, datetime, timedelta
+from io import StringIO
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse, Response
 from pydantic import JsonValue
 from sqlalchemy import select
 
+from agentcore.analytics.routes import csv_value
 from agentcore.api.errors import ApiError
 from agentcore.db.dependencies import DbSession
 from agentcore.evaluation.contracts import ProjectSlug
@@ -19,6 +24,7 @@ from agentcore.evaluation.experiments import (
     owned_experiment,
     prepare,
 )
+from agentcore.evaluation.metrics import evaluation_metrics
 from agentcore.evaluation.models import (
     EvaluationExperiment,
     EvaluationPairRecord,
@@ -154,6 +160,74 @@ def new_experiment(
 @router.get("/experiments/{identity}")
 def get_experiment(identity: UUID, actor: Authenticated, db: DbSession) -> EvaluationExperimentView:
     return experiment_view(owned_experiment(db, actor.user.id, identity))
+
+
+@router.get("/experiments/{identity}/metrics")
+def metrics(identity: UUID, actor: Authenticated, db: DbSession) -> dict:
+    return evaluation_metrics(db, owned_experiment(db, actor.user.id, identity))
+
+
+@router.get("/experiments/{identity}/export")
+def export_evaluation(
+    identity: UUID,
+    actor: Authenticated,
+    db: DbSession,
+    format: Annotated[str, Query(pattern="^(json|csv)$")] = "json",
+) -> Response:
+    row = owned_experiment(db, actor.user.id, identity)
+    report = evaluation_metrics(db, row)
+    headers = {
+        "Content-Disposition": f'attachment; filename="evaluation-{row.id}.{format}"',
+        "Cache-Control": "no-store",
+    }
+    if format == "json":
+        return JSONResponse(jsonable_encoder(report), headers=headers)
+    buffer = StringIO(newline="")
+    writer = csv.writer(buffer)
+    writer.writerow(
+        [
+            "experiment",
+            "provenance",
+            "configuration_sha",
+            "task",
+            "pair",
+            "category",
+            "repetition",
+            "status_a",
+            "status_b",
+            "tokens_a",
+            "tokens_b",
+            "token_delta_a_minus_b",
+            "wall_ms_a",
+            "wall_ms_b",
+            "known_token_pairs",
+            "planned_pairs",
+        ]
+    )
+    for pair in report["pairs"]:
+        a, b = pair["A"], pair["B"]
+        writer.writerow(
+            csv_value(value)
+            for value in (
+                str(row.id),
+                report["provenance"],
+                row.fingerprint,
+                pair["task_id"],
+                pair["id"],
+                pair["category"],
+                pair["repetition"],
+                a["status"],
+                b["status"],
+                a["total_tokens"],
+                b["total_tokens"],
+                pair["difference"]["total_tokens"],
+                a["wall_ms"],
+                b["wall_ms"],
+                report["token_differences"]["known"],
+                report["pairs_total"],
+            )
+        )
+    return Response(buffer.getvalue(), media_type="text/csv", headers=headers)
 
 
 @router.post("/experiments/{identity}/start")

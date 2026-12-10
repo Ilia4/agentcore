@@ -83,6 +83,15 @@ def test_evaluation_queue_binds_results_to_independent_runs(migrated_db):
         assert runs["B"]["usage"]["total_tokens"] == 54
         assert runs["A"]["usage"]["session_id"] != runs["B"]["usage"]["session_id"]
         assert all(run["status"] == "correct" and run["output"] is None for run in runs.values())
+        report = client.get(target + "/metrics").json()
+        assert report["pairs_total"] == report["both_correct"] == report["independent_tasks"] == 1
+        assert report["correct_pair_token_delta"] == 36
+        assert report["pairs"][0]["difference"]["wall_ms"] == 20
+        assert report["modes"]["A"]["input_tokens"]["total"] is None
+        assert report["token_difference_ci95_by_task"] is None
+        csv_export = client.get(target + "/export?format=csv")
+        assert csv_export.status_code == 200 and "90,54,36,70,50" in csv_export.text
+        assert "output" not in csv_export.text
         run_path = API + "/runs/" + runs["A"]["id"]
         assert client.get(run_path).json()["output"] == expected
         review = {
