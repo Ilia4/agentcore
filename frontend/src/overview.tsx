@@ -87,7 +87,7 @@ const stages = [
   ["review", "Ревью"],
   ["testing", "Тесты"],
   ["approval", "Согласование"],
-  ["published", "Опубликовано"],
+  ["published", "Публикация"],
 ] as const;
 const seriesStyle = [
   ["total_tokens", "Всего", "total"],

@@ -392,7 +392,7 @@ export function WorkspaceShell({
             </Select>
           )}
           {themeButton}
-          <details className="workspace-details">
+          <details className="workspace-details workspace-notifications">
             <summary title="Уведомления" aria-label="Уведомления">
               <Bell size={18} aria-hidden="true" />
             </summary>
