@@ -414,9 +414,15 @@ function AgentDetails({
   );
 }
 
-export function ConnectAgentPage({ profile }: { profile: Profile }) {
+export function ConnectAgentPage({
+  profile,
+  selection = "",
+}: {
+  profile: Profile;
+  selection?: string;
+}) {
   const { state, setState, reload } = useRemote(connectOverview);
-  const [open, setOpen] = useState("");
+  const [open, setOpen] = useState(selection);
   return (
     <main className="content connect-page">
       <header className="page-heading">

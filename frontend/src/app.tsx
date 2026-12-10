@@ -30,7 +30,7 @@ import { PlaygroundPage } from "./playground";
 import { ScriptsPage } from "./scripts";
 import { SkillsPage } from "./skills";
 import { SandboxPage, TestingPage } from "./testing";
-import { Button, Input } from "./ui";
+import { Badge, Button, Input } from "./ui";
 import { useRemote } from "./use-remote";
 import { ownerSettings, UsersAccess } from "./users-access";
 import { shortcuts, WorkspaceShell } from "./workspace-shell";
@@ -227,36 +227,63 @@ function AdminAgents({ identity }: { identity?: string }) {
       {state.kind === "ready" && state.value.items.length > 0 && (
         <>
           <div className="agents-list">
-            {state.value.items.map((agent) => (
-              <article className="agent-row" key={agent.id}>
-                <div>
-                  <strong>{agent.name}</strong>
-                  <span>
-                    {agent.runtime} ·{" "}
-                    {agent.project_slug ?? "Проект неизвестен"}
-                  </span>
-                </div>
-                <div>
-                  <span>{agentStatuses[agent.status]}</span>
-                  <span>
-                    Активность: {formatActivity(agent.last_activity_at)}
-                  </span>
-                  <span>
-                    Heartbeat: {formatActivity(agent.last_heartbeat_at)}
-                  </span>
-                  <a
-                    href={analyticsLink("Agents", {
-                      agent_id: agent.id,
-                      synthetic: String(
-                        agent.project_slug?.startsWith("synthetic-") ?? false,
-                      ),
-                    })}
-                  >
-                    Usage агента
-                  </a>
-                </div>
-              </article>
-            ))}
+            {state.value.items.map((agent) => {
+              const age =
+                Date.now() - new Date(agent.last_heartbeat_at ?? "").getTime();
+              const known = Number.isFinite(age) && age >= 0;
+              const online = known && age < 5 * 60_000;
+              const health =
+                agent.status !== "active"
+                  ? agentStatuses[agent.status]
+                  : known
+                    ? online
+                      ? "Online"
+                      : "Offline"
+                    : "Статус неизвестен";
+              return (
+                <article className="agent-row" key={agent.id}>
+                  <div>
+                    <strong>{agent.name}</strong>
+                    <span>
+                      {agent.runtime}
+                      {agent.runtime_version ? ` ${agent.runtime_version}` : ""}{" "}
+                      · {agent.project_slug ?? "Проект неизвестен"}
+                    </span>
+                    <span>Модель {agent.model_name ?? "не указана"}</span>
+                  </div>
+                  <div>
+                    <Badge
+                      tone={
+                        agent.status === "active" && online
+                          ? "positive"
+                          : "neutral"
+                      }
+                    >
+                      {health}
+                    </Badge>
+                    <span>
+                      Активность: {formatActivity(agent.last_activity_at)}
+                    </span>
+                    <span>
+                      Heartbeat: {formatActivity(agent.last_heartbeat_at)}
+                    </span>
+                    <a
+                      href={analyticsLink("Agents", {
+                        agent_id: agent.id,
+                        synthetic: String(
+                          agent.project_slug?.startsWith("synthetic-") ?? false,
+                        ),
+                      })}
+                    >
+                      Usage агента
+                    </a>
+                    <a href={`#connect-agent?agent=${agent.id}`}>
+                      Настройки подключения
+                    </a>
+                  </div>
+                </article>
+              );
+            })}
           </div>
           {state.value.total > state.value.items.length && (
             <p className="checked-at">
@@ -450,7 +477,11 @@ export function App() {
       {section === "#status" ? (
         <OverviewPage key={project} project={project} admin={admin} />
       ) : section === "#connect-agent" && identity.value.role === "admin" ? (
-        <ConnectAgentPage profile={identity.value} />
+        <ConnectAgentPage
+          key={hash}
+          profile={identity.value}
+          selection={query.get("agent") ?? undefined}
+        />
       ) : section === "#ai-agents" && identity.value.role === "admin" ? (
         <AiAgentsPage />
       ) : section === "#skills" ? (

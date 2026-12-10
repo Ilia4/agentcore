@@ -14,6 +14,8 @@ export type AgentSummary = {
   id: string;
   name: string;
   runtime: string;
+  runtime_version?: string | null;
+  model_name?: string | null;
   project_slug: string | null;
   status: "active" | "disabled" | "revoked";
   last_activity_at: string | null;

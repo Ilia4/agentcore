@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useCallback, useState } from "react";
 import { request } from "./api";
 import "./scripts.css";
+import { Badge, Button, Table } from "./ui";
 import { useRemote } from "./use-remote";
 
 const API = "/api/v1/scripts";
@@ -17,6 +18,7 @@ type Summary = {
   source: string;
   created_at: string;
   run_count: number;
+  review_status?: string;
 };
 type Detail = Summary & {
   code: string;
@@ -447,26 +449,55 @@ export function ScriptsPage({ selection }: { selection?: string } = {}) {
             className={selected ? "scripts-grid" : "scripts-grid is-catalog"}
           >
             <div>
-              <ul className="scripts-results">
-                {state.value.items.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      className="script-item"
-                      type="button"
-                      aria-pressed={selected === item.id}
-                      onClick={() => setSelected(item.id)}
-                    >
-                      <strong>{item.name}</strong>
-                      <span>
-                        {item.project_slug} · {item.agent_name}
-                      </span>
-                      <span>
-                        {sourceNames[item.source]} · Запуски {item.run_count}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              {state.value.items.length > 0 && (
+                <Table>
+                  <thead>
+                    <tr>
+                      <th>Скрипт</th>
+                      <th>Проект и агент</th>
+                      <th>Источник</th>
+                      <th>Проверка</th>
+                      <th>Запуски</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.value.items.map((item) => (
+                      <tr key={item.id}>
+                        <th scope="row">
+                          <Button
+                            variant="quiet"
+                            type="button"
+                            aria-pressed={selected === item.id}
+                            onClick={() => setSelected(item.id)}
+                          >
+                            <strong>{item.name}</strong>
+                          </Button>
+                        </th>
+                        <td>
+                          {item.project_slug} · {item.agent_name}
+                        </td>
+                        <td>{sourceNames[item.source] ?? item.source}</td>
+                        <td>
+                          <Badge
+                            tone={
+                              item.review_status === "passed"
+                                ? "positive"
+                                : "neutral"
+                            }
+                          >
+                            {item.review_status === "passed"
+                              ? "Пройдена"
+                              : item.review_status === "pending"
+                                ? "Ожидает"
+                                : "—"}
+                          </Badge>
+                        </td>
+                        <td>{item.run_count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              )}
               <Paging
                 page={page}
                 size={PAGE}
