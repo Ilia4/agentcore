@@ -5,7 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 from pydantic_core import to_jsonable_python
-from sqlalchemy import case, func, select
+from sqlalchemy import case, func, select, tuple_
 from sqlalchemy.orm import Session
 
 from agentcore.ai.bridge_provider import HEARTBEAT_TTL
@@ -13,9 +13,10 @@ from agentcore.ai.models import AgentBridge
 from agentcore.analytics.aggregation import (
     Bucket,
     UsageFilter,
+    counter_values,
+    metric_columns,
     period_rows,
-    summary_for,
-    time_series,
+    time_bucket,
 )
 from agentcore.analytics.economics import economics
 from agentcore.analytics.report_money import TariffTimeline, report_money
@@ -264,9 +265,24 @@ def overview(
     bucket: Bucket = (
         "hour" if scope.date_to - scope.date_from <= timedelta(days=1, minutes=1) else "day"
     )
-    agents = select(rows).where(rows.c.grain != "ai_job").subquery()
-    jobs = select(rows).where(rows.c.grain == "ai_job").subquery()
-    usage = summary_for(db, rows)
+    key = time_bucket(db, rows, scope, bucket)
+    cohort = case((rows.c.grain == "ai_job", "job_series"), else_="agent_series")
+    timeline = (
+        select(key.label("key"), cohort.label("cohort"), *metric_columns(rows))
+        .select_from(rows)
+        .group_by(func.grouping_sets(tuple_(), tuple_(key), tuple_(key, cohort)))
+        .order_by(key)
+    )
+    series: dict[str, list[dict]] = {"series": [], "agent_series": [], "job_series": []}
+    usage: dict = {}
+    for row in db.execute(timeline).mappings():
+        point = counter_values(row)
+        group = point.pop("cohort")
+        if point["key"] is None:
+            point.pop("key")
+            usage = point
+        else:
+            series[group or "series"].append(point)
     money, truncated = report_money(db, TariffTimeline(db, owner, scope), rows)
     usage["money"] = money.get(None, {"known": 0, "by_currency": {}})
     usage["money_truncated"] = truncated
@@ -300,9 +316,9 @@ def overview(
     return Dashboard(
         synthetic=scope.synthetic,
         usage=to_jsonable_python(usage),
-        series=time_series(db, rows, scope, bucket),
-        agent_series=time_series(db, agents, scope, bucket),
-        job_series=time_series(db, jobs, scope, bucket),
+        series=series["series"],
+        agent_series=series["agent_series"],
+        job_series=series["job_series"],
         agents=active,
         registered_agents=registered,
         online_agents=online,

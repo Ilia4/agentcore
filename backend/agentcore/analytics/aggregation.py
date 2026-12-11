@@ -258,7 +258,7 @@ def grouped(db: Session, rows, key, *, limit: int = 100) -> list[dict]:
     return [counter_values(row) for row in db.execute(query).mappings()]
 
 
-def time_series(db: Session, rows, scope: UsageFilter, bucket: Bucket) -> list[dict]:
+def time_bucket(db: Session, rows, scope: UsageFilter, bucket: Bucket):
     zone = db.scalar(
         select(literal(True)).where(
             func.pg_timezone_names().table_valued("name").c.name == scope.timezone
@@ -268,5 +268,9 @@ def time_series(db: Session, rows, scope: UsageFilter, bucket: Bucket) -> list[d
         raise ApiError(422, "unknown_timezone", "Use a PostgreSQL IANA timezone name.")
     if bucket == "hour" and scope.date_to - scope.date_from > timedelta(days=14):
         raise ApiError(422, "hourly_period_limit", "Hourly reports are limited to 14 days.")
-    key = func.date_trunc(bucket, rows.c.occurred_at, scope.timezone)
+    return func.date_trunc(bucket, rows.c.occurred_at, scope.timezone)
+
+
+def time_series(db: Session, rows, scope: UsageFilter, bucket: Bucket) -> list[dict]:
+    key = time_bucket(db, rows, scope, bucket)
     return grouped(db, rows, key, limit=350 if bucket == "hour" else 100)

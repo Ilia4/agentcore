@@ -90,7 +90,7 @@ function Plot({
       >
         <line x1="20" y1="102" x2="592" y2="102" className="chart-grid" />
         {points.map(({ day, value }, index) => {
-          if (value === null) return null;
+          if (value === null || Number(value) === 0) return null;
           const height = (Number(value) / max) * 92;
           const step = 572 / points.length;
           return (

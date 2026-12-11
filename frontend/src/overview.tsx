@@ -162,7 +162,7 @@ function MetricLink({
   );
 }
 
-function TokenChart({ result }: { result: Overview }) {
+function TokenChart({ result, range }: { result: Overview; range: Range }) {
   const t = useText();
   const [cohort, setCohort] = useState<
     "series" | "agent_series" | "job_series"
@@ -176,8 +176,14 @@ function TokenChart({ result }: { result: Overview }) {
     1,
     ...data.flatMap((row) => visible.map(([field]) => row[field] ?? 0)),
   );
-  const x = (index: number) =>
-    48 + (data.length < 2 ? 270 : (540 * index) / (data.length - 1));
+  const hour = 3_600_000;
+  const duration = Date.parse(range.to) - Date.parse(range.from);
+  const bucket = duration <= 24 * hour + 60_000 ? hour : 24 * hour;
+  const first = Math.floor(Date.parse(range.from) / bucket) * bucket;
+  const last = Math.floor((Date.parse(range.to) - 1) / bucket) * bucket;
+  const x = (key: string) =>
+    48 +
+    (last > first ? (540 * (Date.parse(key) - first)) / (last - first) : 270);
   const y = (value: number) => 154 - (value / max) * 132;
   return (
     <>
@@ -248,25 +254,26 @@ function TokenChart({ result }: { result: Overview }) {
             ))}
             {visible.map(([field, title, style]) => {
               const path: string[] = [];
-              let connected = false;
-              for (const [index, row] of data.entries()) {
-                if (row[field] == null) connected = false;
+              let previous: number | undefined;
+              for (const row of data) {
+                if (row[field] == null) previous = undefined;
                 else {
+                  const at = Date.parse(row.key);
                   path.push(
-                    `${connected ? "L" : "M"}${x(index)} ${y(row[field])}`,
+                    `${previous !== undefined && at - previous === bucket ? "L" : "M"}${x(row.key)} ${y(row[field])}`,
                   );
-                  connected = true;
+                  previous = at;
                 }
               }
               return (
                 <g key={field} className={`chart-series ${style}`}>
                   <path d={path.join(" ")} fill="none" strokeWidth="2" />
                   {data.map(
-                    (row, index) =>
+                    (row) =>
                       row[field] != null && (
                         <circle
                           key={row.key}
-                          cx={x(index)}
+                          cx={x(row.key)}
                           cy={y(row[field])}
                           r={selected.key === row.key ? "4" : "2.2"}
                         >
@@ -604,24 +611,13 @@ export function OverviewPage({
               href={link("#approvals")}
             />
           </div>
-          <Suspense
-            fallback={
-              <Skeleton label={t(["Загрузка динамики", "Loading trends"])} />
-            }
-          >
-            <OverviewTrends
-              key={params.toString()}
-              scope={params.toString()}
-              project={project}
-            />
-          </Suspense>
           <div className="overview-grid">
             <Card className="overview-token">
               <header>
                 <h2>{t(["Расход токенов", "Token consumption"])}</h2>
                 <a href={analytics}>{t(["Аналитика", "Analytics"])}</a>
               </header>
-              <TokenChart result={data} />
+              <TokenChart result={data} range={range} />
             </Card>
             <Card>
               <header>
@@ -750,7 +746,7 @@ export function OverviewPage({
                 </EmptyState>
               )}
             </Card>
-            <Card>
+            <Card className="overview-activity">
               <header>
                 <h2>{t(["Последняя активность", "Recent activity"])}</h2>
                 <a href={link("#jobs")}>{t(["Задания", "Jobs"])}</a>
@@ -922,6 +918,17 @@ export function OverviewPage({
               </dl>
             </Card>
           </div>
+          <Suspense
+            fallback={
+              <Skeleton label={t(["Загрузка динамики", "Loading trends"])} />
+            }
+          >
+            <OverviewTrends
+              key={params.toString()}
+              scope={params.toString()}
+              project={project}
+            />
+          </Suspense>
         </>
       )}
     </main>

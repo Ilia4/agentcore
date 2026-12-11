@@ -9,16 +9,23 @@ afterEach(() => {
 
 it("renders observed counts and routes activity within its project", async () => {
   const project = "synthetic-overview";
+  const day = 86_400_000;
+  const first = Math.floor(Date.now() / day) * day;
   const fetcher = vi.fn(async () =>
     Response.json({
       synthetic: true,
       usage: {
         total_tokens: null,
         known_total_tokens: 0,
-        observations: 0,
+        observations: 2,
         money: { known: 0, by_currency: {} },
       },
-      series: [],
+      series: [4, 1].map((days) => ({
+        key: new Date(first - days * day).toISOString(),
+        input_tokens: 10,
+        output_tokens: null,
+        total_tokens: null,
+      })),
       agent_series: [],
       job_series: [],
       registered_agents: 4,
@@ -71,6 +78,10 @@ it("renders observed counts and routes activity within its project", async () =>
       .getByRole("link", { name: "experiment.finished" })
       .getAttribute("href"),
   ).toBe(`#evaluation?experiment=synthetic-experiment&project=${project}`);
+  const chart = screen.getByRole("img", { name: "График расхода токенов" });
+  const path = chart.querySelector(".input path")?.getAttribute("d");
+  expect(path?.match(/M/g)).toHaveLength(2);
+  expect(path).not.toContain("L");
   expect(fetcher).toHaveBeenCalledWith(
     expect.stringContaining(`project=${project}&synthetic=true`),
     expect.anything(),
