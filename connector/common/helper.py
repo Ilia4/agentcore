@@ -35,6 +35,19 @@ OPERATIONS = {
     "get_agent_info",
     "submit_script",
 }
+SEARCH_FIELDS = (
+    "id",
+    "tool_id",
+    "name",
+    "version",
+    "description",
+    "package_digest",
+    "limitations",
+    "contraindications",
+    "null_policy",
+    "required_permissions",
+    "score",
+)
 
 
 @dataclass(frozen=True)
@@ -231,6 +244,14 @@ class Helper:
         if operation in {"search_tools", "execute_tool"} and BLOCKED.search(json.dumps(data)):
             raise ConnectorError("sensitive_input")
         try:
+            if operation == "search_tools":
+                result = self.client.search_tools(**{"top_k": 3, **data})
+                return {
+                    **result,
+                    "items": [
+                        {name: hit[name] for name in SEARCH_FIELDS} for hit in result["items"]
+                    ],
+                }
             return cast(JsonObject, getattr(self.client, operation)(**data))
         except (TypeError, ValueError, AttributeError):
             raise ConnectorError("invalid_request") from None

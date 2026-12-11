@@ -6,6 +6,7 @@ import os
 import re
 import stat
 import subprocess
+import sys
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
@@ -24,7 +25,7 @@ OPERATION = "operation.lock"
 def locked(state: Path, name: str):
     path = state / name
     with path.open("a+b") as lock:
-        if os.name == "nt":
+        if sys.platform == "win32":
             import msvcrt
 
             lock.seek(0)
@@ -170,7 +171,7 @@ def _serve(state: Path) -> None:
 
     with locked(state, RUN):
         config = Configuration.load(state / "config.json")
-        if config.socket_path is not None:
+        if sys.platform != "win32" and config.socket_path is not None:
             path = config.socket_path
             if path.parent.stat().st_mode & 0o007:
                 raise ConnectorError("helper_directory_permissions")

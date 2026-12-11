@@ -140,7 +140,7 @@ def private_state(path: Path) -> Path:
     info = state.lstat()
     if state.is_symlink() or not stat.S_ISDIR(info.st_mode):
         raise ConnectorError("installation_state_permissions")
-    if os.name == "posix" and (info.st_uid != os.getuid() or info.st_mode & 0o077):
+    if sys.platform != "win32" and (info.st_uid != os.getuid() or info.st_mode & 0o077):
         raise ConnectorError("installation_state_permissions")
     return state
 

@@ -152,6 +152,7 @@ def test_synthetic_driver_scenarios_a_through_f(compute, tmp_path, monkeypatch):
 
         # A: exact search, SHA, execute and poll the real worker outcome.
         [hit] = checked("search_tools", query="aggregate_table", top_k=1)["items"]
+        assert {"input_schema", "output_schema", "example"}.isdisjoint(hit)
         tool = checked("get_tool_version", tool_id=hit["id"], version=hit["version"])
         assert tool["digest"] == hit["package_digest"]
         task = uuid4()
