@@ -23,10 +23,13 @@ HERMES_VERSION = re.compile(r"(?m)^Hermes Agent v?(\d+\.\d+\.\d+)(?:[+ .\r\n]|$)
 
 def _arguments() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["install"])
-    parser.add_argument("--archive", required=True, type=Path)
-    parser.add_argument("--sha256", required=True)
-    parser.add_argument("--origin", required=True)
+    parser.add_argument(
+        "command",
+        choices=["install", "enroll", "status", "diagnose", "start", "stop", "update", "uninstall"],
+    )
+    parser.add_argument("--archive", type=Path)
+    parser.add_argument("--sha256")
+    parser.add_argument("--origin")
     parser.add_argument("--profile-dir", type=Path)
     parser.add_argument("--hermes", type=Path, help="Trusted Hermes executable")
     parser.add_argument("--hermes-python", type=Path)
@@ -38,6 +41,7 @@ def _arguments() -> argparse.ArgumentParser:
     parser.add_argument("--ca-file", type=Path)
     parser.add_argument("--ca-sha256")
     parser.add_argument("--enroll", action="store_true")
+    parser.add_argument("--start", dest="start_helper", action="store_true")
     parser.add_argument("--name", default="Hermes")
     parser.add_argument("--collection", choices=["disabled", "manual"], default="disabled")
     parser.add_argument("--telemetry", action="store_true")
@@ -151,25 +155,33 @@ def _connection(options: argparse.Namespace) -> dict:
     return {"socket_path": str(options.socket)}
 
 
-def _skill(profile: Path, files: dict[str, bytes], link: dict, receipt: dict) -> None:
+def _read_managed_skill(target: Path) -> dict:
+    if target.is_symlink() or not target.is_dir() or not (target / MARKER).is_file():
+        raise ConnectorError("existing_unmanaged_skill")
+    if any((target / name).is_symlink() for name in (MARKER, "connection.json", *SKILL_FILES)):
+        raise ConnectorError("unsafe_skill_directory")
+    receipt = json.loads((target / MARKER).read_bytes())
+    if receipt.get("skill_sha256") != {
+        name: sha256((target / name).read_bytes()).hexdigest() for name in SKILL_FILES
+    }:
+        raise ConnectorError("installed_skill_modified")
+    return receipt
+
+
+def _skill(profile: Path, files: dict[str, bytes], link: dict, receipt: dict, update: bool) -> None:
     skills = profile / "skills"
     if skills.is_symlink():
         raise ConnectorError("unsafe_skill_directory")
     skills.mkdir(exist_ok=True)
     target = skills / "agentcore"
-    if target.exists() or target.is_symlink():
-        if target.is_symlink() or not target.is_dir() or not (target / MARKER).is_file():
-            raise ConnectorError("existing_unmanaged_skill")
-        for field in (MARKER, "connection.json", *SKILL_FILES):
-            if (target / field).is_symlink():
-                raise ConnectorError("unsafe_skill_directory")
-        _document(target / MARKER, receipt)
+    existing = target.exists() or target.is_symlink()
+    if existing:
+        previous = _read_managed_skill(target)
         _document(target / "connection.json", link)
-        if any(
-            (target / name).read_bytes() != files[(SKILL / name).as_posix()] for name in SKILL_FILES
-        ):
-            raise ConnectorError("installed_skill_modified")
-        return
+        if previous == receipt:
+            return
+        if not update:
+            raise ConnectorError("connector_update_required")
 
     with TemporaryDirectory(dir=skills) as temp:
         prepared = Path(temp) / "skill"
@@ -178,7 +190,18 @@ def _skill(profile: Path, files: dict[str, bytes], link: dict, receipt: dict) ->
             atomic_write(prepared / name, files[(SKILL / name).as_posix()])
         _document(prepared / "connection.json", link)
         _document(prepared / MARKER, receipt)
-        prepared.rename(target)
+        if not existing:
+            prepared.rename(target)
+            return
+        if set(item.name for item in target.iterdir()) != {MARKER, "connection.json", *SKILL_FILES}:
+            raise ConnectorError("unexpected_skill_files")
+        previous_path = Path(temp) / "previous"
+        target.rename(previous_path)
+        try:
+            prepared.rename(target)
+        except OSError:
+            previous_path.rename(target)
+            raise
 
 
 def python_in(location: Path) -> Path:
@@ -230,12 +253,20 @@ def _install_release(state: Path, receipt: dict, files: dict[str, bytes]) -> Pat
             check=True,
         )
     except (OSError, subprocess.SubprocessError) as error:
-        shutil.rmtree(release)
+        if release.resolve().is_relative_to(state.resolve()):
+            shutil.rmtree(release)
         raise ConnectorError("python_venv_or_dependencies_unavailable") from error
     return release
 
 
 def enroll(state: Path, release: Path, runtime_version: str, name: str) -> str:
+    from .lifecycle import locked
+
+    with locked(state, "enrollment.lock"):
+        return _enroll(state, release, runtime_version, name)
+
+
+def _enroll(state: Path, release: Path, runtime_version: str, name: str) -> str:
     existing = (state / "agent.credential").exists()
     if not existing and not sys.stdin.isatty():
         raise ConnectorError("invitation_requires_private_terminal")
@@ -266,8 +297,12 @@ def enroll(state: Path, release: Path, runtime_version: str, name: str) -> str:
 
 
 def install(options: argparse.Namespace) -> dict:
+    from . import lifecycle
+
     if not (3, 12) <= sys.version_info[:2] < (3, 15) or sys.platform not in {"linux", "win32"}:
         raise ConnectorError("unsupported_python_or_os")
+    if options.archive is None or options.sha256 is None or options.origin is None:
+        raise ConnectorError("archive_digest_and_origin_required")
     files = verify_archive(options.archive, options.sha256)
     manifest = json.loads(files["manifest.json"])
     if manifest["kind"] != "connector":
@@ -279,7 +314,7 @@ def install(options: argparse.Namespace) -> dict:
     component = options.component or ("both" if options.synthetic_port is not None else "client")
     if component == "both" and options.synthetic_port is None:
         raise ConnectorError("separate_helper_identity_required")
-    if component == "client" and options.enroll:
+    if component == "client" and (options.enroll or options.start_helper):
         raise ConnectorError("enroll_from_trusted_helper")
     link = _connection(options)
     ca = _trusted_ca(options.ca_file, options.ca_sha256)
@@ -296,6 +331,9 @@ def install(options: argparse.Namespace) -> dict:
         "package_sha256": options.sha256,
         "runtime_version": match[1],
         "profile": str(profile),
+        "skill_sha256": {
+            name: sha256(files[(SKILL / name).as_posix()]).hexdigest() for name in SKILL_FILES
+        },
     }
     response = {
         **receipt,
@@ -309,6 +347,8 @@ def install(options: argparse.Namespace) -> dict:
         if options.state_dir is None:
             raise ConnectorError("helper_state_path_required")
         state = private_state(options.state_dir)
+        if options.command == "update" and lifecycle.is_running(state):
+            raise ConnectorError("stop_helper_before_update")
         config = {
             "origin": options.origin,
             **link,
@@ -327,12 +367,18 @@ def install(options: argparse.Namespace) -> dict:
         for name in ("staging", "approvals"):
             (state / name).mkdir(mode=0o700, exist_ok=True)
         release = _install_release(state, receipt, files)
-        _document(state / MARKER, receipt)
+        if options.command == "update" and (state / MARKER).is_file():
+            lifecycle.installation(state)
+            atomic_write(state / MARKER, (json.dumps(receipt) + "\n").encode())
+        else:
+            _document(state / MARKER, receipt)
         if options.enroll:
             response["agent_id"] = enroll(state, release, match[1], options.name)
+        if options.start_helper:
+            response.update(lifecycle.start(state, release))
 
     if component in {"client", "both"}:
-        _skill(profile, files, link, receipt)
+        _skill(profile, files, link, receipt, options.command == "update")
         try:
             found = hermes(
                 options, profile, "skills", "list", "--source", "local", "--enabled-only"
@@ -341,15 +387,60 @@ def install(options: argparse.Namespace) -> dict:
             response["skill_probe_error"] = error.code
         else:
             response["skill_discovered"] = bool(
-                re.search(r"(?im)^\s*[│|]?\s*agentcore\s*(?:[│|]|$)", found)
+                re.search(r"(?im)^\s*[\u2502|]?\s*agentcore\s*(?:[\u2502|]|$)", found)
             )
     return response
+
+
+def manage(options: argparse.Namespace) -> dict:
+    from . import lifecycle
+
+    state = private_state(options.state_dir) if options.state_dir else None
+    if options.command == "uninstall":
+        if state and (state / MARKER).is_file():
+            lifecycle.stop(state)
+            installed, _ = lifecycle.installation(state)
+        else:
+            installed = {}
+        profile = _profile(
+            options.profile_dir or (Path(installed["profile"]) if installed else None)
+        )
+        target = profile / "skills" / "agentcore"
+        if target.exists() or target.is_symlink():
+            _read_managed_skill(target)
+            expected = {MARKER, "connection.json", *SKILL_FILES}
+            if {item.name for item in target.iterdir()} != expected:
+                raise ConnectorError("unexpected_skill_files")
+            for name in expected:
+                (target / name).unlink()
+            target.rmdir()
+        if state and (state / MARKER).is_file():
+            (state / MARKER).unlink()
+        return {"removed": True, "operator_state_retained": state is not None}
+    if state is None:
+        raise ConnectorError("helper_state_path_required")
+    record, release = lifecycle.installation(state)
+    if options.command == "enroll":
+        return {"agent_id": enroll(state, release, record["runtime_version"], options.name)}
+    if options.command == "diagnose":
+        result = lifecycle.diagnose(state, release)
+        return {**result, "version": record["version"], "profile": record["profile"]}
+    if options.command == "start":
+        return lifecycle.start(state, release)
+    if options.command == "stop":
+        return lifecycle.stop(state)
+    return {
+        **record,
+        "running": lifecycle.is_running(state),
+        "credential_present": (state / "agent.credential").is_file(),
+    }
 
 
 def main() -> None:
     options = _arguments().parse_args()
     try:
-        print(json.dumps(install(options)))
+        result = install(options) if options.command in {"install", "update"} else manage(options)
+        print(json.dumps(result))
     except (
         ConnectorError,
         OSError,

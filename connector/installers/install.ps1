@@ -16,7 +16,13 @@ if (!$interpreter) {
 }
 Push-Location -LiteralPath $packageRoot
 try {
-    & $interpreter.Source -m connector.install install @args
+    $action = 'install'
+    $rest = $args
+    if ($args.Count -gt 0 -and $args[0] -in @('install','enroll','status','diagnose','start','stop','update','uninstall')) {
+        $action = $args[0]
+        $rest = @($args | Select-Object -Skip 1)
+    }
+    & $interpreter.Source -m connector.install $action @rest
     $result = $LASTEXITCODE
 } finally {
     Pop-Location

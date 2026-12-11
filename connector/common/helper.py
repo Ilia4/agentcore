@@ -7,6 +7,7 @@ import os
 import socketserver
 import stat
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -296,25 +297,39 @@ def _handler(helper: Helper) -> type[socketserver.StreamRequestHandler]:
     return Handler
 
 
-def serve(helper: Helper) -> None:
+def serve(
+    helper: Helper,
+    stop: Callable[[], bool] | None = None,
+    ready: Callable[[], None] = lambda: None,
+) -> None:
     identity = helper.identity(helper.client)
     helper.start_buffer(identity["id"])
     done = Event()
     monitor = Thread(target=helper.background, args=(done,), daemon=True)
     monitor.start()
     try:
-        _serve(helper)
+        _serve(helper, stop, ready)
     finally:
         done.set()
         monitor.join(5)
 
 
-def _serve(helper: Helper) -> None:
+def _serve(helper: Helper, stop: Callable[[], bool] | None, ready: Callable[[], None]) -> None:
     config = helper.config
     handler = _handler(helper)
+
+    def run(server: socketserver.BaseServer) -> None:
+        ready()
+        if stop is None:
+            server.serve_forever()
+        else:
+            server.timeout = 0.25
+            while not stop():
+                server.handle_request()
+
     if config.pilot_port is not None:
         with socketserver.TCPServer(("127.0.0.1", config.pilot_port), handler) as server:
-            server.serve_forever()
+            run(server)
         return
     path = config.socket_path
     unix_server = getattr(socketserver, "UnixStreamServer", None)
@@ -326,7 +341,7 @@ def _serve(helper: Helper) -> None:
     with unix_server(str(path), handler) as server:
         try:
             path.chmod(0o660)
-            server.serve_forever()
+            run(server)
         finally:
             path.unlink(missing_ok=True)
 
