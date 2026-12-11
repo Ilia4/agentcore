@@ -7,6 +7,7 @@ import {
   type PipelineReview,
 } from "./pipeline-api";
 import { PythonCode } from "./scripts";
+import { CodeDiff } from "./ui";
 import { useRemote } from "./use-remote";
 
 function FileText({ path, value }: { path: string; value: string }) {
@@ -223,26 +224,7 @@ export function PackagePanel({
                 <>
                   <h3>Изменения main.py</h3>
                   {state.value.diff.length ? (
-                    <pre className="script-code pipeline-diff">
-                      <code>
-                        {state.value.diff.map((line, index) => (
-                          <span
-                            className={
-                              line.startsWith("+")
-                                ? "line-add"
-                                : line.startsWith("-")
-                                  ? "line-remove"
-                                  : undefined
-                            }
-                            // biome-ignore lint/suspicious/noArrayIndexKey: line position is part of an immutable diff
-                            key={`${index}-${line}`}
-                          >
-                            {line}
-                            {"\n"}
-                          </span>
-                        ))}
-                      </code>
-                    </pre>
+                    <CodeDiff lines={state.value.diff} />
                   ) : (
                     <p>Изменений в main.py нет.</p>
                   )}

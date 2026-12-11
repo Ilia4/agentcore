@@ -14,7 +14,7 @@ import {
   Table,
   Toast,
 } from "./ui";
-import { useRemote } from "./use-remote";
+import { monitorInterval, useRemote } from "./use-remote";
 
 type Agent = {
   id: string;
@@ -521,6 +521,12 @@ export function AgentCatalog({
       signal: AbortSignal,
     ): Promise<Detail | { items: Agent[]; total: number }> => {
       const query = new URLSearchParams(scopeQuery);
+      const observedAt = Date.now();
+      query.set(
+        "date_from",
+        new Date(observedAt - days * 86_400_000).toISOString(),
+      );
+      query.set("date_to", new Date(observedAt).toISOString());
       if (identity && event) query.set("event_id", event);
       if (!identity) {
         query.set("offset", String(page * pageSize));
@@ -532,9 +538,9 @@ export function AgentCatalog({
         await request(`/api/v1/workspace/agents${path}?${query}`, { signal })
       ).json();
     },
-    [scopeQuery, filter, identity, page, event],
+    [scopeQuery, filter, identity, page, event, days],
   );
-  const { state, reload } = useRemote(load);
+  const { state, reload } = useRemote(load, monitorInterval);
   const data = state.kind === "ready" ? state.value : undefined;
   const listing = data && "items" in data ? data : undefined;
   const details = data && "agent" in data ? data : undefined;
@@ -618,7 +624,25 @@ export function AgentCatalog({
       )}
       {state.kind === "error" && (
         <Toast error>
-          {t(["Не удалось получить список агентов.", "Could not load agents."])}
+          {state.status === 403
+            ? t(["Раздел недоступен.", "Access denied."])
+            : state.status === 404
+              ? t([
+                  "Агент отсутствует в этом проекте.",
+                  "Agent unavailable in this project.",
+                ])
+              : t([
+                  "Не удалось получить список агентов.",
+                  "Could not load agents.",
+                ])}
+        </Toast>
+      )}
+      {state.kind === "ready" && state.refreshFailed && (
+        <Toast>
+          {t([
+            "Показано последнее наблюдение. Обновление недоступно.",
+            "Showing the last observation. Refresh unavailable.",
+          ])}
         </Toast>
       )}
       {details && (

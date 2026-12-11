@@ -1,4 +1,5 @@
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import { type ComponentPropsWithRef, type ReactNode, useState } from "react";
+import { useText } from "./locale";
 
 type Props = { children: ReactNode };
 
@@ -69,6 +70,64 @@ export function Table({ children }: Props) {
   );
 }
 
+export function CopyId({ value }: { value: string }) {
+  const t = useText();
+  const [copied, setCopied] = useState<boolean>();
+  return (
+    <span className="ui-copy-id">
+      <code title={value}>
+        {value.length > 12 ? `${value.slice(0, 8)}…` : value}
+      </code>
+      <Button
+        variant="quiet"
+        aria-label={t(["Копировать идентификатор", "Copy identifier"])}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(value);
+            setCopied(true);
+          } catch {
+            setCopied(false);
+          }
+        }}
+      >
+        {t(["Копировать", "Copy"])}
+      </Button>
+      {copied !== undefined && (
+        <span role={copied ? "status" : "alert"}>
+          {copied
+            ? t(["Скопировано", "Copied"])
+            : t(["Копирование недоступно", "Could not copy"])}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function CodeDiff({ lines }: { lines: string[] }) {
+  return (
+    <pre className="script-code pipeline-diff">
+      <code>
+        {lines.map((line, position) => (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: line position is part of diff identity
+            key={`${position}:${line}`}
+            className={
+              line.startsWith("+")
+                ? "line-add"
+                : line.startsWith("-")
+                  ? "line-remove"
+                  : undefined
+            }
+          >
+            {line}
+            {"\n"}
+          </span>
+        ))}
+      </code>
+    </pre>
+  );
+}
+
 export function EmptyState({ children }: Props) {
   return <p className="ui-empty">{children}</p>;
 }
@@ -106,16 +165,15 @@ export function Pagination({
   pages: number;
   changed: (next: number) => void;
 }) {
+  const t = useText();
   return (
-    <nav aria-label="Страницы" className="ui-pagination">
+    <nav aria-label={t(["Страницы", "Pages"])} className="ui-pagination">
       <Button disabled={page === 0} onClick={() => changed(page - 1)}>
-        Назад
+        {t(["Назад", "Previous"])}
       </Button>
-      <span>
-        {page + 1} из {pages}
-      </span>
+      <span>{t([`${page + 1} из ${pages}`, `${page + 1} of ${pages}`])}</span>
       <Button disabled={page + 1 >= pages} onClick={() => changed(page + 1)}>
-        Далее
+        {t(["Далее", "Next"])}
       </Button>
     </nav>
   );

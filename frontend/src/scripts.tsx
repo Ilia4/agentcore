@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, useCallback, useState } from "react";
-import { request } from "./api";
+import { ApiError, csrfToken, request } from "./api";
 import "./scripts.css";
 import { Badge, Button, Table } from "./ui";
 import { useRemote } from "./use-remote";
@@ -214,13 +214,42 @@ function RunHistory({ id }: { id: string }) {
   );
 }
 
-function ScriptCard({ id }: { id: string }) {
+function ScriptCard({ id, removed }: { id: string; removed?: () => void }) {
   const load = useCallback(
     async (signal: AbortSignal): Promise<Detail> =>
       (await request(`${API}/${id}`, { signal })).json(),
     [id],
   );
   const { state, reload } = useRemote(load);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+
+  async function erase() {
+    if (
+      deleting ||
+      !window.confirm(
+        "Удалить сохранённый код и историю его запусков из AgentCore?",
+      )
+    )
+      return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await request(`${API}/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+        headers: { "X-CSRF-Token": csrfToken() },
+      });
+      removed?.();
+    } catch (error) {
+      setDeleteError(
+        error instanceof ApiError && error.status === 409
+          ? "Скрипт связан с активными записями."
+          : "Удаление не выполнено.",
+      );
+    } finally {
+      setDeleting(false);
+    }
+  }
   if (state.kind === "loading")
     return (
       <p className="feedback" role="status">
@@ -244,7 +273,17 @@ function ScriptCard({ id }: { id: string }) {
         {script.source === "synthetic" && (
           <span className="script-chip">Синтетические данные</span>
         )}
+        {removed && (
+          <Button disabled={deleting} onClick={() => void erase()}>
+            Удалить скрипт
+          </Button>
+        )}
       </div>
+      {deleteError && (
+        <p className="feedback error" role="alert">
+          {deleteError}
+        </p>
+      )}
       <p>{script.description}</p>
       <dl className="script-meta">
         <div>
@@ -305,11 +344,13 @@ export function ScriptsPage({
   project,
   dateFrom,
   dateTo,
+  writable,
 }: {
   selection?: string;
   project?: string;
   dateFrom?: string;
   dateTo?: string;
+  writable?: boolean;
 } = {}) {
   const [filter, setFilter] = useState(() => {
     const params = new URLSearchParams();
@@ -530,7 +571,20 @@ export function ScriptsPage({
                 }}
               />
             </div>
-            {selected && <ScriptCard key={selected} id={selected} />}
+            {selected && (
+              <ScriptCard
+                key={selected}
+                id={selected}
+                removed={
+                  writable
+                    ? () => {
+                        setSelected(undefined);
+                        reload();
+                      }
+                    : undefined
+                }
+              />
+            )}
           </div>
         </>
       )}

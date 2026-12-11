@@ -10,7 +10,6 @@ import {
 } from "react";
 import { PasswordForm, RegistrationForm } from "./access";
 import { AiAgentsPage } from "./ai-agents";
-import { AnalyticsPage } from "./analytics";
 import { analyticsLink } from "./analytics-api";
 import {
   type Profile,
@@ -23,7 +22,6 @@ import {
 import { ApprovalsPage } from "./approvals";
 import { BuildPipelinePage } from "./build-pipeline";
 import { ConnectAgentPage } from "./connect-agent";
-import { JobsPage } from "./jobs";
 import { LocaleProvider, useLanguage, useText } from "./locale";
 import { OverviewPage } from "./overview";
 import { PatternsPage } from "./patterns";
@@ -42,11 +40,17 @@ type Theme = "light" | "dark";
 const EvaluationPage = lazy(async () => ({
   default: (await import("./evaluation")).EvaluationPage,
 }));
+const AnalyticsPage = lazy(async () => ({
+  default: (await import("./analytics")).AnalyticsPage,
+}));
 const AgentCatalog = lazy(async () => ({
   default: (await import("./agent-catalog")).AgentCatalog,
 }));
 const PlatformSettings = lazy(async () => ({
   default: (await import("./platform-settings")).PlatformSettings,
+}));
+const JobsPage = lazy(async () => ({
+  default: (await import("./jobs")).JobsPage,
 }));
 
 const roleLabels = {
@@ -294,25 +298,36 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
   const section = sections.has(route) ? route : "#status";
   const query = new URLSearchParams(rawQuery);
   const [theme, setTheme] = useState<Theme>(initialTheme);
-  const [selectedProject, setProject] = useState<string>();
-  const project = query.get("project") ?? selectedProject;
-  const routeScope = new URLSearchParams(query);
-  if (project) routeScope.set("project", project);
-  if (section === "#token-analytics" && project)
-    routeScope.set("synthetic", String(project.startsWith("synthetic-")));
-  const scopedKey = `${hash}:${project ?? ""}`;
-  function selectProject(value?: string) {
-    setProject(value);
-    if (hash.includes("?")) {
-      location.hash = section;
-      setHash(section);
-    }
-  }
   const {
     state: identity,
     setState: setIdentity,
     reload: reloadIdentity,
   } = useRemote(session);
+  const [scopeVersion, updateScope] = useState(0);
+  const projectKey =
+    identity.kind === "ready" && identity.value
+      ? `agentcore-project-${identity.value.id}`
+      : undefined;
+  const storedProject = projectKey
+    ? localStorage.getItem(projectKey)
+    : undefined;
+  const project = query.get("project") ?? storedProject ?? undefined;
+  const routeScope = new URLSearchParams(query);
+  if (project) routeScope.set("project", project);
+  if (section === "#token-analytics" && project)
+    routeScope.set("synthetic", String(project.startsWith("synthetic-")));
+  const scopedKey = `${hash}:${project ?? ""}:${scopeVersion}`;
+  function selectProject(value?: string) {
+    if (projectKey) {
+      if (value) localStorage.setItem(projectKey, value);
+      else localStorage.removeItem(projectKey);
+    }
+    updateScope((version) => version + 1);
+    if (hash.includes("?")) {
+      location.hash = section;
+      setHash(section);
+    }
+  }
   const [leaving, setLeaving] = useState(false);
   const [logoutError, setLogoutError] = useState(false);
   const [approvalsVersion, setApprovalsVersion] = useState(0);
@@ -356,7 +371,10 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
     try {
       await signOut();
       setIdentity({ kind: "ready", value: null });
-      selectProject(undefined);
+      if (hash.includes("?")) {
+        location.hash = section;
+        setHash(section);
+      }
     } catch {
       setLogoutError(true);
     } finally {
@@ -440,6 +458,7 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
           selection={query.get("script") ?? undefined}
           dateFrom={query.get("date_from") ?? undefined}
           dateTo={query.get("date_to") ?? undefined}
+          writable={identity.value.role !== "viewer"}
         />
       ) : section === "#agents" && admin ? (
         <Suspense
@@ -457,11 +476,19 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
           />
         </Suspense>
       ) : section === "#jobs" ? (
-        <JobsPage
-          key={scopedKey}
-          project={project}
-          identity={query.get("job") ?? undefined}
-        />
+        <Suspense
+          fallback={
+            <main className="content" aria-busy="true">
+              {t(["Загрузка заданий", "Loading jobs"])}
+            </main>
+          }
+        >
+          <JobsPage
+            key={scopedKey}
+            project={project}
+            identity={query.get("job") ?? undefined}
+          />
+        </Suspense>
       ) : section === "#settings" ? (
         <Suspense
           fallback={
@@ -505,11 +532,19 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
           admin={identity.value.role === "admin"}
         />
       ) : section === "#token-analytics" ? (
-        <AnalyticsPage
-          key={scopedKey}
-          query={routeScope.toString()}
-          actorRole={identity.value.role}
-        />
+        <Suspense
+          fallback={
+            <main className="content" aria-busy="true">
+              {t(["Загрузка аналитики", "Loading analytics"])}
+            </main>
+          }
+        >
+          <AnalyticsPage
+            key={scopedKey}
+            query={routeScope.toString()}
+            actorRole={identity.value.role}
+          />
+        </Suspense>
       ) : section === "#evaluation" ? (
         <Suspense
           fallback={

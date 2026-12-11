@@ -1,9 +1,15 @@
 import { Activity, Bot, Code2, Layers3, Shield, Workflow } from "lucide-react";
-import { type FormEvent, type ReactNode, useCallback, useState } from "react";
+import {
+  type FormEvent,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useState,
+} from "react";
 import type { Economics } from "./analytics-api";
 import { request } from "./api";
 import { useText } from "./locale";
-import { OverviewTrends } from "./overview-trends";
 import { ServiceBadge, type ServiceState } from "./system-information";
 import {
   Badge,
@@ -108,19 +114,22 @@ const stamp = (value: string) =>
     timeStyle: "short",
   });
 const stages = [
-  ["candidate", "Кандидаты"],
-  ["building", "Разработка"],
-  ["review", "Ревью"],
-  ["testing", "Тесты"],
-  ["approval", "Согласование"],
-  ["published", "Публикация"],
+  ["candidate", ["Кандидаты", "Candidates"]],
+  ["building", ["Разработка", "Building"]],
+  ["review", ["Ревью", "Review"]],
+  ["testing", ["Тесты", "Testing"]],
+  ["approval", ["Согласование", "Approval"]],
+  ["published", ["Публикация", "Published"]],
 ] as const;
 const seriesStyle = [
-  ["total_tokens", "Всего", "total"],
-  ["input_tokens", "Вход", "input"],
-  ["output_tokens", "Выход", "output"],
-  ["cached_input_tokens", "Кэш", "cached"],
+  ["total_tokens", ["Всего", "Total"], "total"],
+  ["input_tokens", ["Вход", "Input"], "input"],
+  ["output_tokens", ["Выход", "Output"], "output"],
+  ["cached_input_tokens", ["Кэш", "Cached"], "cached"],
 ] as const;
+const OverviewTrends = lazy(async () => ({
+  default: (await import("./overview-trends")).OverviewTrends,
+}));
 
 function makeRange(days: number): Range {
   const end = Date.now();
@@ -154,6 +163,7 @@ function MetricLink({
 }
 
 function TokenChart({ result }: { result: Overview }) {
+  const t = useText();
   const [cohort, setCohort] = useState<
     "series" | "agent_series" | "job_series"
   >("series");
@@ -173,18 +183,24 @@ function TokenChart({ result }: { result: Overview }) {
     <>
       <div className="overview-chart-controls">
         <label>
-          Источник
+          {t(["Источник", "Source"])}
           <select
-            aria-label="Источник"
+            aria-label={t(["Источник", "Source"])}
             value={cohort}
             onChange={(event) => {
               setCohort(event.target.value as typeof cohort);
               setPoint("");
             }}
           >
-            <option value="series">Все наблюдения</option>
-            <option value="agent_series">Внешние агенты</option>
-            <option value="job_series">Внутренние AI Jobs</option>
+            <option value="series">
+              {t(["Все наблюдения", "All observations"])}
+            </option>
+            <option value="agent_series">
+              {t(["Подключённые агенты", "Connected agents"])}
+            </option>
+            <option value="job_series">
+              {t(["Внутренние AI Jobs", "Internal AI jobs"])}
+            </option>
           </select>
         </label>
         {seriesStyle.map(([field, title]) => (
@@ -200,7 +216,7 @@ function TokenChart({ result }: { result: Overview }) {
                 )
               }
             />
-            {title}
+            {t(title)}
           </label>
         ))}
       </div>
@@ -211,7 +227,10 @@ function TokenChart({ result }: { result: Overview }) {
             className="overview-chart"
             viewBox="0 0 612 178"
             role="img"
-            aria-label="График расхода токенов"
+            aria-label={t([
+              "График расхода токенов",
+              "Token consumption chart",
+            ])}
           >
             {[0, 0.25, 0.5, 0.75, 1].map((fraction) => (
               <g key={fraction}>
@@ -252,7 +271,7 @@ function TokenChart({ result }: { result: Overview }) {
                           r={selected.key === row.key ? "4" : "2.2"}
                         >
                           <title>
-                            {stamp(row.key)} · {title} {display(row[field])}
+                            {stamp(row.key)} · {t(title)} {display(row[field])}
                           </title>
                         </circle>
                       ),
@@ -263,7 +282,7 @@ function TokenChart({ result }: { result: Overview }) {
           </svg>
           <div className="overview-chart-values">
             <label>
-              Интервал
+              {t(["Интервал", "Interval"])}
               <select
                 value={selected.key}
                 onChange={(event) => setPoint(event.target.value)}
@@ -277,14 +296,24 @@ function TokenChart({ result }: { result: Overview }) {
             </label>
             {visible.map(([field, title, style]) => (
               <span className={style} key={field}>
-                {title} <strong>{display(selected[field])}</strong>
+                {t(title)} <strong>{display(selected[field])}</strong>
               </span>
             ))}
           </div>
-          <small>Пропуск означает отсутствие известного значения.</small>
+          <small>
+            {t([
+              "Пропуск означает отсутствие известного значения.",
+              "A gap indicates a missing measurement.",
+            ])}
+          </small>
         </>
       ) : (
-        <EmptyState>За этот период расход токенов не измерен.</EmptyState>
+        <EmptyState>
+          {t([
+            "За этот период расход токенов не измерен.",
+            "Token usage was not measured in this period.",
+          ])}
+        </EmptyState>
       )}
     </>
   );
@@ -298,8 +327,9 @@ export function OverviewPage({
   admin: boolean;
 }) {
   const t = useText();
-  const [period, setPeriod] = useState("7");
-  const [range, setRange] = useState(() => makeRange(7));
+  const [period, setPeriod] = useState(savedPeriod);
+  const [range, setRange] = useState(() => makeRange(Number(period)));
+  const [synthetic, setSynthetic] = useState(false);
   const [dateError, setDateError] = useState(false);
   const [eventFilter, setEventFilter] = useState("");
   const load = useCallback(
@@ -310,13 +340,14 @@ export function OverviewPage({
       });
       if (project) {
         query.set("project", project);
-        if (project.startsWith("synthetic-")) query.set("synthetic", "true");
       }
+      if (project ? project.startsWith("synthetic-") : synthetic)
+        query.set("synthetic", "true");
       return (
         await request(`/api/v1/workspace/overview?${query}`, { signal })
       ).json();
     },
-    [project, range],
+    [project, range, synthetic],
   );
   const { state, reload } = useRemote(load);
   const data = state.kind === "ready" ? state.value : null;
@@ -415,47 +446,88 @@ export function OverviewPage({
     <main className="content overview">
       <PageHeader title={t(["Обзор", "Overview"])}>
         <div className="overview-heading-controls">
-          <Badge>Private Beta</Badge>
+          {!project && (
+            <label>
+              <input
+                type="checkbox"
+                checked={synthetic}
+                onChange={(event) => {
+                  setSynthetic(event.target.checked);
+                  setEventFilter("");
+                }}
+              />
+              {t(["Синтетический контур", "Synthetic cohort"])}
+            </label>
+          )}
           {data?.synthetic && (
-            <Badge tone="attention">Синтетические данные</Badge>
+            <Badge tone="attention">
+              {t(["Синтетические данные", "Synthetic data"])}
+            </Badge>
           )}
           <label>
-            Период
+            {t(["Период", "Period"])}
             <select
               value={period}
               onChange={(event) => {
                 setPeriod(event.target.value);
                 setDateError(false);
-                if (event.target.value !== "custom")
+                if (event.target.value !== "custom") {
+                  localStorage.setItem(
+                    "agentcore-overview-period",
+                    event.target.value,
+                  );
                   setRange(makeRange(Number(event.target.value)));
+                }
               }}
             >
-              <option value="1">24 часа</option>
-              <option value="7">7 дней</option>
-              <option value="30">30 дней</option>
-              <option value="90">90 дней</option>
-              <option value="custom">Свой период</option>
+              <option value="1">{t(["24 часа", "24 hours"])}</option>
+              <option value="7">{t(["7 дней", "7 days"])}</option>
+              <option value="30">{t(["30 дней", "30 days"])}</option>
+              <option value="90">{t(["90 дней", "90 days"])}</option>
+              <option value="custom">
+                {t(["Свой период", "Custom range"])}
+              </option>
             </select>
           </label>
+          <Button
+            onClick={() =>
+              period === "custom"
+                ? reload()
+                : setRange(makeRange(Number(period)))
+            }
+          >
+            {t(["Обновить", "Refresh"])}
+          </Button>
         </div>
       </PageHeader>
       {period === "custom" && (
         <form onSubmit={customDates} className="overview-custom-range">
           <label>
-            С <input name="from" type="date" required />
+            {t(["С", "From"])} <input name="from" type="date" required />
           </label>
           <label>
-            По <input name="to" type="date" required />
+            {t(["По", "To"])} <input name="to" type="date" required />
           </label>
-          <Button type="submit">Применить</Button>
-          {dateError && <Toast error>Выберите период от 1 до 93 дней.</Toast>}
+          <Button type="submit">{t(["Применить", "Apply"])}</Button>
+          {dateError && (
+            <Toast error>
+              {t([
+                "Выберите период от 1 до 93 дней.",
+                "Select a period of 1 to 93 days.",
+              ])}
+            </Toast>
+          )}
         </form>
       )}
-      {state.kind === "loading" && <Skeleton label="Загрузка обзора" />}
+      {state.kind === "loading" && (
+        <Skeleton label={t(["Загрузка обзора", "Loading overview"])} />
+      )}
       {state.kind === "error" && (
         <Card className="pattern-stack">
-          <Toast error>Не удалось загрузить Overview.</Toast>
-          <Button onClick={reload}>Повторить</Button>
+          <Toast error>
+            {t(["Не удалось загрузить обзор.", "Could not load the overview."])}
+          </Toast>
+          <Button onClick={reload}>{t(["Повторить", "Retry"])}</Button>
         </Card>
       )}
       {data && (
@@ -503,8 +575,11 @@ export function OverviewPage({
               }
               note={
                 data.usage.total_tokens === null
-                  ? "Не измерено"
-                  : `${display(data.usage.known_total_tokens)} из ${display(data.usage.observations)} наблюдений`
+                  ? t(["Не измерено", "Unmeasured"])
+                  : t([
+                      `${display(data.usage.known_total_tokens)} из ${display(data.usage.observations)} наблюдений`,
+                      `${display(data.usage.known_total_tokens)} of ${display(data.usage.observations)} observations`,
+                    ])
               }
               href={analytics}
             />
@@ -529,22 +604,28 @@ export function OverviewPage({
               href={link("#approvals")}
             />
           </div>
-          <OverviewTrends
-            key={params.toString()}
-            scope={params.toString()}
-            project={project}
-          />
+          <Suspense
+            fallback={
+              <Skeleton label={t(["Загрузка динамики", "Loading trends"])} />
+            }
+          >
+            <OverviewTrends
+              key={params.toString()}
+              scope={params.toString()}
+              project={project}
+            />
+          </Suspense>
           <div className="overview-grid">
             <Card className="overview-token">
               <header>
-                <h2>Token Consumption</h2>
-                <a href={analytics}>Аналитика</a>
+                <h2>{t(["Расход токенов", "Token consumption"])}</h2>
+                <a href={analytics}>{t(["Аналитика", "Analytics"])}</a>
               </header>
               <TokenChart result={data} />
             </Card>
             <Card>
               <header>
-                <h2>Build Pipeline</h2>
+                <h2>{t(["Конвейер разработки", "Build pipeline"])}</h2>
                 <a
                   href={link("#build-pipeline", {
                     since: range.from,
@@ -552,7 +633,7 @@ export function OverviewPage({
                     synthetic: String(data.synthetic),
                   })}
                 >
-                  {display(data.active_pipelines)} в работе
+                  {display(data.active_pipelines)} {t(["в работе", "active"])}
                 </a>
               </header>
               <ol className="overview-stages">
@@ -564,39 +645,43 @@ export function OverviewPage({
                       }
                     >
                       <strong>{display(data.stages[id])}</strong>
-                      {name}
+                      {t(name)}
                     </a>
                   </li>
                 ))}
               </ol>
               <div className="overview-stage-exceptions">
-                {[
-                  ["blocked", "Заблокировано"],
-                  ["failed", "Ошибки"],
-                  ["cancelled", "Отменено"],
-                  ["waiting", "Ожидают агента"],
-                  ["revision", "На доработке"],
-                ].map(([id, name]) => (
+                {(
+                  [
+                    ["blocked", ["Заблокировано", "Blocked"]],
+                    ["failed", ["Ошибки", "Failed"]],
+                    ["cancelled", ["Отменено", "Cancelled"]],
+                    ["waiting", ["Ожидают агента", "Waiting for agent"]],
+                    ["revision", ["На доработке", "Needs revision"]],
+                  ] as const
+                ).map(([id, name]) => (
                   <a key={id} href={stageLink(id)}>
-                    {name} <Badge>{display(data.stages[id])}</Badge>
+                    {t(name)} <Badge>{display(data.stages[id])}</Badge>
                   </a>
                 ))}
               </div>
             </Card>
             <Card>
               <header>
-                <h2>Top Skills</h2>
-                <a href={link("#skills")}>Все инструменты</a>
+                <h2>{t(["Популярные инструменты", "Top skills"])}</h2>
+                <a href={link("#skills")}>
+                  {t(["Все инструменты", "All skills"])}
+                </a>
               </header>
               {data.top_skills.length ? (
                 <Table>
                   <thead>
                     <tr>
-                      <th>Инструмент</th>
-                      <th>Категория</th>
-                      <th>Запуски</th>
-                      <th>Статус</th>
-                      <th>Версия</th>
+                      <th>{t(["Инструмент", "Tool"])}</th>
+                      <th>{t(["Категория", "Category"])}</th>
+                      <th>{t(["Запуски", "Executions"])}</th>
+                      <th>{t(["Статус", "Status"])}</th>
+                      <th>{t(["Версия", "Version"])}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -615,24 +700,32 @@ export function OverviewPage({
                 </Table>
               ) : (
                 <EmptyState>
-                  За этот период нет подтверждённых запусков.
+                  {t([
+                    "За этот период нет подтверждённых запусков.",
+                    "No confirmed executions in this period.",
+                  ])}
                 </EmptyState>
               )}
             </Card>
             <Card>
               <header>
-                <h2>Pending Approvals</h2>
-                <a href={link("#approvals")}>Все заявки</a>
+                <h2>{t(["Ожидают согласования", "Pending approvals"])}</h2>
+                <a href={link("#approvals")}>
+                  {t(["Все заявки", "All requests"])}
+                </a>
               </header>
               {data.approvals.length ? (
                 <ul className="overview-approvals">
                   {data.approvals.map((item) => (
                     <li key={item.id}>
                       <div>
-                        <strong>{item.name ?? "Предложение"}</strong>
+                        <strong>
+                          {item.name ?? t(["Предложение", "Proposal"])}
+                        </strong>
                         {item.purpose && <p>{item.purpose}</p>}
                         <small>
-                          {display(item.tasks)} задач · {stamp(item.updated_at)}
+                          {display(item.tasks)} {t(["задач", "tasks"])} ·{" "}
+                          {stamp(item.updated_at)}
                         </small>
                       </div>
                       <a
@@ -643,13 +736,18 @@ export function OverviewPage({
                           item.project,
                         )}
                       >
-                        Review
+                        {t(["Открыть", "Review"])}
                       </a>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <EmptyState>Нет предложений на рассмотрении.</EmptyState>
+                <EmptyState>
+                  {t([
+                    "Нет предложений на рассмотрении.",
+                    "No proposals awaiting review.",
+                  ])}
+                </EmptyState>
               )}
             </Card>
             <Card>
@@ -659,12 +757,12 @@ export function OverviewPage({
               </header>
               {activity.length > 0 && (
                 <label className="overview-event-filter">
-                  Тип события
+                  {t(["Тип события", "Event type"])}
                   <select
                     value={eventFilter}
                     onChange={(event) => setEventFilter(event.target.value)}
                   >
-                    <option value="">Все события</option>
+                    <option value="">{t(["Все события", "All events"])}</option>
                     {[...new Set(activity.map((item) => item.event_type))].map(
                       (type) => (
                         <option key={type}>{type}</option>
@@ -677,13 +775,13 @@ export function OverviewPage({
                 <Table>
                   <thead>
                     <tr>
-                      <th>Время</th>
-                      <th>Агент</th>
-                      <th>Событие</th>
-                      <th>Задача</th>
-                      <th>Токены</th>
-                      <th>мс</th>
-                      <th>Статус агента</th>
+                      <th>{t(["Время", "Time"])}</th>
+                      <th>{t(["Агент", "Agent"])}</th>
+                      <th>{t(["Событие", "Event"])}</th>
+                      <th>{t(["Задача", "Task"])}</th>
+                      <th>{t(["Токены", "Tokens"])}</th>
+                      <th>{t(["мс", "ms"])}</th>
+                      <th>{t(["Статус", "Status"])}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -709,7 +807,12 @@ export function OverviewPage({
                   </tbody>
                 </Table>
               ) : (
-                <EmptyState>Событий для этого фильтра нет.</EmptyState>
+                <EmptyState>
+                  {t([
+                    "Событий для этого фильтра нет.",
+                    "No activity for the selected filter.",
+                  ])}
+                </EmptyState>
               )}
             </Card>
             <Card>
@@ -727,25 +830,31 @@ export function OverviewPage({
               {economy?.comparable_pairs ? (
                 <dl className="overview-system">
                   <div>
-                    <dt>Пары A/B</dt>
+                    <dt>{t(["Пары A/B", "A/B pairs"])}</dt>
                     <dd>{display(economy.comparable_pairs)}</dd>
                   </div>
                   <div>
-                    <dt>Gross token saving</dt>
+                    <dt>
+                      {t(["Валовая экономия токенов", "Gross token savings"])}
+                    </dt>
                     <dd>{display(economy.gross_tokens)}</dd>
                   </div>
                   <div>
-                    <dt>Net token saving</dt>
+                    <dt>
+                      {t(["Чистая экономия токенов", "Net token savings"])}
+                    </dt>
                     <dd>{display(economy.net_tokens)}</dd>
                   </div>
                   <div>
-                    <dt>Точка окупаемости</dt>
+                    <dt>{t(["Точка окупаемости", "Break-even point"])}</dt>
                     <dd>{display(economy.break_even)}</dd>
                   </div>
                   {Object.entries(economy.gross_money_by_currency).map(
                     ([currency, amount]) => (
                       <div key={currency}>
-                        <dt>Экономия {currency}</dt>
+                        <dt>
+                          {t(["Экономия", "Savings"])} {currency}
+                        </dt>
                         <dd>{amount}</dd>
                       </div>
                     ),
@@ -772,20 +881,20 @@ export function OverviewPage({
             </Card>
             <Card>
               <header>
-                <h2>System Status</h2>
-                <a href="#system-status">Проверить</a>
+                <h2>{t(["Состояние системы", "System status"])}</h2>
+                <a href="#system-status">{t(["Проверить", "Check"])}</a>
               </header>
               <dl className="overview-system">
                 <div>
                   <dt>API</dt>
                   <dd>
-                    <Badge tone="positive">Доступен</Badge>
+                    <Badge tone="positive">{t(["Доступен", "Healthy"])}</Badge>
                   </dd>
                 </div>
                 <div>
-                  <dt>Database</dt>
+                  <dt>PostgreSQL</dt>
                   <dd>
-                    <Badge tone="positive">Доступна</Badge>
+                    <Badge tone="positive">{t(["Доступна", "Healthy"])}</Badge>
                   </dd>
                 </div>
                 {[
@@ -805,7 +914,7 @@ export function OverviewPage({
                   <dd>
                     <Badge tone="attention">
                       {data.execution_mode === "disabled"
-                        ? "Исполнение отключено"
+                        ? t(["Исполнение отключено", "Execution disabled"])
                         : data.execution_mode}
                     </Badge>
                   </dd>
@@ -817,4 +926,8 @@ export function OverviewPage({
       )}
     </main>
   );
+}
+function savedPeriod() {
+  const saved = localStorage.getItem("agentcore-overview-period") ?? "7";
+  return ["1", "7", "30", "90"].includes(saved) ? saved : "7";
 }

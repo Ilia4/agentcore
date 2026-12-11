@@ -372,6 +372,7 @@ export function WorkspaceShell({
   const [noticeOpen, setNoticeOpen] = useState(false);
   const navigationButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
   const closeMenu = useCallback(() => {
     setMobile(false);
     requestAnimationFrame(() => navigationButton.current?.focus());
@@ -425,6 +426,21 @@ export function WorkspaceShell({
     };
     const close = (event: KeyboardEvent) => {
       if (event.key === "Escape") closeMenu();
+      if (event.key !== "Tab") return;
+      const entries = [
+        ...(sidebar.current?.querySelectorAll<HTMLElement>(
+          "a[href], button:not([disabled])",
+        ) ?? []),
+      ].filter((entry) => entry.getClientRects().length > 0);
+      const first = entries[0];
+      const last = entries.at(-1);
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
     };
     desktop.addEventListener("change", resize);
     window.addEventListener("keydown", close);
@@ -446,6 +462,7 @@ export function WorkspaceShell({
         />
       )}
       <aside
+        ref={sidebar}
         className={`sidebar workspace-sidebar ${mobile ? "is-open" : ""}`}
         id="workspace-sidebar"
       >

@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Card,
+  CopyId,
   EmptyState,
   Input,
   PageHeader,
@@ -14,7 +15,7 @@ import {
   Table,
   Toast,
 } from "./ui";
-import { useRemote } from "./use-remote";
+import { monitorInterval, useRemote } from "./use-remote";
 
 type Job = {
   id: string;
@@ -86,7 +87,7 @@ function JobDetails({ record }: { record: Details }) {
         <div>
           <dt>Job ID</dt>
           <dd>
-            <code>{job.id}</code>
+            <CopyId value={job.id} />
           </dd>
         </div>
         <div>
@@ -184,7 +185,7 @@ export function JobsPage({
     },
     [project, identity, filters, page],
   );
-  const { state, reload } = useRemote(load);
+  const { state, reload } = useRemote(load, monitorInterval);
   const ready = state.kind === "ready" ? state.value : undefined;
   const list = ready && "items" in ready ? ready : undefined;
   function apply(event: FormEvent<HTMLFormElement>) {
@@ -283,7 +284,22 @@ export function JobsPage({
       )}
       {state.kind === "error" && (
         <Toast error>
-          {t(["Не удалось загрузить задания.", "Could not load jobs."])}
+          {state.status === 403
+            ? t(["Раздел недоступен.", "Access denied."])
+            : state.status === 404
+              ? t([
+                  "Задание отсутствует в этом проекте.",
+                  "Job unavailable in this project.",
+                ])
+              : t(["Не удалось загрузить задания.", "Could not load jobs."])}
+        </Toast>
+      )}
+      {state.kind === "ready" && state.refreshFailed && (
+        <Toast>
+          {t([
+            "Показано последнее наблюдение. Обновление недоступно.",
+            "Showing the last observation. Refresh unavailable.",
+          ])}
         </Toast>
       )}
       {ready && "job" in ready && <JobDetails record={ready} />}

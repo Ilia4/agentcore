@@ -23,6 +23,7 @@ import { showDate } from "./patterns-api";
 import { PythonCode } from "./scripts";
 import { loadTestRun, testingLink } from "./testing-api";
 import { ObservedUsage, RunFacts } from "./testing-detail";
+import { CodeDiff } from "./ui";
 import { useRemote } from "./use-remote";
 
 const pages = [
@@ -105,7 +106,7 @@ function PackageContents({
         <section className="pattern-stack">
           <p>Предыдущая версия {data.previous_version}</p>
           {data.diff.length ? (
-            <pre className="skill-pre">{data.diff.join("\n")}</pre>
+            <CodeDiff lines={data.diff} />
           ) : (
             <p>Изменений в доступном сравнении нет.</p>
           )}

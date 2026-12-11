@@ -1,7 +1,7 @@
 import { request } from "./api";
 import { useText } from "./locale";
-import { Badge, Button, Card, Skeleton, Toast } from "./ui";
-import { useRemote } from "./use-remote";
+import { Badge, Button, Card, CopyId, Skeleton, Toast } from "./ui";
+import { monitorInterval, useRemote } from "./use-remote";
 
 export type ServiceState = "healthy" | "stale" | "unknown" | "disabled";
 type Information = {
@@ -56,7 +56,7 @@ export function ServiceBadge({ state = "unknown" }: { state?: ServiceState }) {
 
 export function SystemInformation() {
   const t = useText();
-  const { state, reload } = useRemote(loadInformation);
+  const { state, reload } = useRemote(loadInformation, monitorInterval);
   const data = state.kind === "ready" ? state.value : undefined;
   return (
     <Card className="pattern-stack">
@@ -68,6 +68,14 @@ export function SystemInformation() {
       {state.kind === "error" && (
         <Toast error>Не удалось получить сведения о системе.</Toast>
       )}
+      {state.kind === "ready" && state.refreshFailed && (
+        <Toast>
+          {t([
+            "Показано последнее наблюдение. Обновление недоступно.",
+            "Showing the last observation. Refresh unavailable.",
+          ])}
+        </Toast>
+      )}
       {data && (
         <dl className="overview-system">
           <div>
@@ -76,11 +84,7 @@ export function SystemInformation() {
           </div>
           <div>
             <dt>Git commit</dt>
-            <dd>
-              <code className="system-commit">
-                {data.commit ?? "Неизвестен"}
-              </code>
-            </dd>
+            <dd>{data.commit ? <CopyId value={data.commit} /> : "—"}</dd>
           </div>
           <div>
             <dt>Развёртывание</dt>
