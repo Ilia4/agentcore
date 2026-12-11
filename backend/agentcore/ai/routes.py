@@ -43,6 +43,7 @@ from agentcore.ai.scopes import (
     BRIDGE_USAGE,
 )
 from agentcore.api.errors import ApiError
+from agentcore.config import BRIDGE_FILENAME
 from agentcore.db.dependencies import DbSession
 from agentcore.db.models import Agent, AuditLog
 from agentcore.gateway.keys import require_scope
@@ -109,7 +110,7 @@ def bridge_archive(actor: AdminRead, request: Request) -> Response:
         media_type="application/zip",
         headers={
             "Cache-Control": "no-store",
-            "Content-Disposition": 'attachment; filename="agentcore-bridge-0.1.0.zip"',
+            "Content-Disposition": f'attachment; filename="{BRIDGE_FILENAME}"',
         },
     )
 

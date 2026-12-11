@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
 from agentcore.api.errors import ApiError
+from agentcore.config import CONNECTOR_FILENAME
 from agentcore.db.dependencies import DbSession
 from agentcore.db.models import Agent, AuditLog
 from agentcore.gateway.events import (
@@ -200,7 +201,7 @@ def connector_package(admin: AdminRead, request: Request) -> Response:
         media_type="application/zip",
         headers={
             "Cache-Control": "no-store",
-            "Content-Disposition": 'attachment; filename="agentcore-connector-0.1.0.zip"',
+            "Content-Disposition": f'attachment; filename="{CONNECTOR_FILENAME}"',
             "X-Connector-SHA256": sha256(data).hexdigest(),
         },
     )

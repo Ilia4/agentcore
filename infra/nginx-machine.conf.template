@@ -1,18 +1,19 @@
 map $request_uri $agentcore_machine_path {
     default 0;
-    "~^/[a-zA-Z0-9/_.-]+([?].*)?$" 1;
+    "~^/(?:[a-zA-Z0-9/_.+-]|%2[Bb])+([?].*)?$" 1;
 }
 
 map "$request_method:$uri" $agentcore_machine_route {
     default 0;
+    "GET:/api/v1" 1;
     "POST:/api/v1/agents/enroll" 1;
     "GET:/api/v1/agents/me" 1;
     "POST:/api/v1/agents/heartbeat" 1;
     "POST:/api/v1/events" 1;
     "POST:/api/v1/scripts" 1;
     "POST:/api/v1/tools/search" 1;
-    "~^GET:/api/v1/tools/[a-z0-9_][a-z0-9_-]*/versions/[a-z0-9.+-]+$" 1;
-    "~^POST:/api/v1/tools/[a-z0-9_][a-z0-9_-]*/versions/[a-z0-9.+-]+/execute$" 1;
+    "~^GET:/api/v1/tools/[a-z0-9_][a-z0-9_-]*/versions/[a-zA-Z0-9.+-]+$" 1;
+    "~^POST:/api/v1/tools/[a-z0-9_][a-z0-9_-]*/versions/[a-zA-Z0-9.+-]+/execute$" 1;
     "~^GET:/api/v1/executions/[a-f0-9-]{36}$" 1;
     "~^POST:/api/v1/executions/[a-f0-9-]{36}/cancel$" 1;
     "POST:/api/v1/ai/bridges/register" 1;

@@ -1,7 +1,7 @@
 ---
 name: agentcore
 description: Find and run approved AgentCore table tools before writing a new computation script.
-version: 0.1.0
+version: 0.2.0
 platforms: [linux, windows]
 metadata:
   hermes:

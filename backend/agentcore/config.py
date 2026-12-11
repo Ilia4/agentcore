@@ -9,6 +9,9 @@ if TYPE_CHECKING:
     from agentcore.evaluation.adapters import EvaluationAdapter
     from agentcore.testing.sandbox import SandboxBackend
 
+CONNECTOR_FILENAME = "agentcore-connector-0.2.0.zip"
+BRIDGE_FILENAME = "agentcore-bridge-0.2.0.zip"
+
 
 class Settings(BaseSettings):
     # Only trusted application composition can install the Supervisor adapter.
@@ -42,11 +45,11 @@ class Settings(BaseSettings):
     execution_parallel: int = Field(default=2, ge=1, le=8)
     execution_agent_queue: int = Field(default=8, ge=1, le=100)
     execution_project_queue: int = Field(default=24, ge=1, le=200)
-    connector_archive: Path = Path("dist/agentcore-connector-0.1.0.zip")
+    connector_archive: Path = Path("dist") / CONNECTOR_FILENAME
     pattern_threshold: float = Field(default=0.80, ge=0.5, le=1)
     pattern_min_tasks: int = Field(default=3, ge=2, le=100)
     ai_synthetic_mode: bool = False
-    ai_bridge_archive: Path = Path("dist/agentcore-bridge-0.1.0.zip")
+    ai_bridge_archive: Path = Path("dist") / BRIDGE_FILENAME
 
     @property
     def sandbox_backend(self) -> "SandboxBackend | None":

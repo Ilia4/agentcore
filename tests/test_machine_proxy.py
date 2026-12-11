@@ -13,6 +13,7 @@ TEMPLATE = ROOT / "infra" / "nginx-machine.conf.template"
     ("route", "allowed"),
     [
         ("POST:/api/v1/events", True),
+        ("GET:/api/v1", True),
         ("GET:/api/v1/agents/me", True),
         ("GET:/api/v1/tools/aggregate_table/versions/1.0.0", True),
         ("POST:/api/v1/tools/aggregate_table/versions/1.0.0/execute", True),

@@ -69,7 +69,7 @@ it("localizes the invitation and download controls in English", async () => {
   ).toBeTruthy();
   expect(screen.getByLabelText("Project")).toBeTruthy();
   expect(
-    screen.getByRole("button", { name: "Download Connector 0.1.0" }),
+    screen.getByRole("button", { name: "Download Connector 0.2.0" }),
   ).toBeTruthy();
   expect(screen.getByText("No agents have been registered.")).toBeTruthy();
 });

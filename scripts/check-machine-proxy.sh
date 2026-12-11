@@ -50,6 +50,7 @@ request() {
 }
 
 test "$(request "$origin/api/v1/agents/me")" = 401
+test "$(request "$origin/api/v1")" = 200
 test "$(request "$origin/")" = 404
 test "$(request "$origin/api/v1/admin/agents")" = 404
 test "$(request "$origin/api/v1/auth/session")" = 404

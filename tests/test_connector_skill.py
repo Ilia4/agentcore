@@ -1,12 +1,14 @@
 from pathlib import Path
 
+from connector.common import VERSION
+
 SKILL = Path(__file__).resolve().parents[1] / "connector/hermes/agentcore/SKILL.md"
 
 
 def test_skill_declares_supported_workflow_and_safe_replay():
     frontmatter, instructions = SKILL.read_text(encoding="utf-8").split("---", 2)[1:]
     assert "name: agentcore" in frontmatter
-    assert "version: 0.1.0" in frontmatter
+    assert f"version: {VERSION}" in frontmatter
     assert "hermes:" in frontmatter
     for operation in (
         "search_tools",

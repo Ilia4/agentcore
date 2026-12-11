@@ -1,6 +1,7 @@
 """Build the versioned Connector archive from a fixed allowlist of public files."""
 
 import argparse
+import json
 from hashlib import sha256
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -9,8 +10,12 @@ from .common import VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 FILENAME = f"agentcore-connector-{VERSION}.zip"
-BRIDGE_FILENAME = "agentcore-bridge-0.1.0.zip"
+BRIDGE_FILENAME = f"agentcore-bridge-{VERSION}.zip"
+METADATA = ("manifest.json", "SHA256SUMS")
+RELEASE_DATE = "2026-12-11"
+HERMES_VERSIONS = ("0.21.5",)
 PACKAGE = (
+    "connector/CHANGELOG.md",
     "connector/README.md",
     "connector/requirements.lock",
     "connector/__init__.py",
@@ -20,6 +25,7 @@ PACKAGE = (
     "connector/common/contracts.py",
     "connector/common/event_buffer.py",
     "connector/common/http.py",
+    "connector/common/package.py",
     "connector/common/helper.py",
     "connector/common/staging.py",
     "connector/common/sanitizer.py",
@@ -45,12 +51,28 @@ BRIDGE_FILES = (
 
 def build(target: Path, *, bridge: bool = False) -> str:
     target.parent.mkdir(parents=True, exist_ok=True)
+    paths = PACKAGE + (BRIDGE_FILES if bridge else ())
+    files = {name: (ROOT / name).read_bytes() for name in paths}
+    sizes = {name: len(data) for name, data in files.items()}
+    manifest = {
+        "format": 1,
+        "version": VERSION,
+        "released_on": RELEASE_DATE,
+        "kind": "bridge" if bridge else "connector",
+        "api_versions": ["v1"],
+        "runtime": {"name": "hermes", "versions": list(HERMES_VERSIONS)},
+        "files": sizes,
+    }
+    files["manifest.json"] = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
+    files["SHA256SUMS"] = "".join(
+        f"{sha256(data).hexdigest()}  {name}\n" for name, data in sorted(files.items())
+    ).encode()
     with ZipFile(target, "w", compression=ZIP_DEFLATED) as archive:
-        for name in sorted(PACKAGE + (BRIDGE_FILES if bridge else ())):
+        for name, data in sorted(files.items()):
             info = ZipInfo(name)
             info.compress_type = ZIP_DEFLATED
             info.external_attr = 0o644 << 16
-            archive.writestr(info, (ROOT / name).read_bytes())
+            archive.writestr(info, data)
     return sha256(target.read_bytes()).hexdigest()
 
 

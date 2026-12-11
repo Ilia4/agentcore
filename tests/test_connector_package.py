@@ -4,12 +4,15 @@ from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
+from connector.common import VERSION
 from connector.common.helper import Configuration, Helper, read_credential, save_credential
 from connector.common.http import ConnectorError
-from connector.distribution import FILENAME, PACKAGE, build
+from connector.common.package import verify_archive
+from connector.distribution import BRIDGE_FILENAME, FILENAME, METADATA, PACKAGE, build
 from fastapi.testclient import TestClient
 from test_compute_api import compute as compute
 
+from agentcore.config import Settings
 from agentcore.main import create_app
 
 
@@ -18,10 +21,27 @@ def test_reproducible_package_excludes_state_and_credentials(tmp_path):
     first = build(archive)
     assert first == build(tmp_path / "second.zip")
     with ZipFile(archive) as package:
-        assert package.namelist() == sorted(PACKAGE)
+        assert package.namelist() == sorted(PACKAGE + METADATA)
         config = json.loads(package.read("connector/hermes/agentcore/config.example.json"))
         assert config["collection_mode"] == "disabled" and config["telemetry_enabled"] is False
         assert not any(name.endswith(".credential") for name in package.namelist())
+    verified = verify_archive(archive, first)
+    manifest = json.loads(verified["manifest.json"])
+    assert manifest["api_versions"] == ["v1"] and manifest["version"] == VERSION
+    assert manifest["kind"] == "connector" and manifest["runtime"]["versions"] == ["0.21.5"]
+    assert Settings().connector_archive.name == FILENAME
+    assert Settings().ai_bridge_archive.name == BRIDGE_FILENAME
+    with pytest.raises(ConnectorError, match="package_integrity_failed"):
+        verify_archive(archive, "0" * 64)
+
+
+def test_archive_rejects_noncanonical_entries_even_with_matching_outer_digest(tmp_path):
+    archive = tmp_path / "synthetic-archive.zip"
+    with ZipFile(archive, "w") as bundle:
+        bundle.writestr("connector/../other", "synthetic placeholder")
+    digest = sha256(archive.read_bytes()).hexdigest()
+    with pytest.raises(ConnectorError, match="invalid_package"):
+        verify_archive(archive, digest)
 
 
 def test_helper_refuses_privileged_operations_and_invalid_configuration(tmp_path):

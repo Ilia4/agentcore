@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 from zipfile import ZipFile
 
-from connector.distribution import BRIDGE_FILES, PACKAGE, build
+from connector.distribution import BRIDGE_FILES, METADATA, PACKAGE, build
 from connector.hermes.bridge.worker import declaration
 from sqlalchemy import select
 from test_approvals_acceptance import approve
@@ -195,5 +195,5 @@ def test_bridge_package_contains_only_the_two_explicit_allowlists(tmp_path):
     target = tmp_path / "synthetic-bridge.zip"
     build(target, bridge=True)
     with ZipFile(target) as archive:
-        assert set(archive.namelist()) == set(PACKAGE + BRIDGE_FILES)
+        assert set(archive.namelist()) == set(PACKAGE + BRIDGE_FILES + METADATA)
         assert archive.testzip() is None
