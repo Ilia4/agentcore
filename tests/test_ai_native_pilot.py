@@ -163,11 +163,17 @@ def pipeline_pilot(
             requests[1][3],
         }
         assert observed["tester_dispatched"] is True
-    assert [row["verdict"] for row in client.get(url + "/reviews").json()] == (
+    reviews = client.get(url + "/reviews").json()
+    assert [row["verdict"] for row in reviews] == (
         ["passed"] if text_cleanup else ["changes_required", "passed"]
     )
     return {
         "pipeline_id": run["id"],
+        "proposal_id": run["proposal_id"],
+        "build_request_id": run["build_request_id"],
+        "artifact_id": run["artifact_id"],
+        "evidence_digest": run["evidence_digest"],
+        "review_ids": [row["id"] for row in reviews],
         "synthetic_turns": len(sequence),
         "tokens": observed["observed_tokens"],
         "tester_tokens": next(

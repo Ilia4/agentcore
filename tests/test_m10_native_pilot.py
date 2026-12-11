@@ -45,8 +45,10 @@ def test_native_tester_proposes_synthetic_cases(catalog, tmp_path, text_cleanup)
                 "synthetic": True,
                 "tool": "text_cleanup" if text_cleanup else "median",
                 **outcome,
+                "suite_id": revision["id"],
                 "suite_digest": revision["digest"],
                 "package_digest": revision["package_digest"],
+                "test_run_id": report["id"],
                 "run_status": report["status"],
                 "run_started_at": report["started_at"],
             }

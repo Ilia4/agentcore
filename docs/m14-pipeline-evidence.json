@@ -1,0 +1,45 @@
+[
+  {
+    "synthetic": true,
+    "tool": "median",
+    "pipeline_id": "40640b0a-be7e-4fd3-a900-7b456b7541b2",
+    "proposal_id": "91b88f87-8660-4605-bd09-e03f1e6d1b32",
+    "build_request_id": "c0f04341-aaa7-4044-be21-ee6e72b7319e",
+    "artifact_id": "6cb3a2a4-0b0c-41bb-9601-192904e9df0c",
+    "evidence_digest": "589be8cfc62b6b9ba4014e511e47c261d52a9da4884ce1e85761bbde905e401f",
+    "review_ids": [
+      "f11b64b6-b3db-443b-8929-4fa0717b7c72",
+      "6e69a40a-8fd6-411a-a900-c5611b4dab1f"
+    ],
+    "synthetic_turns": 5,
+    "tokens": 75,
+    "tester_tokens": 15,
+    "suite_id": "ba058770-5688-4927-b2c1-7d2cf0b7b42b",
+    "suite_digest": "0e194dd189c5808f11a9d2894bee0466748da42a49f1d5082f51daf7cd2e011e",
+    "package_digest": "158059ee858910deed4891cb79b32ef2ef99a12699be3b96a031ec1b2a7a9dc2",
+    "test_run_id": "4351bdad-79a6-418e-ad33-bdaee946747c",
+    "run_status": "sandbox_unavailable",
+    "run_started_at": null
+  },
+  {
+    "synthetic": true,
+    "tool": "text_cleanup",
+    "pipeline_id": "1f387864-525e-40d4-b43d-c6159f0ca73e",
+    "proposal_id": "b8b593d8-2a91-419e-b009-c4b0a4221df8",
+    "build_request_id": "d5dfa456-6c96-41e3-8872-4ce2acb5ce3f",
+    "artifact_id": "a50d07c6-71ec-4638-9171-61483897800a",
+    "evidence_digest": "d405d2295b5e8551646064cf25f22075285128e09e067f3f9d48dd3cf539fbe1",
+    "review_ids": [
+      "535059b5-57de-4336-ac21-d3f6c7b6acf9"
+    ],
+    "synthetic_turns": 3,
+    "tokens": 45,
+    "tester_tokens": 15,
+    "suite_id": "b24030c6-7a40-45e3-b371-42704006512b",
+    "suite_digest": "586c635236f4fee8da41d86ab331ad9cc05d7c4c28c97674d71c05aa12d3795e",
+    "package_digest": "56007ea3999b7a07e76d1c71df4844377c4c6b6c22e5603971552105988bd067",
+    "test_run_id": "cc2516ff-df5a-489f-8648-887bbf4e3afb",
+    "run_status": "sandbox_unavailable",
+    "run_started_at": null
+  }
+]
