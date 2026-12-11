@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ConnectAgentPage } from "./connect-agent";
+import { LocaleProvider } from "./locale";
 
 const profile = {
   id: "synthetic-owner",
@@ -47,6 +48,30 @@ it("shows loading, empty and error and retries the overview", async () => {
   failing = false;
   fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
   await screen.findByText("Агенты пока не зарегистрированы.");
+});
+
+it("localizes the invitation and download controls in English", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      Response.json(
+        path.includes("/agent-owners") ? [profile] : { items: [], total: 0 },
+      ),
+    ),
+  );
+  render(
+    <LocaleProvider language="en">
+      <ConnectAgentPage profile={profile} />
+    </LocaleProvider>,
+  );
+  expect(
+    await screen.findByRole("heading", { name: "One-time invitation" }),
+  ).toBeTruthy();
+  expect(screen.getByLabelText("Project")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Download Connector 0.1.0" }),
+  ).toBeTruthy();
+  expect(screen.getByText("No agents have been registered.")).toBeTruthy();
 });
 
 it("creates invitation and rotates, revokes and disables with protected mutations", async () => {

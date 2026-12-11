@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { PasswordForm, RegistrationForm } from "./access";
+import { LocaleProvider } from "./locale";
 
 afterEach(() => {
   cleanup();
@@ -58,4 +59,27 @@ it("shows a neutral expired recovery error", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: "Обновить пароль" }));
   expect((await screen.findByRole("alert")).textContent).toContain("истёк");
+});
+
+it("shows the English invite-only form and validates matching passwords", async () => {
+  const fetcher = vi.fn(async () => Response.json({ mode: "invite_only" }));
+  vi.stubGlobal("fetch", fetcher);
+  render(
+    <LocaleProvider language="en">
+      <RegistrationForm back={() => {}} />
+    </LocaleProvider>,
+  );
+  expect(await screen.findByLabelText("Invitation code")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Password", { exact: true }), {
+    target: { value: "different synthetic password" },
+  });
+  const form = screen
+    .getByRole("button", { name: "Submit request" })
+    .closest("form");
+  if (!form) throw new Error("Missing registration form");
+  fireEvent.submit(form);
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Passwords must match.",
+  );
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });

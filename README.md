@@ -8,7 +8,7 @@ AgentCore is a platform for collecting and reusing verified tools across indepen
 |---|---|
 | `backend/agentcore` | Python modular monolith, organized by domain. |
 | `frontend` | Web UI and its independent dependency lock. |
-| `connector` | Future AgentCore Connector skill and client, specified in M06. |
+| `connector` | Versioned Hermes Connector, helper and Agent Bridge. |
 | `tests` | Backend tests and locally supplied synthetic fixtures. |
 | `infra` | Local infrastructure and migration support. |
 | `docs` | Specification, decisions, operational guidance and progress. |
@@ -57,7 +57,7 @@ catalog, the synthetic import and retention. See the [M03 API snapshot](docs/ope
 
 The [M04 registry guide](docs/m04-registry.md) covers tool manifests, bilingual
 search and the three reviewed synthetic fixtures. See [OpenAPI M04](docs/openapi-m04.json)
-for the current API.
+for the M04 API snapshot.
 
 ```text
 uv run uvicorn agentcore.main:create_app --factory --host 127.0.0.1 --no-access-log
@@ -143,6 +143,13 @@ npm run dev
 Open the loopback address printed by Vite. Its default API target is `http://127.0.0.1:8000`. Set `AGENTCORE_DEV_API` for the Vite process if you choose another local API port. The interface reads service status directly from the API and uses the same-origin proxy for its session cookie.
 
 Run `npm run check`, `npm run test`, and `npm run build` from `frontend/` to validate changes.
+
+## Pilot documentation
+
+- [Быстрый старт, сотруднику и администратору](docs/m14-quick-start.md)
+- [Components, PostgreSQL, permissions and OpenAPI](docs/m14-architecture.md)
+- [Release readiness and migrations](docs/m14-infrastructure.md)
+- [Backup, restore, incidents and TLS checks](docs/m14-operations.md)
 
 ## Verification
 

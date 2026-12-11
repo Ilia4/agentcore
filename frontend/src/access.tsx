@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { ApiError, csrfToken, request } from "./api";
+import { useText } from "./locale";
 import { useRemote } from "./use-remote";
 
 type RegistrationMode = "closed" | "approval_required" | "invite_only";
@@ -9,20 +10,37 @@ async function options(signal: AbortSignal): Promise<RegistrationMode> {
   return (await response.json()).mode;
 }
 
-function message(error: unknown): string {
+function message(error: unknown, t: ReturnType<typeof useText>): string {
   if (error instanceof ApiError) {
     if (error.status === 429)
-      return "Слишком много попыток. Повторите через минуту.";
-    if (error.code === "registration_closed") return "Регистрация закрыта.";
+      return t([
+        "Слишком много попыток. Повторите через минуту.",
+        "Too many attempts. Try again in a minute.",
+      ]);
+    if (error.code === "registration_closed")
+      return t(["Регистрация закрыта.", "Registration is closed."]);
     if (error.code === "invalid_invite")
-      return "Приглашение недействительно или истекло.";
+      return t([
+        "Приглашение недействительно или истекло.",
+        "The invitation is invalid or has expired.",
+      ]);
     if (error.code === "invalid_reset")
-      return "Код восстановления недействителен или истёк.";
+      return t([
+        "Код восстановления недействителен или истёк.",
+        "The recovery code is invalid or has expired.",
+      ]);
     if (error.code === "invalid_credentials")
-      return "Проверьте текущий пароль.";
-    if (error.status === 422) return "Проверьте значения полей формы.";
+      return t(["Проверьте текущий пароль.", "Check your current password."]);
+    if (error.status === 422)
+      return t([
+        "Проверьте значения полей формы.",
+        "Check the values in the form.",
+      ]);
   }
-  return "Не удалось выполнить запрос. Повторите попытку.";
+  return t([
+    "Не удалось выполнить запрос. Повторите попытку.",
+    "The request failed. Try again.",
+  ]);
 }
 
 function submitAccess(path: string, values: FormData, signedIn: boolean) {
@@ -52,6 +70,7 @@ function AccessForm({
   children: React.ReactNode;
   signedIn?: boolean;
 }) {
+  const t = useText();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -71,7 +90,7 @@ function AccessForm({
       form.reset();
       finished();
     } catch (error) {
-      setError(message(error));
+      setError(message(error, t));
     } finally {
       setPending(false);
     }
@@ -86,52 +105,66 @@ function AccessForm({
         </p>
       )}
       <button className="button primary" disabled={pending} type="submit">
-        {pending ? "Отправляем…" : label}
+        {pending ? t(["Отправляем…", "Submitting…"]) : label}
       </button>
     </form>
   );
 }
 
 export function RegistrationForm({ back }: { back: () => void }) {
+  const t = useText();
   const { state, reload } = useRemote(options);
   const [sent, setSent] = useState(false);
   return (
     <section className="login-card">
-      <h1>Регистрация</h1>
+      <h1>{t(["Регистрация", "Registration"])}</h1>
       {sent ? (
         <p className="feedback" role="status">
-          Заявка на рассмотрении. После подтверждения можно войти.
+          {t([
+            "Заявка на рассмотрении. После подтверждения можно войти.",
+            "Your request is pending. You can sign in once it is approved.",
+          ])}
         </p>
       ) : state.kind === "loading" ? (
         <p className="feedback" role="status">
-          Проверяем доступность регистрации…
+          {t([
+            "Проверяем доступность регистрации…",
+            "Checking registration availability…",
+          ])}
         </p>
       ) : state.kind === "error" ? (
         <div className="feedback error" role="alert">
-          <p>Не удалось проверить регистрацию.</p>
+          <p>
+            {t([
+              "Не удалось проверить регистрацию.",
+              "Could not check registration availability.",
+            ])}
+          </p>
           <button type="button" className="button" onClick={reload}>
-            Повторить
+            {t(["Повторить", "Retry"])}
           </button>
         </div>
       ) : state.value === "closed" ? (
-        <p className="feedback">Регистрация закрыта.</p>
+        <p className="feedback">
+          {t(["Регистрация закрыта.", "Registration is closed."])}
+        </p>
       ) : (
         <AccessForm
           path="registration"
-          label="Отправить заявку"
+          label={t(["Отправить заявку", "Submit request"])}
           finished={() => setSent(true)}
           failure={(form) =>
             form.get("password") !== form.get("confirm_password")
-              ? "Пароли должны совпадать."
+              ? t(["Пароли должны совпадать.", "Passwords must match."])
               : undefined
           }
         >
           <label>
-            Имя
+            {t(["Имя", "Name"])}
             <input name="name" autoComplete="name" required maxLength={120} />
           </label>
           <label>
-            Имя пользователя
+            {t(["Имя пользователя", "Username"])}
             <input
               name="username"
               autoComplete="username"
@@ -141,7 +174,7 @@ export function RegistrationForm({ back }: { back: () => void }) {
             />
           </label>
           <label>
-            Пароль
+            {t(["Пароль", "Password"])}
             <input
               name="password"
               type="password"
@@ -152,7 +185,7 @@ export function RegistrationForm({ back }: { back: () => void }) {
             />
           </label>
           <label>
-            Повтор пароля
+            {t(["Повтор пароля", "Confirm password"])}
             <input
               name="confirm_password"
               type="password"
@@ -164,7 +197,7 @@ export function RegistrationForm({ back }: { back: () => void }) {
           </label>
           {state.value === "invite_only" && (
             <label>
-              Код приглашения
+              {t(["Код приглашения", "Invitation code"])}
               <input
                 name="invite"
                 type="password"
@@ -176,13 +209,13 @@ export function RegistrationForm({ back }: { back: () => void }) {
             </label>
           )}
           <label>
-            Комментарий о цели доступа
+            {t(["Комментарий о цели доступа", "Reason for requesting access"])}
             <textarea name="comment" maxLength={500} />
           </label>
         </AccessForm>
       )}
       <button className="button" type="button" onClick={back}>
-        Ко входу
+        {t(["Ко входу", "Back to sign-in"])}
       </button>
     </section>
   );
@@ -195,24 +228,32 @@ export function PasswordForm({
   back: () => void;
   signedIn?: boolean;
 }) {
+  const t = useText();
   const [done, setDone] = useState(false);
   return (
     <section className="login-card">
-      <h1>{signedIn ? "Смена пароля" : "Восстановление доступа"}</h1>
+      <h1>
+        {signedIn
+          ? t(["Смена пароля", "Change password"])
+          : t(["Восстановление доступа", "Recover access"])}
+      </h1>
       {done ? (
         <p className="feedback" role="status">
-          Пароль обновлён. Войдите с новым паролем.
+          {t([
+            "Пароль обновлён. Войдите с новым паролем.",
+            "Password updated. Sign in with your new password.",
+          ])}
         </p>
       ) : (
         <AccessForm
           path={signedIn ? "password/change" : "password/recover"}
           signedIn={signedIn}
-          label="Обновить пароль"
+          label={t(["Обновить пароль", "Update password"])}
           finished={() => (signedIn ? back() : setDone(true))}
         >
           {signedIn ? (
             <label>
-              Текущий пароль
+              {t(["Текущий пароль", "Current password"])}
               <input
                 name="current_password"
                 type="password"
@@ -223,7 +264,7 @@ export function PasswordForm({
             </label>
           ) : (
             <label>
-              Одноразовый код
+              {t(["Одноразовый код", "One-time code"])}
               <input
                 name="token"
                 type="password"
@@ -235,7 +276,7 @@ export function PasswordForm({
             </label>
           )}
           <label>
-            Новый пароль
+            {t(["Новый пароль", "New password"])}
             <input
               name="password"
               type="password"
@@ -249,7 +290,7 @@ export function PasswordForm({
       )}
       {!signedIn && (
         <button className="button" type="button" onClick={back}>
-          Ко входу
+          {t(["Ко входу", "Back to sign-in"])}
         </button>
       )}
     </section>

@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useState } from "react";
 import { csrfToken, request } from "./api";
+import { useText } from "./locale";
 import { showDate } from "./patterns-api";
 import { useRemote } from "./use-remote";
 import "./patterns.css";
@@ -52,6 +53,7 @@ function modify<T>(path: string, value: unknown): Promise<T> {
 }
 
 function BridgeInvite() {
+  const t = useText();
   const [receipt, setReceipt] = useState<{ token: string }>();
   const [error, setError] = useState(false);
   const [pending, setPending] = useState(false);
@@ -97,20 +99,22 @@ function BridgeInvite() {
   }
   return (
     <details className="pattern-card pattern-stack">
-      <summary>Подключить Agent Bridge</summary>
+      <summary>
+        {t(["Подключить Agent Bridge", "Connect Agent Bridge"])}
+      </summary>
       <form className="pattern-stack" onSubmit={submit}>
         <div className="pattern-main-filters">
           <label>
-            Синтетический проект
+            {t(["Синтетический проект", "Synthetic project"])}
             <input name="project" required maxLength={64} />
           </label>
           <label>
-            UUID владельца
+            {t(["UUID владельца", "Owner UUID"])}
             <input name="owner" maxLength={36} />
           </label>
         </div>
         <fieldset>
-          <legend>Разрешённые роли</legend>
+          <legend>{t(["Разрешённые роли", "Allowed roles"])}</legend>
           {roles.map((role) => (
             <label className="pattern-check" key={role}>
               <input
@@ -125,7 +129,7 @@ function BridgeInvite() {
         </fieldset>
         <div className="pattern-actions">
           <button className="button primary" type="submit" disabled={pending}>
-            Создать приглашение
+            {t(["Создать приглашение", "Create invitation"])}
           </button>
           <button
             className="button"
@@ -133,14 +137,14 @@ function BridgeInvite() {
             onClick={download}
             disabled={downloading}
           >
-            Скачать ZIP Bridge
+            {t(["Скачать ZIP Bridge", "Download Bridge ZIP"])}
           </button>
         </div>
       </form>
       {receipt && (
         <section className="feedback">
           <label>
-            Одноразовое приглашение
+            {t(["Одноразовое приглашение", "One-time invitation"])}
             <input value={receipt.token} readOnly autoComplete="off" />
           </label>
           <button
@@ -148,13 +152,16 @@ function BridgeInvite() {
             type="button"
             onClick={() => setReceipt(undefined)}
           >
-            Скрыть
+            {t(["Скрыть", "Hide"])}
           </button>
         </section>
       )}
       {error && (
         <p className="feedback error" role="alert">
-          Запрос отклонён или пакет Bridge недоступен.
+          {t([
+            "Запрос отклонён или пакет Bridge недоступен.",
+            "The request was declined or the Bridge package is unavailable.",
+          ])}
         </p>
       )}
     </details>
@@ -162,6 +169,7 @@ function BridgeInvite() {
 }
 
 function BridgeCard({ value, reload }: { value: Bridge; reload: () => void }) {
+  const t = useText();
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [history, setHistory] =
@@ -171,7 +179,7 @@ function BridgeCard({ value, reload }: { value: Bridge; reload: () => void }) {
     try {
       if (body !== undefined) {
         await modify(path, body);
-        setFeedback("Настройка сохранена.");
+        setFeedback(t(["Настройка сохранена.", "Settings saved."]));
         reload();
       } else if (path.endsWith("/history")) {
         setHistory(
@@ -183,12 +191,14 @@ function BridgeCard({ value, reload }: { value: Bridge; reload: () => void }) {
         );
         setFeedback(
           observed.online
-            ? "Heartbeat актуален."
-            : "Актуального heartbeat нет.",
+            ? t(["Heartbeat актуален.", "Heartbeat is current."])
+            : t(["Актуального heartbeat нет.", "No recent heartbeat."]),
         );
       }
     } catch {
-      setFeedback("Не удалось выполнить действие.");
+      setFeedback(
+        t(["Не удалось выполнить действие.", "Could not complete the action."]),
+      );
     } finally {
       setBusy(false);
     }
@@ -206,28 +216,36 @@ function BridgeCard({ value, reload }: { value: Bridge; reload: () => void }) {
         </div>
         <span className="pattern-tag">
           {!value.enabled
-            ? "Отключён"
+            ? t(["Отключён", "Disabled"])
             : value.online
-              ? "На связи"
-              : "Недоступен"}
+              ? t(["На связи", "Online"])
+              : t(["Недоступен", "Unavailable"])}
         </span>
       </header>
       <dl className="pattern-facts">
         {[
-          ["Модель", info.model ?? "Неизвестно"],
-          ["Провайдер", info.provider ?? "Неизвестно"],
+          ["Модель", info.model ?? t(["Неизвестно", "Unknown"])],
+          ["Провайдер", info.provider ?? t(["Неизвестно", "Unknown"])],
           ["Heartbeat", showDate(value.last_heartbeat)],
           ["В работе", value.running],
           ["Завершено", value.completed],
           ["Параллельность", info.parallelism],
-          ["Usage", info.usage ? "Заявлен" : "Неизвестно"],
           [
-            "Строгий бюджет",
-            value.verified.hard_budget_control
-              ? "Подтверждён"
-              : "Не подтверждён",
+            "Usage",
+            info.usage
+              ? t(["Заявлен", "Reported"])
+              : t(["Неизвестно", "Unknown"]),
           ],
-          ["Последняя ошибка", value.last_error ?? "Нет наблюдений"],
+          [
+            t(["Строгий бюджет", "Hard budget"]),
+            value.verified.hard_budget_control
+              ? t(["Подтверждён", "Verified"])
+              : t(["Не подтверждён", "Unverified"]),
+          ],
+          [
+            "Последняя ошибка",
+            value.last_error ?? t(["Нет наблюдений", "No observations"]),
+          ],
         ].map(([label, amount]) => (
           <div key={label}>
             <dt>{label}</dt>
@@ -252,8 +270,8 @@ function BridgeCard({ value, reload }: { value: Bridge; reload: () => void }) {
             }
           >
             {value.assignments.includes(role)
-              ? `Снять ${names[role]}`
-              : `Назначить ${names[role]}`}
+              ? t([`Снять ${names[role]}`, `Unassign ${names[role]}`])
+              : t([`Назначить ${names[role]}`, `Assign ${names[role]}`])}
           </button>
         ))}
         <button
@@ -262,7 +280,7 @@ function BridgeCard({ value, reload }: { value: Bridge; reload: () => void }) {
           disabled={busy}
           onClick={() => void action(path)}
         >
-          Проверить подключение
+          {t(["Проверить подключение", "Check connection"])}
         </button>
         <button
           type="button"
@@ -270,7 +288,9 @@ function BridgeCard({ value, reload }: { value: Bridge; reload: () => void }) {
           disabled={busy}
           onClick={() => void action(path, { enabled: !value.enabled })}
         >
-          {value.enabled ? "Отключить" : "Включить"}
+          {value.enabled
+            ? t(["Отключить", "Disable"])
+            : t(["Включить", "Enable"])}
         </button>
         <button
           type="button"
@@ -278,7 +298,7 @@ function BridgeCard({ value, reload }: { value: Bridge; reload: () => void }) {
           disabled={busy}
           onClick={() => void action(`${path}/history`)}
         >
-          История
+          {t(["История", "History"])}
         </button>
       </div>
       {feedback && <p role="status">{feedback}</p>}
@@ -292,13 +312,14 @@ function BridgeCard({ value, reload }: { value: Bridge; reload: () => void }) {
             ))}
           </ul>
         ) : (
-          <p>Записей пока нет.</p>
+          <p>{t(["Записей пока нет.", "No records yet."])}</p>
         ))}
     </article>
   );
 }
 
 export function AiAgentsPage({ project }: { project?: string } = {}) {
+  const t = useText();
   const { state, reload } = useRemote(
     useCallback((signal) => load(signal, project), [project]),
   );
@@ -307,15 +328,19 @@ export function AiAgentsPage({ project }: { project?: string } = {}) {
       <header className="page-heading">
         <h1>AI Agents</h1>
         <button type="button" className="button" onClick={reload}>
-          Обновить
+          {t(["Обновить", "Refresh"])}
         </button>
       </header>
       <div className="pattern-stack">
         <BridgeInvite />
-        {state.kind === "loading" && <p role="status">Загружаем Bridge…</p>}
+        {state.kind === "loading" && (
+          <p role="status">
+            {t(["Загружаем Bridge…", "Loading Bridge agents…"])}
+          </p>
+        )}
         {state.kind === "error" && (
           <p className="feedback error" role="alert">
-            Не удалось загрузить агентов.
+            {t(["Не удалось загрузить агентов.", "Could not load agents."])}
           </p>
         )}
         {state.kind === "ready" &&
@@ -324,7 +349,12 @@ export function AiAgentsPage({ project }: { project?: string } = {}) {
               <BridgeCard key={bridge.id} value={bridge} reload={reload} />
             ))
           ) : (
-            <p>Agent Bridge пока не подключены.</p>
+            <p>
+              {t([
+                "Agent Bridge пока не подключены.",
+                "No Bridge agents are connected.",
+              ])}
+            </p>
           ))}
       </div>
     </main>

@@ -15,17 +15,20 @@ import {
   scopes,
   setAgentStatus,
 } from "./connector-admin-api";
+import { useText } from "./locale";
 import { useRemote } from "./use-remote";
 import "./connect-agent.css";
 
-function date(value: string | null) {
-  return value ? new Date(value).toLocaleString("ru-RU") : "Неизвестно";
+function date(value: string | null, t: ReturnType<typeof useText>) {
+  return value
+    ? new Date(value).toLocaleString(t(["ru-RU", "en-US"]))
+    : t(["Неизвестно", "Unknown"]);
 }
 const statusText = {
-  active: "Активен",
-  disabled: "Отключён",
-  revoked: "Отозван",
-};
+  active: ["Активен", "Active"],
+  disabled: ["Отключён", "Disabled"],
+  revoked: ["Отозван", "Revoked"],
+} as const;
 
 function Receipt({
   value,
@@ -36,6 +39,7 @@ function Receipt({
   close: () => void;
   title: string;
 }) {
+  const t = useText();
   const [copied, setCopied] = useState(false);
   return (
     <section className="feedback connect-receipt" aria-label={title}>
@@ -44,7 +48,10 @@ function Receipt({
         <input readOnly value={value.token} autoComplete="off" />
       </label>
       <p>
-        Действует до {date(value.expires_at)}. Сохраните значение до закрытия.
+        {t([
+          `Действует до ${date(value.expires_at, t)}. Сохраните значение до закрытия.`,
+          `Expires at ${date(value.expires_at, t)}. Save it before closing.`,
+        ])}
       </p>
       <div className="connect-actions">
         <button
@@ -59,10 +66,10 @@ function Receipt({
             }
           }}
         >
-          {copied ? "Скопировано" : "Копировать"}
+          {copied ? t(["Скопировано", "Copied"]) : t(["Копировать", "Copy"])}
         </button>
         <button type="button" className="button" onClick={close}>
-          Скрыть
+          {t(["Скрыть", "Hide"])}
         </button>
       </div>
     </section>
@@ -76,6 +83,7 @@ function InvitationForm({
   profile: Profile;
   owners: Owner[];
 }) {
+  const t = useText();
   const [data, setData] = useState<{ token: string; expires_at: string }>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
@@ -100,13 +108,16 @@ function InvitationForm({
     }
   }
   return (
-    <section className="skill-detail connect-panel" aria-label="Приглашение">
-      <h2>Одноразовое приглашение</h2>
+    <section
+      className="skill-detail connect-panel"
+      aria-label={t(["Приглашение", "Invitation"])}
+    >
+      <h2>{t(["Одноразовое приглашение", "One-time invitation"])}</h2>
       <form onSubmit={submit}>
         <fieldset disabled={pending || Boolean(data)}>
           <div className="connect-fields">
             <label>
-              Владелец
+              {t(["Владелец", "Owner"])}
               <select name="owner" defaultValue={profile.id}>
                 {(!owners.some((item) => item.id === profile.id)
                   ? [profile, ...owners]
@@ -119,7 +130,7 @@ function InvitationForm({
               </select>
             </label>
             <label>
-              Проект
+              {t(["Проект", "Project"])}
               <input
                 name="project"
                 placeholder="synthetic-tools"
@@ -129,7 +140,7 @@ function InvitationForm({
               />
             </label>
             <label>
-              Срок действия, ч
+              {t(["Срок действия, ч", "Expires in, hours"])}
               <input
                 name="hours"
                 type="number"
@@ -155,13 +166,18 @@ function InvitationForm({
             ))}
           </fieldset>
           <button type="submit" className="button primary">
-            {pending ? "Создаём…" : "Создать приглашение"}
+            {pending
+              ? t(["Создаём…", "Creating…"])
+              : t(["Создать приглашение", "Create invitation"])}
           </button>
         </fieldset>
       </form>
       {error && (
         <p className="feedback error" role="alert">
-          Приглашение отклонено. Проверьте проект и scopes.
+          {t([
+            "Приглашение отклонено. Проверьте проект и scopes.",
+            "Invitation declined. Check the project and scopes.",
+          ])}
         </p>
       )}
       {data && (
@@ -169,7 +185,7 @@ function InvitationForm({
           key={data.expires_at}
           value={data}
           close={() => setData(undefined)}
-          title="Код приглашения"
+          title={t(["Код приглашения", "Invitation code"])}
         />
       )}
     </section>
@@ -177,6 +193,7 @@ function InvitationForm({
 }
 
 function PackagePanel() {
+  const t = useText();
   const [sha, setSha] = useState("");
   const [error, setError] = useState(false);
   const [pending, setPending] = useState(false);
@@ -185,14 +202,28 @@ function PackagePanel() {
       className="skill-detail connect-panel"
       aria-labelledby="connect-package"
     >
-      <h2 id="connect-package">Установка Connector</h2>
+      <h2 id="connect-package">
+        {t(["Установка Connector", "Install Connector"])}
+      </h2>
       <ol>
-        <li>Распакуйте ZIP и откройте инструкцию Hermes внутри пакета.</li>
         <li>
-          Настройте помощник и вызовите команду <code>enroll</code>.
+          {t([
+            "Распакуйте ZIP и откройте инструкцию Hermes внутри пакета.",
+            "Extract the ZIP and open the Hermes guide in the package.",
+          ])}
         </li>
         <li>
-          Введите приглашение в скрытом запросе. Проверьте подключение командой{" "}
+          {t([
+            "Настройте помощник и вызовите команду",
+            "Configure the helper and run",
+          ])}{" "}
+          <code>enroll</code>.
+        </li>
+        <li>
+          {t([
+            "Введите приглашение в скрытом запросе. Проверьте подключение командой",
+            "Enter the invitation at the hidden prompt. Check the connection with",
+          ])}{" "}
           <code>diagnose</code>.
         </li>
       </ol>
@@ -212,7 +243,7 @@ function PackagePanel() {
           }
         }}
       >
-        Скачать Connector 0.1.0
+        {t(["Скачать Connector 0.1.0", "Download Connector 0.1.0"])}
       </button>
       {sha && (
         <p>
@@ -221,7 +252,10 @@ function PackagePanel() {
       )}
       {error && (
         <p className="feedback error" role="alert">
-          Пакет сейчас недоступен.
+          {t([
+            "Пакет сейчас недоступен.",
+            "The package is currently unavailable.",
+          ])}
         </p>
       )}
     </section>
@@ -235,6 +269,7 @@ function AgentDetails({
   agent: AdminAgent;
   updated: (agent: AdminAgent) => void;
 }) {
+  const t = useText();
   const load = useCallback(
     (signal: AbortSignal) => keys(agent.id, signal),
     [agent.id],
@@ -253,7 +288,9 @@ function AgentDetails({
   }>();
   function chooseKey(key: AgentKey, replace: boolean) {
     setChoice({
-      label: replace ? "Заменить ключ?" : "Отозвать ключ?",
+      label: replace
+        ? t(["Заменить ключ?", "Rotate the key?"])
+        : t(["Отозвать ключ?", "Revoke the key?"]),
       action: async () => {
         if (replace) setReceipt(await rotate(agent.id, key.id));
         else await revoke(agent.id, key.id);
@@ -279,22 +316,24 @@ function AgentDetails({
     <div className="connect-details">
       <dl className="skill-facts">
         <div>
-          <dt>Состояние</dt>
-          <dd>{statusText[agent.status]}</dd>
+          <dt>{t(["Состояние", "Status"])}</dt>
+          <dd>{t(statusText[agent.status])}</dd>
         </div>
         <div>
           <dt>Runtime</dt>
           <dd>
-            {agent.runtime} {agent.runtime_version ?? "· версия неизвестна"}
+            {agent.runtime}{" "}
+            {agent.runtime_version ??
+              t(["· версия неизвестна", "· version unknown"])}
           </dd>
         </div>
         <div>
-          <dt>Последний heartbeat</dt>
-          <dd>{date(agent.last_heartbeat_at)}</dd>
+          <dt>{t(["Последний heartbeat", "Last heartbeat"])}</dt>
+          <dd>{date(agent.last_heartbeat_at, t)}</dd>
         </div>
         <div>
-          <dt>Последняя активность</dt>
-          <dd>{date(agent.last_activity_at)}</dd>
+          <dt>{t(["Последняя активность", "Last activity"])}</dt>
+          <dd>{date(agent.last_activity_at, t)}</dd>
         </div>
       </dl>
       <AgentMonitor key={monitorRevision} id={agent.id} />
@@ -308,22 +347,26 @@ function AgentDetails({
             setChoice({
               label:
                 status === "disabled"
-                  ? "Отключить агента?"
-                  : "Включить агента?",
+                  ? t(["Отключить агента?", "Disable this agent?"])
+                  : t(["Включить агента?", "Enable this agent?"]),
               action: async () =>
                 updated(await setAgentStatus(agent.id, status)),
             });
           }}
         >
-          {agent.status === "active" ? "Отключить агента" : "Включить агента"}
+          {agent.status === "active"
+            ? t(["Отключить агента", "Disable agent"])
+            : t(["Включить агента", "Enable agent"])}
         </button>
       )}
-      {state.kind === "loading" && <p role="status">Загружаем ключи…</p>}
+      {state.kind === "loading" && (
+        <p role="status">{t(["Загружаем ключи…", "Loading keys…"])}</p>
+      )}
       {state.kind === "error" && (
         <div role="alert" className="feedback error">
-          Не удалось загрузить ключи.{" "}
+          {t(["Не удалось загрузить ключи.", "Could not load keys."])}{" "}
           <button type="button" className="button" onClick={reload}>
-            Повторить
+            {t(["Повторить", "Retry"])}
           </button>
         </div>
       )}
@@ -337,11 +380,11 @@ function AgentDetails({
                 <li key={key.id}>
                   <span>
                     {key.revoked_at
-                      ? "Отозван"
+                      ? t(["Отозван", "Revoked"])
                       : active
-                        ? "Действует"
-                        : "Истёк"}{" "}
-                    · до {date(key.expires_at)}
+                        ? t(["Действует", "Valid"])
+                        : t(["Истёк", "Expired"])}{" "}
+                    · {t(["до", "until"])} {date(key.expires_at, t)}
                   </span>
                   <code>{key.scopes.join(", ")}</code>
                   {active && (
@@ -352,7 +395,7 @@ function AgentDetails({
                         disabled={pending || agent.status !== "active"}
                         onClick={() => chooseKey(key, true)}
                       >
-                        Заменить ключ
+                        {t(["Заменить ключ", "Rotate key"])}
                       </button>
                       <button
                         type="button"
@@ -360,7 +403,7 @@ function AgentDetails({
                         disabled={pending}
                         onClick={() => chooseKey(key, false)}
                       >
-                        Отозвать ключ
+                        {t(["Отозвать ключ", "Revoke key"])}
                       </button>
                     </div>
                   )}
@@ -369,10 +412,13 @@ function AgentDetails({
             })}
           </ul>
         ) : (
-          <p>Ключей пока нет.</p>
+          <p>{t(["Ключей пока нет.", "No keys yet."])}</p>
         ))}
       {choice && (
-        <section className="feedback" aria-label="Подтверждение">
+        <section
+          className="feedback"
+          aria-label={t(["Подтверждение", "Confirmation"])}
+        >
           <p>{choice.label}</p>
           <div className="connect-actions">
             <button
@@ -381,7 +427,7 @@ function AgentDetails({
               disabled={pending}
               onClick={confirm}
             >
-              Подтвердить
+              {t(["Подтвердить", "Confirm"])}
             </button>
             <button
               type="button"
@@ -392,12 +438,12 @@ function AgentDetails({
                 setError(false);
               }}
             >
-              Отмена
+              {t(["Отмена", "Cancel"])}
             </button>
           </div>
           {error && (
             <p className="feedback error" role="alert">
-              Операция отклонена.
+              {t(["Операция отклонена.", "The operation was declined."])}
             </p>
           )}
         </section>
@@ -407,7 +453,7 @@ function AgentDetails({
           key={receipt.expires_at}
           value={receipt}
           close={() => setReceipt(undefined)}
-          title="Новый ключ агента"
+          title={t(["Новый ключ агента", "New agent key"])}
         />
       )}
     </div>
@@ -421,6 +467,7 @@ export function ConnectAgentPage({
   profile: Profile;
   selection?: string;
 }) {
+  const t = useText();
   const { state, setState, reload } = useRemote(connectOverview);
   const [open, setOpen] = useState(selection);
   return (
@@ -428,15 +475,24 @@ export function ConnectAgentPage({
       <header className="page-heading">
         <h1>Connect Agent</h1>
         <a className="button" href="#ai-agents">
-          Режим Agent Bridge
+          {t(["Режим Agent Bridge", "Agent Bridge"])}
         </a>
       </header>
-      {state.kind === "loading" && <p role="status">Загружаем подключения…</p>}
+      {state.kind === "loading" && (
+        <p role="status">
+          {t(["Загружаем подключения…", "Loading connections…"])}
+        </p>
+      )}
       {state.kind === "error" && (
         <div role="alert" className="feedback error">
-          <p>Не удалось загрузить подключения.</p>
+          <p>
+            {t([
+              "Не удалось загрузить подключения.",
+              "Could not load connections.",
+            ])}
+          </p>
           <button className="button" type="button" onClick={reload}>
-            Повторить
+            {t(["Повторить", "Retry"])}
           </button>
         </div>
       )}
@@ -451,13 +507,20 @@ export function ConnectAgentPage({
             aria-labelledby="connector-agents"
           >
             <header className="skill-detail-header">
-              <h2 id="connector-agents">Подключённые агенты</h2>
+              <h2 id="connector-agents">
+                {t(["Подключённые агенты", "Connected agents"])}
+              </h2>
               <button type="button" className="button" onClick={reload}>
-                Обновить
+                {t(["Обновить", "Refresh"])}
               </button>
             </header>
             {state.value.agents.length === 0 ? (
-              <p>Агенты пока не зарегистрированы.</p>
+              <p>
+                {t([
+                  "Агенты пока не зарегистрированы.",
+                  "No agents have been registered.",
+                ])}
+              </p>
             ) : (
               <ul className="connect-agent-list">
                 {state.value.agents.map((agent) => (
@@ -470,8 +533,9 @@ export function ConnectAgentPage({
                     >
                       <strong>{agent.name}</strong>
                       <span>
-                        {agent.project_slug ?? "Проект неизвестен"} ·{" "}
-                        {statusText[agent.status]}
+                        {agent.project_slug ??
+                          t(["Проект неизвестен", "Unknown project"])}{" "}
+                        · {t(statusText[agent.status])}
                       </span>
                     </button>
                     {open === agent.id && (
@@ -495,7 +559,12 @@ export function ConnectAgentPage({
               </ul>
             )}
             {state.value.agents.length < state.value.total && (
-              <p>Показаны первые {state.value.agents.length} агентов.</p>
+              <p>
+                {t([
+                  `Показаны первые ${state.value.agents.length} агентов.`,
+                  `Showing the first ${state.value.agents.length} agents.`,
+                ])}
+              </p>
             )}
           </section>
         </>
