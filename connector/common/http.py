@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import http.client
 import json
 import math
@@ -5,10 +7,13 @@ import re
 import ssl
 from dataclasses import dataclass
 from time import monotonic
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from . import VERSION
-from .contracts import JsonObject
+
+if TYPE_CHECKING:
+    from .contracts import JsonObject
 
 MAX_RESPONSE = 384 * 1024
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
@@ -51,9 +56,12 @@ class Endpoint:
     hostname: str
     port: int
     tls: bool
+    ca_certificate: str | None = None
 
     @classmethod
-    def parse(cls, origin: str, *, allow_local_http: bool = False) -> "Endpoint":
+    def parse(
+        cls, origin: str, *, allow_local_http: bool = False, ca_certificate: str | None = None
+    ) -> Endpoint:
         try:
             url = urlsplit(origin)
             host, port = url.hostname, url.port
@@ -77,7 +85,9 @@ class Endpoint:
         tls = url.scheme == "https"
         if not tls and not (allow_local_http and host in {"127.0.0.1", "::1"}):
             raise ConnectorError("https_required")
-        return cls(host, port or (443 if tls else 80), tls)
+        if ca_certificate and not tls:
+            raise ConnectorError("https_required")
+        return cls(host, port or (443 if tls else 80), tls, ca_certificate)
 
 
 def _unique_pairs(pairs: list[tuple[str, object]]) -> JsonObject:
@@ -114,8 +124,12 @@ def exchange(
         headers["Authorization"] = f"Bearer {key}"
     conn: http.client.HTTPConnection
     if endpoint.tls:
+        try:
+            context = ssl.create_default_context(cadata=endpoint.ca_certificate)
+        except ssl.SSLError:
+            raise ConnectorError("tls_error") from None
         conn = http.client.HTTPSConnection(
-            endpoint.hostname, endpoint.port, timeout=timeout, context=ssl.create_default_context()
+            endpoint.hostname, endpoint.port, timeout=timeout, context=context
         )
     else:
         conn = http.client.HTTPConnection(endpoint.hostname, endpoint.port, timeout=timeout)

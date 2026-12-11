@@ -40,8 +40,11 @@ class AgentCoreClient:
         allow_local_http: bool = False,
         timeout: float = 4,
         attempts: int = 2,
+        ca_certificate: str | None = None,
     ):
-        self._endpoint = Endpoint.parse(origin, allow_local_http=allow_local_http)
+        self._endpoint = Endpoint.parse(
+            origin, allow_local_http=allow_local_http, ca_certificate=ca_certificate
+        )
         if not 0.1 <= timeout <= 10 or type(attempts) is not int or not 1 <= attempts <= 3:
             raise ConnectorError("invalid_transport_settings")
         self._key = key

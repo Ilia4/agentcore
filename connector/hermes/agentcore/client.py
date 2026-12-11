@@ -22,7 +22,7 @@ OPERATIONS = {
 
 def ask(operation: str, data: dict[str, Any]) -> dict[str, Any]:
     port = os.environ.get("AGENTCORE_CONNECTOR_PILOT_PORT")
-    control_socket = os.environ.get("AGENTCORE_CONNECTOR_SOCKET", "/run/agentcore-connector/socket")
+    control_socket = os.environ.get("AGENTCORE_CONNECTOR_SOCKET")
     request = (
         json.dumps(
             {"operation": operation, "data": data}, ensure_ascii=False, allow_nan=False
@@ -32,6 +32,18 @@ def ask(operation: str, data: dict[str, Any]) -> dict[str, Any]:
     if len(request) > MAX_MESSAGE:
         return {"error": {"code": "request_too_large"}}
     try:
+        if port is None and control_socket is None:
+            settings = Path(__file__).with_name("connection.json")
+            if settings.is_file():
+                with settings.open("rb") as stream:
+                    raw = stream.read(4097)
+                if len(raw) > 4096:
+                    return {"error": {"code": "invalid_helper_config"}}
+                installed = json.loads(raw)
+                port = installed.get("synthetic_loopback_port")
+                control_socket = installed.get("socket_path")
+        if control_socket is None:
+            control_socket = "/run/agentcore-connector/socket"
         if port is not None:
             connection = socket.create_connection(("127.0.0.1", int(port)), timeout=12)
         else:
@@ -49,7 +61,7 @@ def ask(operation: str, data: dict[str, Any]) -> dict[str, Any]:
             return {"error": {"code": "invalid_reply"}}
         result = json.loads(reply)
         return result if isinstance(result, dict) else {"error": {"code": "invalid_reply"}}
-    except (OSError, ValueError, RecursionError):
+    except (OSError, ValueError, RecursionError, AttributeError, TypeError):
         return {"error": {"code": "helper_unavailable"}}
 
 

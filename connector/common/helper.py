@@ -9,6 +9,7 @@ import stat
 import sys
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from hashlib import sha256
 from pathlib import Path
 from threading import Event, Thread
 from time import monotonic
@@ -45,6 +46,7 @@ class Configuration:
     approvals: Path
     mode: Mode
     telemetry: bool
+    ca_certificate: str | None = None
 
     @classmethod
     def load(cls, path: Path) -> "Configuration":
@@ -70,6 +72,13 @@ class Configuration:
                 # The agent and its native plugin share a principal in today's runtime.
                 raise ValueError
             base = path.absolute().parent
+            ca_certificate = None
+            if ca_digest := doc.get("ca_sha256"):
+                with (base / "trusted-ca.pem").open("rb") as stream:
+                    ca_bytes = stream.read(65_537)
+                if len(ca_bytes) > 65_536 or sha256(ca_bytes).hexdigest() != ca_digest:
+                    raise ValueError
+                ca_certificate = ca_bytes.decode("ascii")
             return cls(
                 origin=doc["origin"],
                 credential=base / doc.get("credential_file", "agent.credential"),
@@ -79,6 +88,7 @@ class Configuration:
                 approvals=base / doc.get("approvals", "approvals"),
                 mode=mode,
                 telemetry=telemetry,
+                ca_certificate=ca_certificate,
             )
         except (OSError, ValueError, TypeError, KeyError, RecursionError):
             raise ConnectorError("invalid_helper_config") from None
@@ -143,6 +153,7 @@ class Helper:
             key=lambda: key if key is not None else read_credential(self.config.credential),
             allow_local_http=self.config.pilot_port is not None,
             attempts=attempts,
+            ca_certificate=self.config.ca_certificate,
         )
 
     def identity(self, client: AgentCoreClient) -> JsonObject:

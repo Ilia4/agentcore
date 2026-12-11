@@ -19,6 +19,9 @@ PACKAGE = (
     "connector/README.md",
     "connector/requirements.lock",
     "connector/__init__.py",
+    "connector/install.py",
+    "connector/installers/install.sh",
+    "connector/installers/install.ps1",
     "connector/common/__init__.py",
     "connector/common/api-contracts.json",
     "connector/common/api_client.py",
@@ -61,6 +64,7 @@ def build(target: Path, *, bridge: bool = False) -> str:
         "kind": "bridge" if bridge else "connector",
         "api_versions": ["v1"],
         "runtime": {"name": "hermes", "versions": list(HERMES_VERSIONS)},
+        "platforms": ["linux", "windows-synthetic"],
         "files": sizes,
     }
     files["manifest.json"] = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()

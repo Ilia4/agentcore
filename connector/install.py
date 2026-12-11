@@ -1,0 +1,367 @@
+"""Install AgentCore into one explicitly selected or unambiguous Hermes profile."""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+from hashlib import sha256
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from .common.http import ConnectorError, Endpoint, exchange
+from .common.package import DIGEST, verify_archive
+
+SKILL = Path("connector/hermes/agentcore")
+SKILL_FILES = ("SKILL.md", "client.py")
+MARKER = "agentcore-installation.json"
+HERMES_VERSION = re.compile(r"(?m)^Hermes Agent v?(\d+\.\d+\.\d+)(?:[+ .\r\n]|$)")
+
+
+def _arguments() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=["install"])
+    parser.add_argument("--archive", required=True, type=Path)
+    parser.add_argument("--sha256", required=True)
+    parser.add_argument("--origin", required=True)
+    parser.add_argument("--profile-dir", type=Path)
+    parser.add_argument("--hermes", type=Path, help="Trusted Hermes executable")
+    parser.add_argument("--hermes-python", type=Path)
+    parser.add_argument("--hermes-source", type=Path)
+    parser.add_argument("--component", choices=["client", "helper", "both"])
+    parser.add_argument("--state-dir", type=Path)
+    parser.add_argument("--socket", type=Path)
+    parser.add_argument("--synthetic-port", type=int)
+    parser.add_argument("--ca-file", type=Path)
+    parser.add_argument("--ca-sha256")
+    parser.add_argument("--enroll", action="store_true")
+    parser.add_argument("--name", default="Hermes")
+    parser.add_argument("--collection", choices=["disabled", "manual"], default="disabled")
+    parser.add_argument("--telemetry", action="store_true")
+    return parser
+
+
+def _profile(explicit: Path | None) -> Path:
+    current = os.environ.get("HERMES_HOME")
+    if explicit is None and not current:
+        default = Path.home() / ".hermes"
+        profiles = default / "profiles"
+        if profiles.is_dir() and any(item.is_dir() for item in profiles.iterdir()):
+            raise ConnectorError("select_one_hermes_profile")
+        explicit = default
+    result = (explicit or Path(current or "")).expanduser().resolve()
+    if not result.is_dir():
+        raise ConnectorError("hermes_profile_missing")
+    return result
+
+
+def runtime_command(options: argparse.Namespace, *, version: bool = False) -> list[str]:
+    if options.hermes and version:
+        return [str(options.hermes.resolve())]
+    if options.hermes_python or options.hermes_source:
+        if not (options.hermes_python and options.hermes_source):
+            raise ConnectorError("select_one_hermes_runtime")
+        return [str(options.hermes_python.resolve()), "-m", "hermes_cli.main"]
+    program = options.hermes or shutil.which("hermes")
+    if program is None:
+        raise ConnectorError("hermes_runtime_missing")
+    return [str(Path(program).resolve())]
+
+
+def hermes(options: argparse.Namespace, profile: Path, *args: str) -> str:
+    version = args == ("--version",)
+    command = runtime_command(options, version=version)
+    env = {key: value for key, value in os.environ.items() if not key.startswith("PYTHON")}
+    env["HERMES_HOME"] = str(profile)
+    if options.hermes_source and (not options.hermes or not version):
+        env["PYTHONPATH"] = str(options.hermes_source.resolve())
+    with TemporaryDirectory() as work:
+        cwd = (
+            options.hermes_source.resolve()
+            if options.hermes_source and version and not options.hermes
+            else work
+        )
+        try:
+            result = subprocess.run(
+                [*command, *args],
+                cwd=cwd,
+                env=env,
+                capture_output=True,
+                timeout=25,
+                check=True,
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            raise ConnectorError("hermes_probe_failed") from error
+    return result.stdout.decode("utf-8", errors="replace")
+
+
+def _trusted_ca(path: Path | None, expected: str | None) -> str | None:
+    if path is None and expected is None:
+        return None
+    if path is None or expected is None or not DIGEST.fullmatch(expected):
+        raise ConnectorError("trusted_ca_digest_required")
+    with path.open("rb") as stream:
+        content = stream.read(65_537)
+    if len(content) > 65_536 or sha256(content).hexdigest() != expected:
+        raise ConnectorError("trusted_ca_integrity_failed")
+    try:
+        return content.decode("ascii")
+    except UnicodeError as error:
+        raise ConnectorError("invalid_trusted_ca") from error
+
+
+def atomic_write(path: Path, content: bytes) -> None:
+    with TemporaryDirectory(dir=path.parent) as temp:
+        candidate = Path(temp) / "new"
+        fd = os.open(candidate, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(content)
+        os.replace(candidate, path)
+
+
+def _document(path: Path, expected: dict) -> None:
+    if path.exists() or path.is_symlink():
+        if path.is_symlink() or json.loads(path.read_bytes()) != expected:
+            raise ConnectorError("installation_configuration_conflict")
+        return
+    atomic_write(path, (json.dumps(expected, sort_keys=True, indent=2) + "\n").encode())
+
+
+def private_state(path: Path) -> Path:
+    state = path.expanduser().absolute()
+    state.mkdir(parents=True, mode=0o700, exist_ok=True)
+    info = state.lstat()
+    if state.is_symlink() or not stat.S_ISDIR(info.st_mode):
+        raise ConnectorError("installation_state_permissions")
+    if os.name == "posix" and (info.st_uid != os.getuid() or info.st_mode & 0o077):
+        raise ConnectorError("installation_state_permissions")
+    return state
+
+
+def _connection(options: argparse.Namespace) -> dict:
+    if options.synthetic_port is not None:
+        if options.socket or not 1024 <= options.synthetic_port <= 65535:
+            raise ConnectorError("invalid_helper_config")
+        return {"synthetic_loopback_port": options.synthetic_port}
+    if os.name != "posix" or options.socket is None or not options.socket.is_absolute():
+        raise ConnectorError("separate_linux_helper_socket_required")
+    return {"socket_path": str(options.socket)}
+
+
+def _skill(profile: Path, files: dict[str, bytes], link: dict, receipt: dict) -> None:
+    skills = profile / "skills"
+    if skills.is_symlink():
+        raise ConnectorError("unsafe_skill_directory")
+    skills.mkdir(exist_ok=True)
+    target = skills / "agentcore"
+    if target.exists() or target.is_symlink():
+        if target.is_symlink() or not target.is_dir() or not (target / MARKER).is_file():
+            raise ConnectorError("existing_unmanaged_skill")
+        for field in (MARKER, "connection.json", *SKILL_FILES):
+            if (target / field).is_symlink():
+                raise ConnectorError("unsafe_skill_directory")
+        _document(target / MARKER, receipt)
+        _document(target / "connection.json", link)
+        if any(
+            (target / name).read_bytes() != files[(SKILL / name).as_posix()] for name in SKILL_FILES
+        ):
+            raise ConnectorError("installed_skill_modified")
+        return
+
+    with TemporaryDirectory(dir=skills) as temp:
+        prepared = Path(temp) / "skill"
+        prepared.mkdir()
+        for name in SKILL_FILES:
+            atomic_write(prepared / name, files[(SKILL / name).as_posix()])
+        _document(prepared / "connection.json", link)
+        _document(prepared / MARKER, receipt)
+        prepared.rename(target)
+
+
+def python_in(location: Path) -> Path:
+    return location / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
+def _install_release(state: Path, receipt: dict, files: dict[str, bytes]) -> Path:
+    releases = state / "releases"
+    releases.mkdir(mode=0o700, exist_ok=True)
+    if releases.is_symlink():
+        raise ConnectorError("installation_state_permissions")
+    release = releases / (receipt["version"] + "-" + receipt["package_sha256"])
+    if release.exists():
+        if release.is_symlink() or not python_in(release / "venv").is_file():
+            raise ConnectorError("installed_release_incomplete")
+        return release
+
+    # Create the venv at its final path. Python venv entrypoints are not relocatable.
+    release.mkdir(mode=0o700)
+    try:
+        for name, content in files.items():
+            path = release / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        subprocess.run(
+            [sys.executable, "-m", "venv", str(release / "venv")],
+            timeout=90,
+            capture_output=True,
+            check=True,
+        )
+        subprocess.run(
+            [
+                str(python_in(release / "venv")),
+                "-m",
+                "pip",
+                "--isolated",
+                "install",
+                "--require-hashes",
+                "--only-binary=:all:",
+                "--no-deps",
+                "--disable-pip-version-check",
+                "--index-url",
+                "https://pypi.org/simple",
+                "-r",
+                str(release / "connector" / "requirements.lock"),
+            ],
+            timeout=180,
+            capture_output=True,
+            check=True,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        shutil.rmtree(release)
+        raise ConnectorError("python_venv_or_dependencies_unavailable") from error
+    return release
+
+
+def enroll(state: Path, release: Path, runtime_version: str, name: str) -> str:
+    existing = (state / "agent.credential").exists()
+    if not existing and not sys.stdin.isatty():
+        raise ConnectorError("invitation_requires_private_terminal")
+    process = subprocess.run(
+        [
+            str(python_in(release / "venv")),
+            "-m",
+            "connector.common.helper",
+            "--config",
+            str(state / "config.json"),
+            "diagnose" if existing else "enroll",
+            "--name",
+            name,
+            "--runtime-version",
+            runtime_version,
+        ],
+        cwd=release,
+        stdout=subprocess.PIPE,
+        timeout=120,
+    )
+    try:
+        result = json.loads(process.stdout)
+        if process.returncode:
+            raise ConnectorError(str(result["error"]))
+        return str(result["id" if existing else "agent_id"])
+    except (ValueError, KeyError, TypeError) as error:
+        raise ConnectorError("enrollment_failed") from error
+
+
+def install(options: argparse.Namespace) -> dict:
+    if not (3, 12) <= sys.version_info[:2] < (3, 15) or sys.platform not in {"linux", "win32"}:
+        raise ConnectorError("unsupported_python_or_os")
+    files = verify_archive(options.archive, options.sha256)
+    manifest = json.loads(files["manifest.json"])
+    if manifest["kind"] != "connector":
+        raise ConnectorError("wrong_package_kind")
+    profile = _profile(options.profile_dir)
+    match = HERMES_VERSION.search(hermes(options, profile, "--version"))
+    if not match or match[1] not in manifest["runtime"]["versions"]:
+        raise ConnectorError("unsupported_hermes_version")
+    component = options.component or ("both" if options.synthetic_port is not None else "client")
+    if component == "both" and options.synthetic_port is None:
+        raise ConnectorError("separate_helper_identity_required")
+    if component == "client" and options.enroll:
+        raise ConnectorError("enroll_from_trusted_helper")
+    link = _connection(options)
+    ca = _trusted_ca(options.ca_file, options.ca_sha256)
+    synthetic = options.synthetic_port is not None
+    endpoint = Endpoint.parse(options.origin, allow_local_http=synthetic, ca_certificate=ca)
+    if synthetic and endpoint.hostname not in {"127.0.0.1", "::1"}:
+        raise ConnectorError("synthetic_loopback_required")
+    code, service = exchange(endpoint, "GET", "/api/v1", None, None, 4)
+    if code != 200 or service != {"service": "AgentCore", "api_version": "v1"}:
+        raise ConnectorError("incompatible_api")
+
+    receipt = {
+        "version": manifest["version"],
+        "package_sha256": options.sha256,
+        "runtime_version": match[1],
+        "profile": str(profile),
+    }
+    response = {
+        **receipt,
+        "component": component,
+        "api_version": "v1",
+        "tls_verified": endpoint.tls,
+        "agent_id": None,
+        "skill_discovered": None,
+    }
+    if component in {"helper", "both"}:
+        if options.state_dir is None:
+            raise ConnectorError("helper_state_path_required")
+        state = private_state(options.state_dir)
+        config = {
+            "origin": options.origin,
+            **link,
+            "collection_mode": options.collection,
+            "telemetry_enabled": options.telemetry,
+        }
+        if options.telemetry and not synthetic:
+            raise ConnectorError("telemetry_requires_approved_runtime_policy")
+        if ca:
+            config["ca_sha256"] = options.ca_sha256
+            existing_ca = state / "trusted-ca.pem"
+            if existing_ca.exists() and existing_ca.read_bytes() != ca.encode():
+                raise ConnectorError("installation_configuration_conflict")
+            atomic_write(existing_ca, ca.encode())
+        _document(state / "config.json", config)
+        for name in ("staging", "approvals"):
+            (state / name).mkdir(mode=0o700, exist_ok=True)
+        release = _install_release(state, receipt, files)
+        _document(state / MARKER, receipt)
+        if options.enroll:
+            response["agent_id"] = enroll(state, release, match[1], options.name)
+
+    if component in {"client", "both"}:
+        _skill(profile, files, link, receipt)
+        try:
+            found = hermes(
+                options, profile, "skills", "list", "--source", "local", "--enabled-only"
+            )
+        except ConnectorError as error:
+            response["skill_probe_error"] = error.code
+        else:
+            response["skill_discovered"] = bool(
+                re.search(r"(?im)^\s*[│|]?\s*agentcore\s*(?:[│|]|$)", found)
+            )
+    return response
+
+
+def main() -> None:
+    options = _arguments().parse_args()
+    try:
+        print(json.dumps(install(options)))
+    except (
+        ConnectorError,
+        OSError,
+        ValueError,
+        RecursionError,
+        EOFError,
+        subprocess.SubprocessError,
+    ) as error:
+        code = error.code if isinstance(error, ConnectorError) else "installation_io_error"
+        print(json.dumps({"error": code}))
+        raise SystemExit(1) from None
+
+
+if __name__ == "__main__":
+    main()
