@@ -17,6 +17,7 @@ from agentcore.ai.budget import reserve
 from agentcore.ai.models import AIJob
 from agentcore.ai.provider import JobSpec
 from agentcore.db.models import User
+from agentcore.gateway.models import AgentKey
 from agentcore.pipeline.service import start
 
 AI = "/api/v1/ai"
@@ -174,6 +175,20 @@ def test_separated_bridge_scopes_and_fenced_concurrent_job(catalog):
         ]
         is None
     )
+
+
+def test_revoking_the_bridge_key_prevents_new_claims(catalog):
+    client, database = catalog
+    client.app.state.settings.ai_synthetic_mode = True
+    bridge, headers = connect_bridge(client, roles=["builder"])
+    agent_id = UUID(bridge["agent_id"])
+    with database.session() as db:
+        key_id = db.scalars(select(AgentKey.id).where(AgentKey.agent_id == agent_id)).one()
+    request = {"bridge_id": bridge["id"]}
+    assert client.post(AI + "/jobs/claim", headers=headers, json=request).status_code == 200
+    revoked = client.delete(f"/api/v1/admin/agents/{agent_id}/keys/{key_id}", headers=csrf(client))
+    assert revoked.status_code == 204
+    assert client.post(AI + "/jobs/claim", headers=headers, json=request).status_code == 401
 
 
 def test_bridge_package_contains_only_the_two_explicit_allowlists(tmp_path):

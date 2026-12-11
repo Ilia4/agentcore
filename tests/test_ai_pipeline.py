@@ -261,6 +261,30 @@ def test_unavailable_agent_and_source_deletion_block_delivery(catalog):
     assert meter["usage"] is None and meter["budget_status"] == "released"
 
 
+def test_builder_failure_does_not_dispatch_a_reviewer(catalog):
+    client, database = catalog
+    _, approval = prepare(client, database)
+    agent = connect_bridge(client)
+    url = f"{API}/{launch(client, approval).json()['id']}"
+    assert tick(client, database)
+    job = claim(client, agent)
+    response = client.post(
+        f"{AI}/jobs/{job['job_id']}/complete",
+        headers=agent[1],
+        json={
+            **{name: job[name] for name in ("bridge_id", "attempt_id", "lease")},
+            "status": "failed",
+            "error": "provider_unavailable",
+        },
+    )
+    assert response.status_code == 200 and response.json()["status"] == "failed"
+    assert tick(client, database)
+    run = client.get(url).json()
+    assert run["status"] == "failed" and run["tester_request"] is None
+    assert not client.get(url + "/packages").json()
+    assert claim(client, agent) is None
+
+
 @pytest.mark.parametrize("action", ["cancel", "expire", "requirements"])
 def test_running_lease_is_never_replayed_after_stopping(catalog, action):
     client, database = catalog
