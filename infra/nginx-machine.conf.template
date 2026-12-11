@@ -1,0 +1,76 @@
+map $request_uri $agentcore_machine_path {
+    default 0;
+    "~^/[a-zA-Z0-9/_.-]+([?].*)?$" 1;
+}
+
+map "$request_method:$uri" $agentcore_machine_route {
+    default 0;
+    "POST:/api/v1/agents/enroll" 1;
+    "GET:/api/v1/agents/me" 1;
+    "POST:/api/v1/agents/heartbeat" 1;
+    "POST:/api/v1/events" 1;
+    "POST:/api/v1/scripts" 1;
+    "POST:/api/v1/tools/search" 1;
+    "~^GET:/api/v1/tools/[a-z0-9_][a-z0-9_-]*/versions/[a-z0-9.+-]+$" 1;
+    "~^POST:/api/v1/tools/[a-z0-9_][a-z0-9_-]*/versions/[a-z0-9.+-]+/execute$" 1;
+    "~^GET:/api/v1/executions/[a-f0-9-]{36}$" 1;
+    "~^POST:/api/v1/executions/[a-f0-9-]{36}/cancel$" 1;
+    "POST:/api/v1/ai/bridges/register" 1;
+    "POST:/api/v1/ai/bridges/heartbeat" 1;
+    "POST:/api/v1/ai/jobs/claim" 1;
+    "~^GET:/api/v1/ai/jobs/[a-f0-9-]{36}$" 1;
+    "~^POST:/api/v1/ai/jobs/[a-f0-9-]{36}/(heartbeat|complete|usage)$" 1;
+    "~^GET:/api/v1/connector/releases/[0-9]+[.][0-9]+[.][0-9]+/(connector|bridge)$" 1;
+}
+
+map $uri $agentcore_machine_enroll_key {
+    default "";
+    /api/v1/agents/enroll $binary_remote_addr;
+}
+
+limit_req_zone $binary_remote_addr zone=agentcore_machine:1m rate=6r/s;
+limit_req_zone $agentcore_machine_enroll_key zone=agentcore_machine_enroll:1m rate=12r/m;
+
+server {
+    listen 8443 ssl default_server;
+    server_name _;
+    ssl_certificate /etc/agentcore/tls/server.crt;
+    ssl_certificate_key /etc/agentcore/tls/server.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_tickets off;
+    server_tokens off;
+    access_log off;
+    error_log /dev/null crit;
+    merge_slashes off;
+
+    @ALLOW_DIRECTIVES@
+    deny all;
+    client_max_body_size 256k;
+    client_header_timeout 10s;
+    client_body_timeout 10s;
+    limit_req_status 429;
+    limit_req zone=agentcore_machine burst=12 nodelay;
+    limit_req zone=agentcore_machine_enroll burst=2 nodelay;
+
+    resolver 127.0.0.11 valid=5s ipv6=off;
+    resolver_timeout 3s;
+    set $agentcore_api http://api:8000;
+    proxy_http_version 1.1;
+    proxy_connect_timeout 3s;
+    proxy_read_timeout 20s;
+    proxy_set_header Host $http_host;
+    proxy_set_header Cookie "";
+    proxy_set_header Forwarded "";
+    proxy_set_header X-Forwarded-For "";
+    proxy_set_header X-Real-IP "";
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_hide_header Set-Cookie;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Cache-Control no-store always;
+
+    location / {
+        if ($agentcore_machine_path = 0) { return 404; }
+        if ($agentcore_machine_route = 0) { return 404; }
+        proxy_pass $agentcore_api;
+    }
+}

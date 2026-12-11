@@ -103,6 +103,7 @@ jobs:
           scripts/production-compose.sh up --build --wait --wait-timeout 120
       - run: scripts/check-production-compose.sh
       - run: sh scripts/check-ip-pilot.sh
+      - run: sh scripts/check-machine-proxy.sh
       - name: Save tested release images
         run: |
           mkdir -p release
