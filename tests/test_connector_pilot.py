@@ -139,6 +139,16 @@ def test_synthetic_driver_scenarios_a_through_f(compute, tmp_path, monkeypatch):
         helper.start_buffer(registration["agent"]["id"])
         stack.enter_context(serve_helper(helper, monkeypatch))
         assert checked("get_agent_info")["project_slug"] == "synthetic-compute"
+        helper.client.heartbeat(
+            {
+                "connector_version": "0.1.0",
+                "collection_mode": "manual",
+                "telemetry_enabled": True,
+            }
+        )
+        agent_id = registration["agent"]["id"]
+        observed = browser.get(f"/api/v1/admin/agents/{agent_id}/monitoring").json()
+        assert observed["reported_at"] and observed["collection_mode"] == "manual"
 
         # A: exact search, SHA, execute and poll the real worker outcome.
         [hit] = checked("search_tools", query="aggregate_table", top_k=1)["items"]
@@ -171,6 +181,35 @@ def test_synthetic_driver_scenarios_a_through_f(compute, tmp_path, monkeypatch):
         assert result["result"] == {
             "groups": [{"keys": {"zone": "A"}, "value": "5.00", "count": 2}]
         }
+        another = checked(
+            "execute_tool",
+            **{
+                **request,
+                "task_id": str(uuid4()),
+                "idempotency_key": str(uuid4()),
+                "parameters": {
+                    **request["parameters"],
+                    "rows": [{"zone": "B", "quantity": 7}, {"zone": "B", "quantity": 11}],
+                },
+            },
+        )
+        assert another["execution_id"] != receipt["execution_id"]
+        assert run_one(database, settings)
+        next_result = checked("get_execution", execution_id=another["execution_id"])
+        assert next_result["result"] == {
+            "groups": [{"keys": {"zone": "B"}, "value": "18.00", "count": 2}]
+        }
+        print(
+            json.dumps(
+                {
+                    "synthetic": True,
+                    "tool": "aggregate_table",
+                    "version": hit["version"],
+                    "digest": tool["digest"],
+                    "execution_ids": [receipt["execution_id"], another["execution_id"]],
+                }
+            )
+        )
 
         # B and D: select one approved fixture. Do not execute it.
         assert checked("search_tools", query="orbital graph colouring")["items"] == []
