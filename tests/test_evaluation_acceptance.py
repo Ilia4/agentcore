@@ -120,6 +120,52 @@ def test_synthetic_holdout_verifies_quality_loss_and_incomplete_telemetry(migrat
     database.engine.dispose()
 
 
+def test_synthetic_uncovered_tasks_keep_fallbacks_separate(migrated_db):
+    database = Database(migrated_db)
+    bootstrap_admin(database, "synthetic-uncovered", PASSWORD)
+    settings = Settings(database_url=migrated_db, environment="test", ai_synthetic_mode=True)
+    with TestClient(create_app(settings)) as client:
+        headers = authenticate(client, "synthetic-uncovered")
+        payload = {**packs()[2].model_dump(mode="json"), "project_slug": "synthetic-uncovered"}
+        response = client.post(API + "/suites", headers=headers, json=payload)
+        assert response.status_code == 201
+        suite = response.json()["id"]
+        assert client.post(f"{API}/suites/{suite}/freeze", headers=headers).status_code == 200
+        with database.session() as db:
+            tasks = [(row.id, task_contract(row)) for row in db.scalars(select(BenchmarkTask))]
+        assert len(tasks) == 6 and all(task.coverage is None for _, task in tasks)
+        settings._evaluation_adapter = FakeEvaluationAdapter(
+            {
+                (identity, mode): TurnResult(
+                    outcome="completed", output=reference(task), tool_trace=trace
+                )
+                for identity, task in tasks
+                for mode, trace in (("A", ()), ("B", ("tool_miss", "fallback_used")))
+            }
+        )
+        response = client.post(
+            API + "/experiments",
+            headers=headers,
+            json={
+                "suite_id": suite,
+                "name": "Synthetic uncovered cases",
+                "request_key": "synthetic-uncovered-1",
+                "seed": 17,
+                "limits": {"token_budget": 150000, "call_budget": 60, "task_limit": 6},
+            },
+        )
+        assert response.status_code == 201
+        target = f"{API}/experiments/{response.json()['id']}"
+        assert client.post(target + "/start", headers=headers).status_code == 200
+        assert all(run_one(database, settings) for _ in range(12))
+        metrics = client.get(target + "/metrics").json()
+        assert metrics["provenance"] == "fake" and metrics["both_correct"] == 6
+        assert metrics["modes"]["B"]["search_misses"] == metrics["modes"]["B"]["fallback"] == 6
+        assert metrics["modes"]["B"]["tool_calls"] == 0
+        assert metrics["modes"]["B"]["total_tokens"]["total"] is None
+    database.engine.dispose()
+
+
 def test_native_hermes_loopback_uses_fresh_sessions_and_measured_transport():
     binary = os.environ.get("AGENTCORE_NATIVE_HERMES_PYTHON")
     checkout = os.environ.get("AGENTCORE_NATIVE_HERMES_SOURCE")
