@@ -8,8 +8,12 @@ from .http import ConnectorError, Endpoint, exchange
 
 
 class BridgeClient:
-    def __init__(self, origin: str, key: str, *, local: bool = False):
-        self.endpoint = Endpoint.parse(origin, allow_local_http=local)
+    def __init__(
+        self, origin: str, key: str, *, local: bool = False, ca_certificate: str | None = None
+    ):
+        self.endpoint = Endpoint.parse(
+            origin, allow_local_http=local, ca_certificate=ca_certificate
+        )
         self.key = key
 
     def send(self, path: str, data: JsonObject) -> JsonObject:

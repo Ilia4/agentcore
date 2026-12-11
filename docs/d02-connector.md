@@ -135,3 +135,34 @@ printf '%s  %s\n' "$ARCHIVE_SHA256" "$archive" | sha256sum -c -
 который поддерживает данный профиль и формат установки. Пакет 0.1.0
 предназначен для ручного подключения и этого формата не поддерживает.
 Обновления запускает оператор вручную.
+
+## Установка Agent Bridge D02.09
+
+Bridge использует отдельный проверенный архив и отдельную роль.
+Для синтетического пилота выберите новый пустой профиль и защищённый
+каталог состояния оператора. Подготовьте проверенный интерпретатор и
+checkout Hermes 0.21.5, локальный AgentCore в синтетическом режиме и
+локальную фикстуру провайдера. Команда из распакованного архива
+выглядит так.
+
+```sh
+sh connector/installers/install.sh install --kind bridge \
+  --archive "$ZIP" --sha256 "$ZIP_SHA256" --origin "$LOCAL_ORIGIN" \
+  --profile-dir "$BRIDGE_PROFILE" --state-dir "$BRIDGE_STATE" \
+  --hermes-python "$HERMES_PYTHON" --hermes-source "$HERMES_SOURCE" \
+  --synthetic-provider "$LOCAL_SYNTHETIC_PROVIDER" --name "$BRIDGE_NAME" \
+  --role reviewer
+python -m connector.install enroll --kind bridge --state-dir "$BRIDGE_STATE"
+python -m connector.install start --kind bridge --state-dir "$BRIDGE_STATE"
+python -m connector.install diagnose --kind bridge --state-dir "$BRIDGE_STATE"
+```
+
+Для локального HTTPS передайте проверенные `--ca-file` и `--ca-sha256`.
+Укажите те же роли, что выданы в мастере. Приглашение вводится в
+защищённом терминале. Bridge появляется в AI Agents после регистрации
+и heartbeat. Диагностика проверяет доступность роли и соединения.
+Для каждого задания создаётся временная сессия. Счётчики поступают по
+результатам выполненного задания, до него значение остаётся неизвестным.
+Для остановки используйте `stop`. Перед `uninstall` отзовите ключ.
+Рабочий режим Bridge, реальный провайдер и доступ к модели сотрудника
+требуют отдельного допуска и остаются заблокированы.

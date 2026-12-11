@@ -66,6 +66,7 @@ def redeem_invitation(
     if invitation.installation_protocol is not None and (
         runtime != "hermes"
         or f"agentcore-protocol:{invitation.installation_protocol}" not in capabilities
+        or f"agentcore-kind:{invitation.installation_kind}" not in capabilities
         or name != invitation.installation_name
     ):
         raise ApiError(403, "invalid_invitation", "Invitation is bound to another setup.")

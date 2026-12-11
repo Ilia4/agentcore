@@ -51,7 +51,9 @@ def _enroll(client, invite, *, runtime="hermes", capability=True):
             "invitation_token": invite,
             "name": "Synthetic Hermes",
             "runtime": runtime,
-            "capabilities": ["agentcore-protocol:1"] if capability else [],
+            "capabilities": ["agentcore-protocol:1", "agentcore-kind:connector"]
+            if capability
+            else [],
         },
     )
 

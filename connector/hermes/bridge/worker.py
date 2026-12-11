@@ -3,10 +3,12 @@ import getpass
 import json
 import os
 import shutil
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic, sleep
 
+from connector.common import VERSION
 from connector.common.api_client import AgentCoreClient
 from connector.common.bridge_client import BridgeClient
 from connector.common.contracts import JsonObject
@@ -34,7 +36,7 @@ def declaration(data: JsonObject) -> JsonObject:
     return {
         "runtime": "hermes",
         "version": "0.21.5",
-        "bridge_version": "0.1.0",
+        "bridge_version": VERSION,
         "model": "synthetic-bridge",
         "provider": "custom",
         "roles": data["roles"],
@@ -98,29 +100,42 @@ def worker(
         with os.fdopen(fd, "w") as status:
             status.write(str(os.getpid()))
         stop.unlink(missing_ok=True)
-        bridge_id = None
-        next_heartbeat = 0.0
-        while not stop.exists():
-            try:
-                if bridge_id is None:
-                    bridge_id = client.register(declaration(data))
-                if monotonic() >= next_heartbeat:
-                    client.heartbeat(bridge_id)
-                    next_heartbeat = monotonic() + 20
-                job = client.claim(bridge_id)
-                if job:
-                    deliver(client, runtime, job, stop)
-            except ConnectorError as exc:
-                if exc.status in {401, 403, 404}:
-                    raise
-                if once:
-                    raise
-            if once:
-                return
-            sleep(2)
+        run_loop(data, client, runtime, stop, once=once)
     finally:
         lock.unlink(missing_ok=True)
         stop.unlink(missing_ok=True)
+
+
+def run_loop(
+    data: JsonObject,
+    client: BridgeClient,
+    runtime: HermesAdapter,
+    stop: Path,
+    *,
+    once: bool = False,
+    ready: Callable[[], None] | None = None,
+) -> None:
+    bridge_id = None
+    next_heartbeat = 0.0
+    while not stop.exists():
+        try:
+            if bridge_id is None:
+                bridge_id = client.register(declaration(data))
+            if monotonic() >= next_heartbeat:
+                client.heartbeat(bridge_id)
+                next_heartbeat = monotonic() + 20
+                if ready is not None:
+                    ready()
+                    ready = None
+            job = client.claim(bridge_id)
+            if job:
+                deliver(client, runtime, job, stop)
+        except ConnectorError as exc:
+            if not exc.retryable or once:
+                raise
+        if once:
+            return
+        sleep(2)
 
 
 def main() -> None:

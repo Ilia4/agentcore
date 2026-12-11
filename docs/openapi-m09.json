@@ -35,7 +35,10 @@
         "additionalProperties": false,
         "properties": {
           "bridge_version": {
-            "const": "0.1.0",
+            "enum": [
+              "0.1.0",
+              "0.2.0"
+            ],
             "title": "Bridge Version",
             "type": "string"
           },

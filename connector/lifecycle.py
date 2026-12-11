@@ -172,6 +172,17 @@ def _serve(state: Path) -> None:
     from .common.helper import Configuration, Helper, serve
 
     with locked(state, RUN):
+        if (state / "bridge.json").is_file():
+            from .hermes.bridge.install import serve as serve_bridge
+
+            receipt, _ = installation(state)
+            if receipt.get("kind") != "bridge":
+                raise ConnectorError("wrong_package_kind")
+            try:
+                serve_bridge(state)
+            finally:
+                (state / READY).unlink(missing_ok=True)
+            return
         config = Configuration.load(state / "config.json")
         if sys.platform != "win32" and config.socket_path is not None:
             path = config.socket_path

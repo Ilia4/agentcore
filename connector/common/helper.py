@@ -393,6 +393,7 @@ def main() -> None:
                 runtime_version=options.runtime_version,
                 capabilities=[
                     "agentcore-protocol:1",
+                    "agentcore-kind:connector",
                     f"connector:{VERSION}",
                     f"collection:{config.mode}",
                 ],

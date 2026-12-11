@@ -28,6 +28,9 @@ def _arguments() -> argparse.ArgumentParser:
         choices=["install", "enroll", "status", "diagnose", "start", "stop", "update", "uninstall"],
     )
     parser.add_argument("--archive", type=Path)
+    parser.add_argument("--kind", choices=["connector", "bridge"], default="connector")
+    parser.add_argument("--synthetic-provider")
+    parser.add_argument("--role", action="append", choices=["builder", "reviewer", "tester"])
     parser.add_argument("--sha256")
     parser.add_argument("--origin")
     parser.add_argument("--profile-dir", type=Path)
@@ -439,7 +442,19 @@ def manage(options: argparse.Namespace) -> dict:
 def main() -> None:
     options = _arguments().parse_args()
     try:
-        result = install(options) if options.command in {"install", "update"} else manage(options)
+        if options.kind == "bridge":
+            try:
+                from .hermes.bridge.install import run as bridge_install
+            except ModuleNotFoundError as error:
+                if error.name not in {"connector.hermes.bridge", "connector.hermes.bridge.install"}:
+                    raise
+                raise ConnectorError("wrong_package_kind") from error
+
+            result = bridge_install(options)
+        else:
+            result = (
+                install(options) if options.command in {"install", "update"} else manage(options)
+            )
         print(json.dumps(result))
     except (
         ConnectorError,

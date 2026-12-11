@@ -16,13 +16,16 @@ NATIVE_SOURCE = "2dda8e9bb530d8da54cfb1625f624a5b9533300f1be828b689cfd5e73bbae37
 class HermesAdapter:
     """One bounded programmatic Hermes turn in a fresh synthetic profile."""
 
-    def __init__(self, python: Path, checkout: Path, provider_origin: str):
+    def __init__(
+        self, python: Path, checkout: Path, provider_origin: str, profile_root: Path | None = None
+    ):
         self.python = python.resolve(strict=True)
         self.checkout = checkout.resolve(strict=True)
         endpoint = Endpoint.parse(provider_origin, allow_local_http=True)
         if endpoint.tls or endpoint.hostname != "127.0.0.1":
             raise ValueError("The synthetic Hermes provider must use IPv4 loopback.")
         self.provider_origin = f"http://127.0.0.1:{endpoint.port}"
+        self.profile_root = profile_root
         self.verify()
 
     def verify(self) -> None:
@@ -56,7 +59,7 @@ class HermesAdapter:
         message = json.dumps(
             {**request, "provider": self.provider_origin}, allow_nan=False
         ).encode()
-        with TemporaryDirectory(prefix="agentcore-bridge-profile-") as root:
+        with TemporaryDirectory(prefix="agentcore-bridge-profile-", dir=self.profile_root) as root:
             env = {
                 name: value
                 for name, value in os.environ.items()

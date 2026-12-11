@@ -49,6 +49,7 @@ BRIDGE_FILES = (
     "connector/common/bridge_client.py",
     "connector/hermes/bridge/__init__.py",
     "connector/hermes/bridge/adapter.py",
+    "connector/hermes/bridge/install.py",
     "connector/hermes/bridge/native_turn.py",
     "connector/hermes/bridge/worker.py",
     "connector/hermes/bridge/README.md",

@@ -4,6 +4,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
@@ -74,7 +75,17 @@ class SetupOptions(BaseModel):
     bridge_available: bool
 
 
-def _instructions(settings: Settings, kind: Kind, name: str, origin: str) -> str:
+def _bridge_available(settings: Settings, origin: str | None) -> bool:
+    return bool(
+        origin
+        and urlsplit(origin).hostname in {"127.0.0.1", "::1"}
+        and settings.ai_synthetic_mode
+        and settings.environment in {"development", "test"}
+    )
+
+
+def _instructions(settings: Settings, body: SetupInput, origin: str) -> str:
+    kind, name = body.kind, body.name
     data, filename = package_bytes(settings, kind)
     ca = (
         f"Попроси оператора передать публичный CA отдельно. Проверь SHA-256 файла CA "
@@ -83,24 +94,38 @@ def _instructions(settings: Settings, kind: Kind, name: str, origin: str) -> str
         if settings.connector_ca_sha256
         else "Проверь TLS системным доверенным хранилищем."
     )
-    mode = (
-        "отдельный профиль и режим Agent Bridge" if kind == "bridge" else "режим Hermes Connector"
-    )
-    return (
+    common = (
         f"Установи AgentCore {kind} {VERSION} для Hermes 0.21.5 и AgentCore API v1. "
-        f"Выбери {mode}. Имя регистрации: {json.dumps(name, ensure_ascii=False)}.\n\n"
+        f"Имя регистрации (--name): {json.dumps(name, ensure_ascii=False)}.\n\n"
         f"Скачай {filename} с {origin}/api/v1/connector/releases/{VERSION}/{kind}.\n"
         f"SHA-256 архива: {sha256(data).hexdigest()}\n"
         "Сверь хеш из этой инструкции перед распаковкой и запуском установщика. "
         "Код установки берётся из проверенного архива. "
         f"Машинный API: {origin}. {ca}\n\n"
-        "На Linux запусти connector/installers/install.sh. "
-        "Передай --archive, --sha256, --origin и выбранный --profile-dir. "
+        "Запусти connector/installers/install.sh на Linux или install.ps1 на Windows. "
+        "Передай --archive, --sha256, --origin и выбранный --profile-dir.\n"
+    )
+    private_invitation = (
+        "Приглашение оператор вводит скрыто в терминале после защищённой передачи. "
+        "Не проси его в истории чата или промпте.\n"
+    )
+    if kind == "bridge":
+        roles = " ".join(f"--role {role}" for role in body.roles)
+        return (
+            common
+            + "Установи Agent Bridge для синтетических заданий. Выбери новый пустой профиль. "
+            "Передай --kind bridge, --state-dir, --hermes-python, --hermes-source, "
+            f"--synthetic-provider с согласованным loopback-адресом и {roles}. "
+            "Выполни команды enroll, start и diagnose с --kind bridge и тем же --state-dir.\n"
+            + private_invitation
+        )
+    return (
+        common + "Установи Hermes Connector для поиска инструментов и разрешённых действий. "
         "Для рабочего Unix-socket используй путь, согласованный оператором. "
         "Настройку доверенного помощника, регистрацию и старт выполняй в отдельном "
-        "операторском контуре. Приглашение оператор вводит скрыто в терминале после "
-        "защищённой передачи. Не проси его в истории чата или промпте.\n"
-        "Проверь установку через python -m connector.install diagnose --state-dir <private-state>. "
+        "операторском контуре. "
+        + private_invitation
+        + "Для проверки запусти python -m connector.install diagnose --state-dir <private-state>. "
         "Проверь обнаружение навыка в новом сеансе. "
         "Сохрани настройки Hermes, память и другие skills. "
         "При проблеме сообщи точный код без приглашения или ключа."
@@ -172,11 +197,11 @@ def _owned_setup(db: DbSession, actor: User, identity: UUID, *, lock: bool = Fal
 @router.get("/admin/connector-setups/options")
 def options(actor: AdminRead, request: Request) -> SetupOptions:
     settings = request.app.state.settings
+    origin = machine_origin(settings)
     return SetupOptions(
-        machine_origin=machine_origin(settings),
+        machine_origin=origin,
         connector_version=VERSION,
-        bridge_available=settings.ai_synthetic_mode
-        and settings.environment in {"development", "test"},
+        bridge_available=_bridge_available(settings, origin),
     )
 
 
@@ -195,6 +220,10 @@ def create_setup(
     if owner is None or not owner.can_sign_in:
         raise ApiError(404, "owner_not_found", "Active owner was not found.")
     if body.kind == "bridge":
+        if not _bridge_available(settings, origin):
+            raise ApiError(
+                403, "ai_profile_unverified", "Bridge requires an isolated local contour."
+            )
         permit(settings, body.project_slug)
         if not body.roles or len(set(body.roles)) != len(body.roles):
             raise ApiError(422, "invalid_invitation", "Select distinct Bridge roles.")
@@ -203,7 +232,7 @@ def create_setup(
         if body.roles or not body.scopes or len(set(body.scopes)) != len(body.scopes):
             raise ApiError(422, "invalid_invitation", "Select distinct Connector scopes.")
         scopes = list(body.scopes)
-    prompt = _instructions(settings, body.kind, body.name, origin)
+    prompt = _instructions(settings, body, origin)
     try:
         invitation, token = create_invitation(
             db, owner_id=owner_id, project_slug=body.project_slug, scopes=scopes, hours=body.hours
