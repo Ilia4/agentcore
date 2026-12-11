@@ -114,14 +114,23 @@ export async function signOut(): Promise<void> {
   }
 }
 
-export function signInError(error: unknown): string {
+export function signInError(error: unknown): readonly [string, string] {
   if (error instanceof ApiError && error.status === 429) {
-    return "Слишком много попыток. Повторите через минуту.";
+    return [
+      "Слишком много попыток. Повторите через минуту.",
+      "Too many attempts. Try again in a minute.",
+    ];
   }
   if (error instanceof ApiError && [401, 422].includes(error.status)) {
-    return "Проверьте имя пользователя и пароль.";
+    return [
+      "Проверьте имя пользователя и пароль.",
+      "Check your username and password.",
+    ];
   }
-  return "Не удалось войти. Повторите попытку.";
+  return [
+    "Не удалось войти. Повторите попытку.",
+    "Could not sign in. Try again.",
+  ];
 }
 
 export async function serviceStatus(

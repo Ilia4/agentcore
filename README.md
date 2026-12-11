@@ -150,6 +150,7 @@ Run `npm run check`, `npm run test`, and `npm run build` from `frontend/` to val
 - [Components, PostgreSQL, permissions and OpenAPI](docs/m14-architecture.md)
 - [Release readiness and migrations](docs/m14-infrastructure.md)
 - [Backup, restore, incidents and TLS checks](docs/m14-operations.md)
+- [Acceptance evidence and outstanding pilot decisions](docs/m14-acceptance.md)
 
 ## Verification
 

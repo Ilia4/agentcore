@@ -50,6 +50,31 @@ describe("AgentCore UI", () => {
     expect(fetch.mock.calls[1][1].headers.get("X-AgentCore-Request")).toBe("1");
   });
 
+  it("switches the signed-out login and its errors to English", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ code: "invalid_credentials" }, { status: 401 }),
+      ),
+    );
+    render(<App />);
+    await screen.findByRole("heading", { name: "Вход в AgentCore" });
+    fireEvent.change(screen.getByLabelText("Язык / Language"), {
+      target: { value: "en" },
+    });
+    await screen.findByRole("heading", { name: "Sign in to AgentCore" });
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "synthetic-user" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "synthetic-only" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Check your username and password.",
+    );
+  });
+
   it("reports DB readiness from the API and refreshes the result", async () => {
     history.replaceState(null, "", "#system-status");
     let databaseReady = false;

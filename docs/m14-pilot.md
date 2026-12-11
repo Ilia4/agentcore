@@ -56,7 +56,8 @@ helper. Удалите skill только из выбранного профил
 удаление данных по [retention](m03-collector.md#удаление-и-восстановление).
 Дальнейшее подключение зависит от решения владельца.
 
-Синтетические запуски в отдельном стенде — $(@{synthetic=True; tool=aggregate_table; version=1.0.0; digest=44fb1f95a9620b4d9feaed64342b8d660ab9aef1e20908bbda6af40e70d9b23b; execution_ids=System.Object[]}.execution_ids[0]) и
-$(@{synthetic=True; tool=aggregate_table; version=1.0.0; digest=44fb1f95a9620b4d9feaed64342b8d660ab9aef1e20908bbda6af40e70d9b23b; execution_ids=System.Object[]}.execution_ids[1]). Версия $(@{synthetic=True; tool=aggregate_table; version=1.0.0; digest=44fb1f95a9620b4d9feaed64342b8d660ab9aef1e20908bbda6af40e70d9b23b; execution_ids=System.Object[]}.version), пакет SHA-256 $(@{synthetic=True; tool=aggregate_table; version=1.0.0; digest=44fb1f95a9620b4d9feaed64342b8d660ab9aef1e20908bbda6af40e70d9b23b; execution_ids=System.Object[]}.digest).
+Синтетические запуски в отдельном стенде — `4d956819-21be-4ab4-9060-226d06547dd5`
+и `47408ff5-38ac-4c83-a837-e4ff919f44a4`. Версия `1.0.0`, SHA-256 пакета
+`44fb1f95a9620b4d9feaed64342b8d660ab9aef1e20908bbda6af40e70d9b23b`.
 Тесты — 23 passed, 1 skipped. Windows-сессия не могла создать symlink
 для одной проверки. Alembic прошёл.

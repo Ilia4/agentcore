@@ -97,8 +97,9 @@ function Frame({
 }
 
 function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
+  const t = useText();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<ReturnType<typeof signInError>>();
   const [mode, setMode] = useState<"login" | "register" | "recover">("login");
   const [visible, setVisible] = useState(false);
 
@@ -126,10 +127,10 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
   if (mode === "recover") return <PasswordForm back={() => setMode("login")} />;
   return (
     <section className="login-card">
-      <h1>Вход в AgentCore</h1>
+      <h1>{t(["Вход в AgentCore", "Sign in to AgentCore"])}</h1>
       <form onSubmit={submit} aria-busy={pending}>
         <label htmlFor="login-username">
-          Имя пользователя
+          {t(["Имя пользователя", "Username"])}
           <Input
             id="login-username"
             name="username"
@@ -140,7 +141,7 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
           />
         </label>
         <label htmlFor="login-password">
-          Пароль
+          {t(["Пароль", "Password"])}
           <Input
             id="login-password"
             name="password"
@@ -161,15 +162,19 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
           ) : (
             <Eye size={16} aria-hidden="true" />
           )}
-          {visible ? "Скрыть пароль" : "Показать пароль"}
+          {visible
+            ? t(["Скрыть пароль", "Hide password"])
+            : t(["Показать пароль", "Show password"])}
         </Button>
         {error && (
           <p className="feedback error" role="alert">
-            {error}
+            {t(error)}
           </p>
         )}
         <Button variant="primary" disabled={pending} type="submit">
-          {pending ? "Выполняется вход…" : "Войти"}
+          {pending
+            ? t(["Выполняется вход…", "Signing in…"])
+            : t(["Войти", "Sign in"])}
         </Button>
       </form>
       <button
@@ -177,14 +182,14 @@ function Login({ onSuccess }: { onSuccess: (profile: Profile) => void }) {
         type="button"
         onClick={() => setMode("register")}
       >
-        Зарегистрироваться
+        {t(["Зарегистрироваться", "Register"])}
       </button>
       <button
         className="button"
         type="button"
         onClick={() => setMode("recover")}
       >
-        Восстановить доступ
+        {t(["Восстановить доступ", "Recover access"])}
       </button>
     </section>
   );
@@ -394,14 +399,19 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
       >
         {identity.kind === "loading" && (
           <p className="feedback" role="status">
-            Проверяем сессию…
+            {t(["Проверяем сессию…", "Checking session…"])}
           </p>
         )}
         {identity.kind === "error" && (
           <div className="feedback error" role="alert">
-            <p>Не удалось проверить сессию.</p>
+            <p>
+              {t([
+                "Не удалось проверить сессию.",
+                "Could not check the session.",
+              ])}
+            </p>
             <button type="button" className="button" onClick={reloadIdentity}>
-              Повторить
+              {t(["Повторить", "Retry"])}
             </button>
           </div>
         )}
