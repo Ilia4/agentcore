@@ -140,3 +140,19 @@ export async function downloadPackage() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return sha;
 }
+
+export type PackageRelease = {
+  kind: "connector" | "bridge";
+  version: string;
+  released_on: string;
+  runtime: { name: string; versions: string[] };
+  api_versions: string[];
+  size: number;
+  sha256: string;
+  signature: string | null;
+  changelog: string[];
+};
+
+export function packageReleases(signal: AbortSignal) {
+  return json<PackageRelease[]>(`${ROOT}/connector-releases`, { signal });
+}

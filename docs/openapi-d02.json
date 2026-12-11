@@ -45,6 +45,89 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "Release": {
+        "properties": {
+          "api_versions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Api Versions",
+            "type": "array"
+          },
+          "changelog": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changelog",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "connector",
+              "bridge"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "released_on": {
+            "format": "date",
+            "title": "Released On",
+            "type": "string"
+          },
+          "runtime": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "title": "Runtime",
+            "type": "object"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "version",
+          "released_on",
+          "runtime",
+          "api_versions",
+          "size",
+          "sha256",
+          "changelog"
+        ],
+        "title": "Release",
+        "type": "object"
+      },
       "SetupInput": {
         "additionalProperties": false,
         "properties": {
@@ -367,6 +450,31 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/connector-releases": {
+      "get": {
+        "operationId": "releases_api_v1_admin_connector_releases_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Release"
+                  },
+                  "title": "Response Releases Api V1 Admin Connector Releases Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Releases",
+        "tags": [
+          "connector packages"
+        ]
+      }
+    },
     "/api/v1/admin/connector-setups": {
       "post": {
         "operationId": "create_setup_api_v1_admin_connector_setups_post",
@@ -529,6 +637,62 @@
         "summary": "Record Diagnostics",
         "tags": [
           "connector setup"
+        ]
+      }
+    },
+    "/api/v1/connector/releases/{version}/{kind}": {
+      "get": {
+        "operationId": "download_api_v1_connector_releases__version___kind__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "connector",
+                "bridge"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download",
+        "tags": [
+          "connector packages"
         ]
       }
     }

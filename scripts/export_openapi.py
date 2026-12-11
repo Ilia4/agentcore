@@ -18,7 +18,12 @@ D01_PREFIXES = (
     "/api/v1/auth/password/",
     "/api/v1/workspace/",
 )
-D02_PREFIXES = ("/api/v1/admin/connector-setups", "/api/v1/agents/diagnostics")
+D02_PREFIXES = (
+    "/api/v1/admin/connector-setups",
+    "/api/v1/agents/diagnostics",
+    "/api/v1/admin/connector-releases",
+    "/api/v1/connector/releases",
+)
 
 
 def approvals_contract(schema: dict) -> dict:

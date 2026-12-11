@@ -3,16 +3,18 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 AGENTCORE_MACHINE_DIR=$(mktemp -d)
 export AGENTCORE_MACHINE_DIR
+AGENTCORE_CONNECTOR_MACHINE_ORIGIN=https://127.0.0.1:18444
+export AGENTCORE_CONNECTOR_MACHINE_ORIGIN
 
 machine() {
-    "$root/scripts/production-compose.sh" -f "$root/compose.machine.yaml" \
-        --profile machine-ingress "$@"
+    "$root/scripts/production-compose.sh" "$@"
 }
 
 cleanup() {
     machine stop machine-edge >/dev/null 2>&1 || true
     machine rm -f machine-edge >/dev/null 2>&1 || true
     rm -f -- "$AGENTCORE_MACHINE_DIR/agentcore.conf" "$AGENTCORE_MACHINE_DIR/synthetic-body" \
+        "$AGENTCORE_MACHINE_DIR/archive.zip" "$AGENTCORE_MACHINE_DIR/headers" \
         "$AGENTCORE_MACHINE_DIR/tls/server.crt" "$AGENTCORE_MACHINE_DIR/tls/server.key"
     rmdir -- "$AGENTCORE_MACHINE_DIR/tls" "$AGENTCORE_MACHINE_DIR"
 }
@@ -51,6 +53,17 @@ request() {
 
 test "$(request "$origin/api/v1/agents/me")" = 401
 test "$(request "$origin/api/v1")" = 200
+test "$(request "$origin/api/v1/connector/releases/0.1.0/connector")" = 404
+test "$(request "$origin/api/v1/admin/connector-releases")" = 404
+for kind in connector bridge; do
+    curl --cacert "$cert" --interface "$gateway" \
+        --connect-to "127.0.0.1:18444:$address:8443" --fail --silent --show-error \
+        --dump-header "$AGENTCORE_MACHINE_DIR/headers" \
+        --output "$AGENTCORE_MACHINE_DIR/archive.zip" \
+        "$origin/api/v1/connector/releases/0.2.0/$kind"
+    sum=$(sha256sum "$AGENTCORE_MACHINE_DIR/archive.zip" | cut -d ' ' -f 1)
+    tr -d '\r' < "$AGENTCORE_MACHINE_DIR/headers" | grep -iq "^x-connector-sha256: $sum$"
+done
 test "$(request "$origin/")" = 404
 test "$(request "$origin/api/v1/admin/agents")" = 404
 test "$(request "$origin/api/v1/auth/session")" = 404

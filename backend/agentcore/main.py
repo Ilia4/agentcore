@@ -22,6 +22,7 @@ from agentcore.evaluation.experiment_routes import router as experiment_router
 from agentcore.evaluation.routes import router as evaluation_router
 from agentcore.gateway.installations import router as installations_router
 from agentcore.gateway.limits import install_gateway_body_limit
+from agentcore.gateway.releases import router as connector_releases_router
 from agentcore.gateway.routes import router as gateway_router
 from agentcore.identity.access_routes import router as access_router
 from agentcore.identity.management import router as management_router
@@ -77,6 +78,7 @@ def create_app(
     app.include_router(artifact_router)
     app.include_router(gateway_router)
     app.include_router(installations_router)
+    app.include_router(connector_releases_router)
     app.include_router(script_router)
     app.include_router(registry_search_router)
     app.include_router(registry_router)

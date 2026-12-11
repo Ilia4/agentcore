@@ -1,6 +1,9 @@
 services:
   api:
     networks: [default, machine]
+    environment:
+      AGENTCORE_CONNECTOR_MACHINE_ORIGIN: ${AGENTCORE_CONNECTOR_MACHINE_ORIGIN:-}
+      AGENTCORE_CONNECTOR_CA_SHA256: ${AGENTCORE_CONNECTOR_CA_SHA256:-}
   machine-edge:
     image: nginx:1.28-alpine
     profiles: [machine-ingress]

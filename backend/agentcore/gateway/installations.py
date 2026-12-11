@@ -1,12 +1,9 @@
 """Administrator-issued setup invitations and evidence from authenticated agents."""
 
 import json
-import re
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
-from pathlib import Path
 from typing import Literal
-from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
@@ -17,21 +14,19 @@ from agentcore.ai.bridge_provider import permit
 from agentcore.ai.models import AgentBridge
 from agentcore.ai.scopes import BRIDGE_SCOPES
 from agentcore.api.errors import ApiError
-from agentcore.config import BRIDGE_FILENAME, CONNECTOR_FILENAME, Settings
+from agentcore.config import Settings
 from agentcore.db.dependencies import DbSession
 from agentcore.db.models import Agent, AuditLog
 from agentcore.gateway.limits import rate_limit
 from agentcore.gateway.models import AgentConnection, AgentKey, Invitation
 from agentcore.gateway.registry import create_invitation
+from agentcore.gateway.releases import VERSION, Kind, machine_origin, package_bytes
 from agentcore.gateway.routes import AdminRead, AdminWrite, AgentAuth
 from agentcore.identity.models import User
 
 router = APIRouter(prefix="/api/v1", tags=["connector setup"])
-Kind = Literal["connector", "bridge"]
 Scope = Literal["tools:search", "tools:execute", "scripts:submit", "events:write"]
 Role = Literal["builder", "reviewer", "tester"]
-VERSION = CONNECTOR_FILENAME.removeprefix("agentcore-connector-").removesuffix(".zip")
-MAX_BYTES = 2 * 1024 * 1024
 
 
 def _default_scopes() -> list[Scope]:
@@ -77,49 +72,6 @@ class SetupOptions(BaseModel):
     machine_origin: str | None
     connector_version: str
     bridge_available: bool
-
-
-def machine_origin(settings: Settings) -> str | None:
-    value = settings.connector_machine_origin
-    if not value:
-        return None
-    try:
-        parsed = urlsplit(value)
-        if (
-            parsed.scheme != "https"
-            or not parsed.hostname
-            or not re.fullmatch(r"[a-z0-9.:-]+", parsed.hostname)
-            or parsed.username is not None
-            or parsed.password is not None
-            or parsed.path not in {"", "/"}
-            or parsed.port == 0
-            or any(character in value for character in "?#")
-            or any(character.isspace() or ord(character) < 32 for character in value)
-        ):
-            return None
-    except ValueError:
-        return None
-    return value.rstrip("/")
-
-
-def package_for(settings: Settings, kind: Kind) -> tuple[Path, str]:
-    if kind == "bridge":
-        return settings.ai_bridge_archive, BRIDGE_FILENAME
-    return settings.connector_archive, CONNECTOR_FILENAME
-
-
-def package_bytes(settings: Settings, kind: Kind) -> tuple[bytes, str]:
-    path, filename = package_for(settings, kind)
-    try:
-        with path.open("rb") as stream:
-            data = stream.read(MAX_BYTES + 1)
-        if not data.startswith(b"PK\x03\x04") or len(data) > MAX_BYTES:
-            raise OSError
-    except OSError:
-        raise ApiError(
-            503, "connector_package_unavailable", "Connector package is unavailable."
-        ) from None
-    return data, filename
 
 
 def _instructions(settings: Settings, kind: Kind, name: str, origin: str) -> str:

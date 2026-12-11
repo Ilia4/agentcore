@@ -9,6 +9,7 @@ import {
   invite,
   keys,
   type Owner,
+  packageReleases,
   revoke,
   rotate,
   type Scope,
@@ -193,6 +194,53 @@ function InvitationForm({
   );
 }
 
+function PackageReleases() {
+  const t = useText();
+  const { state, reload } = useRemote(packageReleases);
+  if (state.kind === "loading") {
+    return <p role="status">{t(["Загружаем версии…", "Loading releases…"])}</p>;
+  }
+  if (state.kind === "error") {
+    return (
+      <button type="button" className="button" onClick={reload}>
+        {t(["Повторить загрузку версий", "Retry loading releases"])}
+      </button>
+    );
+  }
+  if (!Array.isArray(state.value) || !state.value.length) {
+    return <p>{t(["Пакеты недоступны.", "No packages are available."])}</p>;
+  }
+  return state.value.map((release) => (
+    <details key={`${release.kind}-${release.version}`}>
+      <summary>
+        AgentCore {release.kind === "bridge" ? "Bridge" : "Connector"}{" "}
+        {release.version}
+      </summary>
+      <p>
+        {release.released_on} · {release.runtime.name}{" "}
+        {release.runtime.versions.join(", ")}
+        {" · API "}
+        {release.api_versions.join(", ")}
+        {" · "}
+        {release.size.toLocaleString()} {t(["байт", "bytes"])}
+      </p>
+      <p>
+        SHA-256 <code>{release.sha256}</code>
+      </p>
+      {release.signature && (
+        <p>
+          {t(["Подпись", "Signature"])} <code>{release.signature}</code>
+        </p>
+      )}
+      <ul>
+        {release.changelog.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </details>
+  ));
+}
+
 function PackagePanel() {
   const t = useText();
   const [sha, setSha] = useState("");
@@ -209,8 +257,8 @@ function PackagePanel() {
       <ol>
         <li>
           {t([
-            "Распакуйте ZIP и откройте инструкцию Hermes внутри пакета.",
-            "Extract the ZIP and open the Hermes guide in the package.",
+            "Сверьте SHA-256 ZIP перед распаковкой и откройте инструкцию Hermes.",
+            "Verify the ZIP SHA-256 before extraction and open the Hermes guide.",
           ])}
         </li>
         <li>
@@ -259,6 +307,7 @@ function PackagePanel() {
           ])}
         </p>
       )}
+      <PackageReleases />
     </section>
   );
 }

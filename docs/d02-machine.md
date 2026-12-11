@@ -27,7 +27,8 @@ loopback. Для VPN явно укажите согласованный прив
 
 ```sh
 python3 scripts/render-machine-proxy.py <config-directory>/agentcore.conf --source 192.0.2.1
-scripts/production-compose.sh -f "$PWD/compose.machine.yaml" --profile machine-ingress config --quiet
+export AGENTCORE_MACHINE_DIR=/path/to/machine-config
+scripts/production-compose.sh config --quiet
 ```
 
 Методы и пути ограничены на уровне таблицы Nginx. Запрещены UI, admin,
@@ -50,6 +51,15 @@ Ruff и Alembic. Локальный движок Docker недоступен. Т
 404. Сверена контрольная сумма прежнего allowlist браузерного входа.
 Сертификат IP подписан действующим частным CA и проверен клиентом.
 Срок действия новой пары ограничен сроком CA.
+
+Перед обновлением рабочего стека экспортируйте утверждённые
+`AGENTCORE_MACHINE_DIR`, `AGENTCORE_MACHINE_BIND` и `AGENTCORE_MACHINE_PORT`
+в оболочке оператора. Обёртка добавляет отдельную сеть и профиль.
+Для мастера и выдачи архивов задайте `AGENTCORE_CONNECTOR_MACHINE_ORIGIN`
+и `AGENTCORE_CONNECTOR_CA_SHA256` в защищённом окружении. Для обновления
+списка источников отрендерите конфигурацию заново, пересоздайте только
+`machine-edge`, проверьте `nginx -t` и ответы из двух источников. Новый
+образ приложения для изменения allowlist не требуется.
 
 Для продления существующего браузерного TLS сохраните проверенную пару
 сертификат и ключ, подготовьте новый сертификат с прежним SAN IP от

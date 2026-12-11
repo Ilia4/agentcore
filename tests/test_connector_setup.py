@@ -1,5 +1,6 @@
 from hashlib import sha256
 
+from connector.common.package import verify_archive
 from connector.distribution import build
 from fastapi.testclient import TestClient
 from test_compute_api import compute as compute
@@ -11,12 +12,15 @@ PATH = "/api/v1/admin/connector-setups"
 
 def _client(settings, tmp_path):
     archive = tmp_path / "synthetic-connector.zip"
+    bridge_archive = tmp_path / "synthetic-bridge.zip"
     build(archive)
+    build(bridge_archive, bridge=True)
     configured = settings.model_copy(
         update={
             "connector_machine_origin": "https://agentcore.example.invalid",
             "connector_ca_sha256": "1" * 64,
             "connector_archive": archive,
+            "ai_bridge_archive": bridge_archive,
         }
     )
     return TestClient(create_app(configured)), sha256(archive.read_bytes()).hexdigest()
@@ -111,3 +115,30 @@ def test_setup_cancel_requires_owner_admin_and_blocks_enrollment(compute, tmp_pa
         assert client.delete(path, headers=csrf).status_code == 204
         assert client.get(path).json()["revoked_at"]
         assert _enroll(client, system["invitation"]).status_code == 403
+
+
+def test_release_metadata_and_download_match_exact_packages(compute, tmp_path):
+    _, _, settings, _ = compute
+    instance, _ = _client(settings, tmp_path)
+    metadata = "/api/v1/admin/connector-releases"
+    machine = "/api/v1/connector/releases"
+    with instance as client:
+        assert client.get(metadata).status_code == 401
+        assert client.get(f"{machine}/0.1.0/connector").status_code == 404
+        _csrf(client)
+        releases = client.get(metadata).json()
+        assert [row["kind"] for row in releases] == ["connector", "bridge"]
+        for release in releases:
+            response = client.get(f"{machine}/{release['version']}/{release['kind']}")
+            assert response.status_code == 200
+            assert response.headers["Content-Type"] == "application/zip"
+            assert response.headers["X-Connector-SHA256"] == release["sha256"]
+            assert len(response.content) == release["size"]
+            assert release["runtime"]["versions"] == ["0.21.5"]
+            assert release["api_versions"] == ["v1"]
+            assert release["released_on"] and release["changelog"] and release["signature"] is None
+            target = tmp_path / "downloaded.zip"
+            target.write_bytes(response.content)
+            assert "connector/install.py" in verify_archive(target, release["sha256"])
+    with TestClient(create_app(settings)) as disabled:
+        assert disabled.get(f"{machine}/0.2.0/connector").status_code == 404
