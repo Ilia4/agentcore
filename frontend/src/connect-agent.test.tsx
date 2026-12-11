@@ -74,6 +74,72 @@ it("localizes the invitation and download controls in English", async () => {
   expect(screen.getByText("No agents have been registered.")).toBeTruthy();
 });
 
+it("copies setup instructions without the invitation and shows confirmed status", async () => {
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal("navigator", { clipboard: { writeText } });
+  const setup = {
+    id: "synthetic-setup",
+    created_at: expires,
+    revoked_at: null,
+    package_downloaded_at: null,
+    enrolled_at: null,
+    configuration_confirmed_at: null,
+    heartbeat_at: null,
+    diagnostics_completed_at: null,
+    connected: false,
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (path.endsWith("/connector-setups/options")) {
+        return Response.json({
+          machine_origin: "https://agentcore.example.invalid",
+          connector_version: "0.2.0",
+          bridge_available: false,
+        });
+      }
+      if (path.endsWith("/connector-setups") && init?.method === "POST") {
+        return Response.json({
+          setup,
+          invitation: "synthetic-private-invitation",
+          instructions: "Synthetic verified installation instructions",
+        });
+      }
+      if (path.endsWith("/synthetic-setup")) {
+        return Response.json({
+          ...setup,
+          enrolled_at: expires,
+          heartbeat_at: expires,
+          connected: true,
+        });
+      }
+      return Response.json(
+        path.includes("/agent-owners") ? [profile] : { items: [], total: 0 },
+      );
+    }),
+  );
+  render(
+    <LocaleProvider language="en">
+      <ConnectAgentPage profile={profile} />
+    </LocaleProvider>,
+  );
+  await screen.findByRole("heading", { name: "Set up an agent" });
+  fireEvent.change(screen.getByLabelText("Project"), {
+    target: { value: "synthetic-tools" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Create invitation" }));
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Copy instructions for the AI agent",
+    }),
+  );
+  expect(writeText).toHaveBeenCalledWith(
+    "Synthetic verified installation instructions",
+  );
+  expect(screen.queryByDisplayValue("synthetic-private-invitation")).toBeNull();
+  await screen.findByText("Connected", { selector: "strong" });
+});
+
 it("creates invitation and rotates, revokes and disables with protected mutations", async () => {
   vi.spyOn(document, "cookie", "get").mockReturnValue(
     "agentcore_csrf=synthetic-fixture",

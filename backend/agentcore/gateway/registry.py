@@ -59,9 +59,16 @@ def redeem_invitation(
     if (
         invitation is None
         or invitation.consumed_at is not None
+        or invitation.revoked_at is not None
         or invitation.expires_at <= datetime.now(UTC)
     ):
         raise ApiError(403, "invalid_invitation", "Invitation is invalid or expired.")
+    if invitation.installation_protocol is not None and (
+        runtime != "hermes"
+        or f"agentcore-protocol:{invitation.installation_protocol}" not in capabilities
+        or name != invitation.installation_name
+    ):
+        raise ApiError(403, "invalid_invitation", "Invitation is bound to another setup.")
     agent = Agent(
         name=name,
         runtime=runtime,

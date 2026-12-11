@@ -15,6 +15,7 @@ import {
   scopes,
   setAgentStatus,
 } from "./connector-admin-api";
+import { ConnectorSetup } from "./connector-setup";
 import { useText } from "./locale";
 import { useRemote } from "./use-remote";
 import "./connect-agent.css";
@@ -499,7 +500,13 @@ export function ConnectAgentPage({
       {state.kind === "ready" && (
         <>
           <div className="connect-grid">
-            <InvitationForm profile={profile} owners={state.value.owners} />
+            <ConnectorSetup
+              profile={profile}
+              owners={state.value.owners}
+              fallback={
+                <InvitationForm profile={profile} owners={state.value.owners} />
+              }
+            />
             <PackagePanel />
           </div>
           <section

@@ -153,6 +153,28 @@ class AgentCoreClient:
     def heartbeat(self, metadata: JsonObject | None = None) -> JsonObject:
         return self._send("heartbeat", metadata, retry=False)
 
+    def report_diagnostics(self) -> JsonObject | None:
+        key = self._key()
+        if not isinstance(key, str) or not KEY.fullmatch(key):
+            raise ConnectorError("missing_credential")
+        try:
+            status, value = exchange(
+                self._endpoint, "POST", "/api/v1/agents/diagnostics", None, key, self._timeout
+            )
+        except ConnectorError as error:
+            if error.status == 404:
+                return None
+            raise
+        if (
+            status != 200
+            or not isinstance(value.get("recorded_at"), str)
+            or not isinstance(value.get("scopes"), list)
+            or not all(isinstance(scope, str) for scope in value["scopes"])
+            or value.get("execution") not in {"disabled", "unknown"}
+        ):
+            raise ConnectorError("invalid_response")
+        return value
+
     def get_agent_info(self) -> JsonObject:
         return self._send("agent_info")
 

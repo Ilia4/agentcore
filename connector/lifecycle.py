@@ -148,6 +148,7 @@ def _diagnose(state: Path) -> dict:
         if config.telemetry and location.is_file()
         else None
     )
+    recorded = helper.client.report_diagnostics()
     return {
         "agent_id": agent["id"],
         "origin": config.origin,
@@ -161,8 +162,9 @@ def _diagnose(state: Path) -> dict:
         "helper_running": is_running(state),
         "telemetry_enabled": config.telemetry,
         "buffer": buffer,
-        "scopes": None,
-        "execution": None,
+        "scopes": recorded["scopes"] if recorded else None,
+        "execution": recorded["execution"] if recorded else None,
+        "diagnostics_recorded_at": recorded["recorded_at"] if recorded else None,
     }
 
 

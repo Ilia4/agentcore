@@ -18,6 +18,7 @@ D01_PREFIXES = (
     "/api/v1/auth/password/",
     "/api/v1/workspace/",
 )
+D02_PREFIXES = ("/api/v1/admin/connector-setups", "/api/v1/agents/diagnostics")
 
 
 def approvals_contract(schema: dict) -> dict:
@@ -63,6 +64,7 @@ def main() -> None:
         (ROOT / "docs" / "openapi-m12.json", select_contract(schema, M12_PREFIXES)),
         (ROOT / "docs" / "openapi-m13.json", select_contract(schema, M13_PREFIXES)),
         (ROOT / "docs" / "openapi-d01.json", select_contract(schema, D01_PREFIXES)),
+        (ROOT / "docs" / "openapi-d02.json", select_contract(schema, D02_PREFIXES, bearer=True)),
     ):
         target.write_text(
             json.dumps(contract, ensure_ascii=False, sort_keys=True, indent=2) + "\n",

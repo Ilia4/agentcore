@@ -9,6 +9,7 @@ map "$request_method:$uri" $agentcore_machine_route {
     "POST:/api/v1/agents/enroll" 1;
     "GET:/api/v1/agents/me" 1;
     "POST:/api/v1/agents/heartbeat" 1;
+    "POST:/api/v1/agents/diagnostics" 1;
     "POST:/api/v1/events" 1;
     "POST:/api/v1/scripts" 1;
     "POST:/api/v1/tools/search" 1;

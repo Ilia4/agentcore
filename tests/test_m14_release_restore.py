@@ -56,7 +56,7 @@ def test_restore_d01_snapshot_before_upgrading_to_m13(empty_schema, tmp_path, mo
             timeout=30,
         )
 
-    command.upgrade(config, "0037")
+    command.upgrade(config, "head")
     database = register_pending(scoped_url)
     engine = create_engine(url)
     try:
@@ -96,6 +96,8 @@ def test_restore_d01_snapshot_before_upgrading_to_m13(empty_schema, tmp_path, mo
             metadata = ArtifactInfo.model_validate(upload.json())
             download = upload.headers["Location"] + "/content"
             cookies = dict(client.cookies)
+        # Use the current API to seed compatible rows, then take a D01-schema snapshot.
+        command.downgrade(config, "0037")
         with engine.begin() as conn:
             conn.execute(
                 text(
@@ -131,7 +133,7 @@ def test_restore_d01_snapshot_before_upgrading_to_m13(empty_schema, tmp_path, mo
         run_pg(
             "pg_restore", "--dbname", url.database, "--single-transaction", "--no-owner", snapshot
         )
-        for revision in ("0037", "0038", "0039"):
+        for revision in ("0037", "0038", "0039", "0040"):
             command.upgrade(config, revision)
             with engine.connect() as conn:
                 assert conn.scalar(text("SELECT version_num FROM alembic_version")) == revision

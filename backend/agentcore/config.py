@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     execution_agent_queue: int = Field(default=8, ge=1, le=100)
     execution_project_queue: int = Field(default=24, ge=1, le=200)
     connector_archive: Path = Path("dist") / CONNECTOR_FILENAME
+    connector_machine_origin: str | None = None
+    connector_ca_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     pattern_threshold: float = Field(default=0.80, ge=0.5, le=1)
     pattern_min_tasks: int = Field(default=3, ge=2, le=100)
     ai_synthetic_mode: bool = False

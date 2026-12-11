@@ -18,6 +18,10 @@ class Invitation(Base):
     scopes: Mapped[list[str]] = mapped_column(JSONB)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    installation_kind: Mapped[str | None] = mapped_column(String(12))
+    installation_name: Mapped[str | None] = mapped_column(String(128))
+    installation_protocol: Mapped[int | None]
     agent_id: Mapped[UUID | None] = mapped_column(ForeignKey("agents.id", ondelete="RESTRICT"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
@@ -44,3 +48,4 @@ class AgentConnection(Base):
     collection_mode: Mapped[str] = mapped_column(String(16))
     telemetry_enabled: Mapped[bool]
     reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    diagnostics_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -391,7 +391,11 @@ def main() -> None:
                 name=options.name,
                 runtime="hermes",
                 runtime_version=options.runtime_version,
-                capabilities=[f"connector:{VERSION}", f"collection:{config.mode}"],
+                capabilities=[
+                    "agentcore-protocol:1",
+                    f"connector:{VERSION}",
+                    f"collection:{config.mode}",
+                ],
                 save_key=register_key,
             )
             print(json.dumps({"agent_id": result["agent"]["id"], "key_id": result["key"]["id"]}))
