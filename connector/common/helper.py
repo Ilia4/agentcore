@@ -276,13 +276,18 @@ class Helper:
                 and result.get("status") in {"succeeded", "failed", "timed_out", "cancelled"}
                 and result.get("finished_at")
             ):
+                finished_at = datetime.fromisoformat(result["finished_at"])
                 event_id = uuid5(NAMESPACE_URL, f"agentcore:execution:{result['execution_id']}")
-                self._record_telemetry(
-                    "tool.executed",
-                    {key: result[key] for key in ("tool_id", "version", "status", "duration_ms")},
-                    event_id=str(event_id),
-                    occurred_at=result["finished_at"],
-                )
+                if finished_at.utcoffset() is not None:
+                    self._record_telemetry(
+                        "tool.executed",
+                        {
+                            key: result[key]
+                            for key in ("tool_id", "version", "status", "duration_ms")
+                        },
+                        event_id=str(event_id),
+                        occurred_at=finished_at.astimezone(UTC).isoformat(),
+                    )
             return result
         except (TypeError, ValueError, AttributeError):
             raise ConnectorError("invalid_request") from None

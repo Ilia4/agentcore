@@ -2,6 +2,7 @@
 
 import json
 import socket
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
@@ -254,17 +255,19 @@ def test_synthetic_driver_scenarios_a_through_f(compute, tmp_path, monkeypatch):
         checked("report_observation", **snapshot)
         checked("report_observation", **snapshot)
         assert helper.outbox is not None
-        for _ in range(3):
+        for _ in range(7):
             assert helper.outbox.drain_one(helper.client.report_event) == "delivered"
+        assert helper.outbox.drain_one(helper.client.report_event) == "empty"
         with database.session() as db:
             calls = db.scalars(select(ModelCall)).all()
             assert sorted(c.total_tokens for c in calls if c.total_tokens is not None) == [14]
             assert len(calls) == 2 and all(str(c.task_id) == str(task) for c in calls)
             [record] = db.scalars(select(SessionUsageSnapshot)).all()
             assert record.payload["total_tokens"] == 20 and record.task_id is None
-            assert not any(
-                "synthetic-private" in json.dumps(row.payload) for row in db.scalars(select(Event))
-            )
+            events = db.scalars(select(Event)).all()
+            counts = Counter(row.event_type for row in events)
+            assert counts["tool.searched"] == counts["tool.executed"] == 2
+            assert not any("synthetic-private" in json.dumps(row.payload) for row in events)
 
         # A second credential with search-only scope proves separation before revocation.
         limited = browser.post(

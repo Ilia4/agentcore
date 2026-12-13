@@ -68,6 +68,9 @@ def test_setup_prompt_is_separate_and_only_observed_stages_are_recorded(compute,
         invite = receipt["invitation"]
         prompt = receipt["instructions"]
         assert invite not in prompt and digest in prompt and "1" * 64 in prompt
+        assert all(
+            term in prompt for term in ("--component client", "--component helper", "--socket")
+        )
         assert (
             "https://agentcore.example.invalid/api/v1/connector/releases/0.2.0/connector" in prompt
         )
