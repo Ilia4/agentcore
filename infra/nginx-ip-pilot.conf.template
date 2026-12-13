@@ -13,8 +13,7 @@ server {
     resolver_timeout 3s;
     set $agentcore_ui http://ui:8080;
 
-    allow @OPERATOR_IP@;
-    deny all;
+    @WEB_ACCESS_RULES@
     client_max_body_size 64m;
     client_header_timeout 10s;
     client_body_timeout 20s;

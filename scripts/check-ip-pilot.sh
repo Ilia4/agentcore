@@ -44,4 +44,20 @@ test "$code" = 401
 code=$(trusted_curl --silent --show-error --output /dev/null \
     --write-out '%{http_code}' "$endpoint/openapi.json")
 test "$code" = 404
+
+python3 "$script_dir/render-ip-pilot.py" --public "$AGENTCORE_PILOT_DIR/agentcore.conf"
+"$compose" exec -T ip-edge nginx -t
+"$compose" exec -T ip-edge nginx -s reload
+public_curl() {
+    curl --cacert "$cert" --silent --show-error --retry 5 --retry-all-errors "$@"
+}
+public_curl --fail "$endpoint/" | grep -q '<title>AgentCore</title>'
+public_curl --fail "$endpoint/api/v1/auth/registration" | grep -q '"mode"'
+for path in /health/ready /api/v1/agents/enroll /api/v1/agents/me /api/v1/events \
+    /api/v1/ai/bridges/register /api/v1/ai/jobs/claim /api/v1/connector/releases/0.2.0/connector; do
+    code=$(public_curl --output /dev/null --write-out '%{http_code}' "$endpoint$path")
+    test "$code" = 404
+done
+code=$(public_curl --output /dev/null --write-out '%{http_code}' "$endpoint/api/v1/auth/session")
+test "$code" = 401
 "$compose" stop ip-edge
