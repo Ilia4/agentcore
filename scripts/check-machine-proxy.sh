@@ -28,6 +28,12 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=AgentCore synthetic
 python3 "$root/scripts/render-machine-proxy.py" "$AGENTCORE_MACHINE_DIR/agentcore.conf" \
     --source 192.0.2.1
 machine config --quiet
+(
+    export COMPOSE_PROFILES=telegram
+    services=$(machine config --services)
+    printf '%s\n' "$services" | grep -Fxq telegram
+    printf '%s\n' "$services" | grep -Fxq machine-edge
+)
 machine up -d --wait --wait-timeout 60 api machine-edge
 
 origin='https://127.0.0.1:18444'
