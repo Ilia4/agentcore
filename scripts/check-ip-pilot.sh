@@ -45,18 +45,44 @@ code=$(trusted_curl --silent --show-error --output /dev/null \
     --write-out '%{http_code}' "$endpoint/openapi.json")
 test "$code" = 404
 
-python3 "$script_dir/render-ip-pilot.py" --public "$AGENTCORE_PILOT_DIR/agentcore.conf"
-"$compose" exec -T ip-edge nginx -t
-"$compose" exec -T ip-edge nginx -s reload
 public_curl() {
-    curl --cacert "$cert" --silent --show-error --retry 5 --retry-all-errors "$@"
+    curl --cacert "$cert" --silent --show-error --max-time 3 "$@"
 }
+
+reload_edge() {
+    "$compose" exec -T ip-edge nginx -t
+    "$compose" exec -T ip-edge nginx -s reload
+}
+
+wait_for_status() {
+    path="$1"
+    expected="$2"
+    for attempt in 1 2 3 4 5; do
+        code=$(public_curl --output /dev/null --write-out '%{http_code}' "$endpoint$path") || code=000
+        if [ "$code" = "$expected" ]; then
+            return 0
+        fi
+        sleep 1
+    done
+    printf 'Expected %s on %s after proxy reload, received %s\n' "$expected" "$path" "$code" >&2
+    return 1
+}
+
+python3 "$script_dir/render-ip-pilot.py" 192.0.2.1 "$AGENTCORE_PILOT_DIR/agentcore.conf"
+reload_edge
+wait_for_status / 403
+python3 "$script_dir/render-ip-pilot.py" --public "$AGENTCORE_PILOT_DIR/agentcore.conf"
+reload_edge
+wait_for_status / 200
 public_curl --fail "$endpoint/" | grep -q '<title>AgentCore</title>'
-public_curl --fail "$endpoint/api/v1/auth/registration" | grep -q '"mode"'
+public_curl --fail "$endpoint/api/v1/auth/registration" | grep -q '"mode":"closed"'
 for path in /health/ready /api/v1/agents/enroll /api/v1/agents/me /api/v1/events \
     /api/v1/ai/bridges/register /api/v1/ai/jobs/claim /api/v1/connector/releases/0.2.0/connector; do
     code=$(public_curl --output /dev/null --write-out '%{http_code}' "$endpoint$path")
-    test "$code" = 404
+    if [ "$code" != 404 ]; then
+        printf 'Expected 404 on %s, received %s\n' "$path" "$code" >&2
+        exit 1
+    fi
 done
 code=$(public_curl --output /dev/null --write-out '%{http_code}' "$endpoint/api/v1/auth/session")
 test "$code" = 401

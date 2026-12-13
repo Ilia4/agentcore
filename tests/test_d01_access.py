@@ -6,6 +6,7 @@ from sqlalchemy import select, update
 from agentcore.config import Settings
 from agentcore.db.connection import Database
 from agentcore.db.models import Agent
+from agentcore.gateway import limits
 from agentcore.identity.bootstrap import bootstrap_admin
 from agentcore.identity.models import PasswordReset, RegistrationInvite, User
 from agentcore.main import create_app
@@ -40,7 +41,13 @@ def csrf(client):
     return {"X-CSRF-Token": client.cookies.get("agentcore_csrf")}
 
 
-def test_closed_registration_and_login_rate_limit(migrated_db):
+def test_closed_registration_and_login_rate_limit(migrated_db, monkeypatch):
+    class FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 1, 1, 12, 0, 30, tzinfo=tz)
+
+    monkeypatch.setattr(limits, "datetime", FixedDatetime)
     with TestClient(create_app(Settings(database_url=migrated_db))) as client:
         assert client.get(REGISTRATION).json() == {"mode": "closed"}
         assert register(client, "synthetic-closed").status_code == 403
