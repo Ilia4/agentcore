@@ -1,0 +1,3 @@
+name: agentcore-observer
+version: 0.2.0
+description: Opt-in AgentCore metadata observer for the isolated synthetic Hermes profile.

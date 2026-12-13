@@ -15,7 +15,7 @@ from pathlib import Path
 from threading import Event, Thread
 from time import monotonic
 from typing import cast
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from . import VERSION
 from .api_client import KEY, AgentCoreClient
@@ -224,6 +224,23 @@ class Helper:
         if self.outbox is not None:
             self.outbox.pause_auth()
 
+    def _record_telemetry(self, kind: str, payload: JsonObject, **metadata: str) -> None:
+        if self.outbox is None:
+            return
+        try:
+            self.outbox.enqueue(
+                {
+                    "schema_version": 1,
+                    "type": kind,
+                    "event_id": str(uuid4()),
+                    "occurred_at": datetime.now(UTC).isoformat(),
+                    "payload": payload,
+                    **metadata,
+                }
+            )
+        except ConnectorError:
+            return
+
     def _dispatch(self, operation: str, data: JsonObject) -> JsonObject:
         if operation == "report_observation" and self.config.telemetry and self.outbox is not None:
             return {"delivery": self.outbox.enqueue(data)}
@@ -246,13 +263,27 @@ class Helper:
         try:
             if operation == "search_tools":
                 result = self.client.search_tools(**{"top_k": 3, **data})
+                self._record_telemetry("tool.searched", {"result_count": len(result["items"])})
                 return {
                     **result,
                     "items": [
                         {name: hit[name] for name in SEARCH_FIELDS} for hit in result["items"]
                     ],
                 }
-            return cast(JsonObject, getattr(self.client, operation)(**data))
+            result = cast(JsonObject, getattr(self.client, operation)(**data))
+            if (
+                operation in {"execute_tool", "get_execution", "cancel_execution"}
+                and result.get("status") in {"succeeded", "failed", "timed_out", "cancelled"}
+                and result.get("finished_at")
+            ):
+                event_id = uuid5(NAMESPACE_URL, f"agentcore:execution:{result['execution_id']}")
+                self._record_telemetry(
+                    "tool.executed",
+                    {key: result[key] for key in ("tool_id", "version", "status", "duration_ms")},
+                    event_id=str(event_id),
+                    occurred_at=result["finished_at"],
+                )
+            return result
         except (TypeError, ValueError, AttributeError):
             raise ConnectorError("invalid_request") from None
 
@@ -287,6 +318,8 @@ class Helper:
             except ConnectorError as error:
                 if error.status == 401:
                     self._pause_auth()
+                elif error.code in {"api_unavailable", "invalid_response", "tls_error"}:
+                    self._note_connection_error(error.code)
             done.wait(0.7)
 
 

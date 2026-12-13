@@ -1,11 +1,25 @@
 import json
+import os
+import socket
+import subprocess
 from datetime import UTC, datetime
+from pathlib import Path
+from threading import Event as Signal
+from threading import Thread
+from time import monotonic, sleep
 from uuid import uuid4
 
+import pytest
 from connector.common.contracts import valid
+from connector.common.event_buffer import EventBuffer
+from connector.common.helper import Configuration, Helper, save_credential, serve
+from connector.hermes.agentcore.client import ask
 from connector.hermes.observations import Binding, HermesObserver, session_snapshot
+from connector.install import install
 from sqlalchemy import select
+from test_ai_native_pilot import serve_app
 from test_compute_api import compute as compute
+from test_connector_install import options
 from test_scripts_api import enroll
 
 from agentcore.db.models import Event, ModelCall
@@ -126,3 +140,102 @@ def test_gateway_keeps_observation_fields_and_deduplicates_model_record(compute)
         assert row.payload["phase"] == "service"
         assert row.payload["retry_count"] == 0
         assert usage.total_tokens == 14 and usage.reasoning_tokens is None
+
+
+def test_helper_records_one_terminal_execution_from_synthetic_api_replies(tmp_path, monkeypatch):
+    config = tmp_path / "synthetic-helper.json"
+    config.write_text('{"origin":"http://127.0.0.1:8080","synthetic_loopback_port":17500}')
+    helper = Helper(Configuration.load(config))
+    helper.outbox = EventBuffer(tmp_path / "synthetic-events.sqlite", str(uuid4()))
+    execution_id = str(uuid4())
+    reply = {
+        "execution_id": execution_id,
+        "tool_id": "synthetic_table_tool",
+        "version": "1.0.0",
+        "status": "succeeded",
+        "finished_at": datetime.now(UTC).isoformat(),
+        "duration_ms": None,
+        "output": "synthetic-private-marker",
+    }
+    monkeypatch.setattr(helper.client, "get_execution", lambda **_: reply)
+    for _ in range(2):
+        helper.dispatch("get_execution", {"execution_id": execution_id})
+    received = []
+    assert helper.outbox.drain_one(received.append) == "delivered"
+    [event] = received
+    assert event["type"] == "tool.executed" and event["payload"]["duration_ms"] is None
+    assert "private-marker" not in repr(event)
+    assert helper.outbox.drain_one(received.append) == "empty"
+
+
+def test_installed_observer_real_hermes_hook_and_helper_delivery(compute, tmp_path):
+    executable, python, source = (
+        os.environ.get(f"AGENTCORE_NATIVE_HERMES_{suffix}")
+        for suffix in ("EXECUTABLE", "PYTHON", "SOURCE")
+    )
+    if not executable or not python or not source:
+        pytest.skip("Set verified Hermes 0.21.5 launcher, runtime Python and source paths")
+    browser, db, _, _ = compute
+    header = enroll(browser, "synthetic-observer", ["events:write", "tools:search"])
+    args = options(tmp_path)
+    args.hermes, args.hermes_python, args.hermes_source = map(Path, (executable, python, source))
+    args.telemetry = True
+    with socket.socket() as test_socket:
+        test_socket.bind(("127.0.0.1", 0))
+        args.synthetic_port = test_socket.getsockname()[1]
+    with serve_app(browser.app) as origin:
+        args.origin = origin
+        receipt = install(args)
+        assert receipt["observer_installed"] is True
+        assert receipt["observer_activation"] == "requires_hermes_profile_approval"
+        # A fresh synthetic fixture represents an already approved Hermes profile.
+        (args.profile_dir / "config.yaml").write_text(
+            "plugins:\n  enabled:\n    - agentcore-observer\n", encoding="utf-8"
+        )
+        save_credential(tmp_path / "agent.credential", header["Authorization"].split()[1])
+        config = tmp_path / "helper.json"
+        config.write_text(
+            json.dumps(
+                {
+                    "origin": origin,
+                    "synthetic_loopback_port": args.synthetic_port,
+                    "telemetry_enabled": True,
+                }
+            ),
+            encoding="utf-8",
+        )
+        helper = Helper(Configuration.load(config))
+        stop, ready = Signal(), Signal()
+        thread = Thread(target=serve, args=(helper, stop.is_set, ready.set), daemon=True)
+        thread.start()
+        try:
+            assert ready.wait(8)
+            settings = args.profile_dir / "skills" / "agentcore" / "connection.json"
+            assert "result" in ask("search_tools", {"query": "synthetic tables"}, settings=settings)
+            probe = Path(__file__).with_name("native_hermes_observer_probe.py")
+            env = {key: value for key, value in os.environ.items() if not key.startswith("PYTHON")}
+            env.update({"PYTHONPATH": source, "HERMES_HOME": str(args.profile_dir)})
+            result = subprocess.run(
+                [python, str(probe)],
+                env=env,
+                cwd=tmp_path,
+                timeout=30,
+                capture_output=True,
+            )
+            assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
+            kinds = {"model.usage", "tool.searched", "task.started", "task.completed"}
+            deadline = monotonic() + 8
+            while True:
+                with db.session() as session:
+                    events = session.scalars(select(Event)).all()
+                    calls = session.scalars(select(ModelCall)).all()
+                if kinds <= {item.event_type for item in events} or monotonic() >= deadline:
+                    break
+                sleep(0.1)
+            assert {item.event_type for item in events} == kinds
+            assert len(calls) == 1 and calls[0].total_tokens == 14
+            assert calls[0].reasoning_tokens is None
+            assert "synthetic-private-marker" not in repr([item.payload for item in events])
+        finally:
+            stop.set()
+            thread.join(10)

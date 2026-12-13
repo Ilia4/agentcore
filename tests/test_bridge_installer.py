@@ -46,7 +46,7 @@ def _options(tmp_path, *, origin="http://127.0.0.1:8000"):
 
 def test_bridge_installer_rejects_work_profile_public_gateway_and_connector_zip(tmp_path):
     args = _options(tmp_path, origin="https://agentcore.example.invalid")
-    args.profile_dir.mkdir()
+    args.profile_dir.mkdir(mode=0o700)
     existing = args.profile_dir / "config.yaml"
     existing.write_text("model: synthetic-unchanged\n")
     with pytest.raises(ConnectorError, match="separate_empty_bridge_profile_required"):

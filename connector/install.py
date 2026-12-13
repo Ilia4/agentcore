@@ -322,6 +322,8 @@ def install(options: argparse.Namespace) -> dict:
     link = _connection(options)
     ca = _trusted_ca(options.ca_file, options.ca_sha256)
     synthetic = options.synthetic_port is not None
+    if options.telemetry and not synthetic:
+        raise ConnectorError("telemetry_requires_approved_runtime_policy")
     endpoint = Endpoint.parse(options.origin, allow_local_http=synthetic, ca_certificate=ca)
     if synthetic and endpoint.hostname not in {"127.0.0.1", "::1"}:
         raise ConnectorError("synthetic_loopback_required")
@@ -358,8 +360,6 @@ def install(options: argparse.Namespace) -> dict:
             "collection_mode": options.collection,
             "telemetry_enabled": options.telemetry,
         }
-        if options.telemetry and not synthetic:
-            raise ConnectorError("telemetry_requires_approved_runtime_policy")
         if ca:
             config["ca_sha256"] = options.ca_sha256
             existing_ca = state / "trusted-ca.pem"
@@ -382,6 +382,12 @@ def install(options: argparse.Namespace) -> dict:
 
     if component in {"client", "both"}:
         _skill(profile, files, link, receipt, options.command == "update")
+        if options.telemetry:
+            from .telemetry import install_observer
+
+            install_observer(profile, files, update=options.command == "update")
+            response["observer_installed"] = True
+            response["observer_activation"] = "requires_hermes_profile_approval"
         try:
             found = hermes(
                 options, profile, "skills", "list", "--source", "local", "--enabled-only"
@@ -400,6 +406,8 @@ def manage(options: argparse.Namespace) -> dict:
 
     state = private_state(options.state_dir) if options.state_dir else None
     if options.command == "uninstall":
+        from .telemetry import remove_observer
+
         if state and (state / MARKER).is_file():
             lifecycle.stop(state)
             installed, _ = lifecycle.installation(state)
@@ -408,6 +416,7 @@ def manage(options: argparse.Namespace) -> dict:
         profile = _profile(
             options.profile_dir or (Path(installed["profile"]) if installed else None)
         )
+        remove_observer(profile)
         target = profile / "skills" / "agentcore"
         if target.exists() or target.is_symlink():
             _read_managed_skill(target)

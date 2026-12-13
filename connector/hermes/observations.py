@@ -1,5 +1,7 @@
 """Allowlist-based observations for verified Hermes lifecycle hook payloads."""
 
+from __future__ import annotations
+
 import json
 import re
 from collections import OrderedDict
@@ -8,12 +10,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from math import isfinite
 from threading import RLock
-from typing import Literal, Protocol, cast
+from typing import TYPE_CHECKING, Literal, Protocol, cast
 from uuid import NAMESPACE_URL, UUID, uuid5
 
-from connector.common.contracts import JsonObject
-from connector.common.http import ConnectorError
-from connector.common.sanitizer import BLOCKED
+from ..common.http import ConnectorError
+from ..common.sanitizer import BLOCKED
+
+if TYPE_CHECKING:
+    from ..common.contracts import JsonObject
 
 Phase = Literal[
     "search", "selection", "parameters", "script_generation", "result_processing", "service"

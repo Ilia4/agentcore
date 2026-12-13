@@ -20,9 +20,15 @@ OPERATIONS = {
 }
 
 
-def ask(operation: str, data: dict[str, Any]) -> dict[str, Any]:
-    port = os.environ.get("AGENTCORE_CONNECTOR_PILOT_PORT")
-    control_socket = os.environ.get("AGENTCORE_CONNECTOR_SOCKET")
+def ask(
+    operation: str,
+    data: dict[str, Any],
+    *,
+    settings: Path | None = None,
+    timeout: float = 12,
+) -> dict[str, Any]:
+    port = None if settings else os.environ.get("AGENTCORE_CONNECTOR_PILOT_PORT")
+    control_socket = None if settings else os.environ.get("AGENTCORE_CONNECTOR_SOCKET")
     request = (
         json.dumps(
             {"operation": operation, "data": data}, ensure_ascii=False, allow_nan=False
@@ -33,7 +39,7 @@ def ask(operation: str, data: dict[str, Any]) -> dict[str, Any]:
         return {"error": {"code": "request_too_large"}}
     try:
         if port is None and control_socket is None:
-            settings = Path(__file__).with_name("connection.json")
+            settings = settings or Path(__file__).with_name("connection.json")
             if settings.is_file():
                 with settings.open("rb") as stream:
                     raw = stream.read(4097)
@@ -45,13 +51,13 @@ def ask(operation: str, data: dict[str, Any]) -> dict[str, Any]:
         if control_socket is None:
             control_socket = "/run/agentcore-connector/socket"
         if port is not None:
-            connection = socket.create_connection(("127.0.0.1", int(port)), timeout=12)
+            connection = socket.create_connection(("127.0.0.1", int(port)), timeout=timeout)
         else:
             if sys.platform == "win32" or not Path(control_socket).is_absolute():
                 return {"error": {"code": "helper_unavailable"}}
             connection = socket.socket(socket.AF_UNIX)
         with connection:
-            connection.settimeout(12)
+            connection.settimeout(timeout)
             if port is None:
                 connection.connect(control_socket)
             connection.sendall(request)

@@ -5,6 +5,8 @@
 - Separate Connector and Bridge distributions for AgentCore API v1.
 - Archive manifest with runtime compatibility and member SHA-256 checksums.
 - Installation starts from a ZIP pinned by the operator-provided SHA-256.
+- Managed install, upgrade, diagnosis and uninstall, with separate Bridge roles and profiles.
+- Optional metadata observer for Hermes 0.21.5 in the isolated synthetic pilot.
 
 ## 0.1.0
 

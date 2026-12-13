@@ -13,7 +13,17 @@ from .contracts import JsonObject, valid
 from .http import ConnectorError
 from .sanitizer import BLOCKED
 
-TELEMETRY = frozenset({"model.usage", "model.session_usage", "connector.error"})
+TELEMETRY = frozenset(
+    {
+        "model.usage",
+        "model.session_usage",
+        "connector.error",
+        "task.started",
+        "task.completed",
+        "tool.searched",
+        "tool.executed",
+    }
+)
 MAX_EVENTS = 128
 MAX_BYTES = 192 * 1024
 MAX_EVENT = 8192
