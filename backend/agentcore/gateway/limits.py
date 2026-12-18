@@ -43,10 +43,12 @@ def install_gateway_body_limit(app: FastAPI) -> None:
     ) -> Response:
         path = request.url.path.rstrip("/")
         scripts = path == "/api/v1/scripts"
+        native = path == "/api/v1/exchange/submissions"
         package = path == "/api/v1/admin/tools/drafts"
         execution = path.startswith("/api/v1/tools/") and path.endswith("/execute")
         if request.method == "POST" and (
             scripts
+            or native
             or execution
             or path.startswith("/api/v1/auth/")
             or path.startswith("/api/v1/admin/tools/")
@@ -70,6 +72,8 @@ def install_gateway_body_limit(app: FastAPI) -> None:
             limit = (
                 1280 * 1024
                 if package
+                else 640 * 1024
+                if native
                 else 256 * 1024
                 if path.startswith("/api/v1/ai/jobs/") and path.endswith("/complete")
                 else 800 * 1024
@@ -80,9 +84,9 @@ def install_gateway_body_limit(app: FastAPI) -> None:
                 if scripts
                 else GATEWAY_BODY_LIMIT
             )
-            if (scripts or package or execution) and request.headers.get("content-type", "").split(
-                ";"
-            )[0].strip().lower() != "application/json":
+            if (scripts or native or package or execution) and request.headers.get(
+                "content-type", ""
+            ).split(";")[0].strip().lower() != "application/json":
                 return error_response(
                     request, 415, "unsupported_media_type", "Use application/json."
                 )

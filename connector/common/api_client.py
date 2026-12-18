@@ -73,7 +73,9 @@ class AgentCoreClient:
         except (ValueError, TypeError, RecursionError, UnicodeError):
             raise ConnectorError("invalid_request") from None
         limit = (
-            192 * 1024
+            640 * 1024
+            if operation == "native_upload"
+            else 192 * 1024
             if operation == "execute"
             else 96 * 1024
             if operation == "script"
@@ -105,6 +107,9 @@ class AgentCoreClient:
                     raise ConnectorError("invalid_response", status=status)
                 return result
         raise AssertionError("Unreachable retry state")
+
+    def submit_native(self, body: JsonObject) -> JsonObject:
+        return self._send("native_upload", body)
 
     def check_compatibility(self) -> JsonObject:
         self._compatible = False

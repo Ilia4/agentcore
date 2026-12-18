@@ -8,6 +8,7 @@ import pytest
 from connector.common.http import ConnectorError
 from connector.common.skill_tree import content_id, read_skill, valid_path
 from connector.hermes.exchange import scan
+from connector.hermes.exchange_upload import automatic_policy, transfer
 
 
 def test_digest_binds_path_and_bytes():
@@ -43,3 +44,39 @@ def test_discovery_restarts_and_isolates_authors(tmp_path: Path):
         read_skill(skill)
     with pytest.raises(ConnectorError, match="select_one_skill_category"):
         list(scan(state, tmp_path, author))
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Native Linux Connector directory handles")
+def test_authorized_transfer_recovers_from_offline(tmp_path):
+    import json
+
+    class SyntheticClient:
+        calls = 0
+
+        def submit_native(self, body):
+            self.calls += 1
+            if self.calls == 1:
+                raise ConnectorError("api_unavailable")
+            return {"digest": body["digest"], "status": "quarantined"}
+
+    category = tmp_path / "skills" / "synthetic"
+    skill = category / "summary"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_bytes(b"# Synthetic")
+    state, author = tmp_path / "state", uuid4()
+    (change,) = scan(state, category, author)
+    digest = change["digest"]
+    client = SyntheticClient()
+    policy = {"agent_id": str(author), "category": str(category), "approved": {"summary": [digest]}}
+    (state / "exchange-policy.json").write_text(json.dumps(policy))
+    assert automatic_policy(state, category, author) == policy["approved"]
+    with pytest.raises(ConnectorError, match="invalid_exchange_policy"):
+        automatic_policy(state, category, uuid4())
+    with pytest.raises(ConnectorError, match="api_unavailable"):
+        transfer(client, state, category, author, "summary", digest)
+    for _ in range(2):
+        assert transfer(client, state, category, author, "summary", digest)["digest"] == digest
+    assert client.calls == 2
+    (skill / "SKILL.md").write_text("Changed synthetic content")
+    with pytest.raises(ConnectorError, match="native_digest_mismatch"):
+        transfer(client, state, category, author, "summary", digest)

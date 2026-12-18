@@ -1,0 +1,28 @@
+"""Native package receipts bind one authenticated source to an immutable Registry package."""
+
+from datetime import datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy.orm import Mapped, mapped_column
+
+from agentcore.db.base import Base
+
+
+class NativeSubmission(Base):
+    __tablename__ = "native_skill_submissions"
+    __table_args__ = (
+        UniqueConstraint("agent_id", "category", "slug", "digest", name="uq_native_content"),
+        UniqueConstraint("agent_id", "category", "slug", "revision", name="uq_native_revision"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id", ondelete="RESTRICT"))
+    package_id: Mapped[UUID] = mapped_column(ForeignKey("skill_packages.id", ondelete="RESTRICT"))
+    category: Mapped[str] = mapped_column(String(63))
+    slug: Mapped[str] = mapped_column(String(63))
+    revision: Mapped[int]
+    digest: Mapped[str] = mapped_column(String(64))
+    platform: Mapped[str] = mapped_column(String(64))
+    runtime_version: Mapped[str | None] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(24), default="quarantined")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

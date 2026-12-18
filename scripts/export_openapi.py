@@ -62,6 +62,10 @@ def select_contract(schema: dict, prefixes: tuple[str, ...], *, bearer: bool = F
 def main() -> None:
     schema = create_app().openapi()
     for target, contract in (
+        (
+            ROOT / "docs" / "openapi-m15.json",
+            select_contract(schema, ("/api/v1/exchange",), bearer=True),
+        ),
         (TARGET, select_contract(schema, M09_PREFIXES, bearer=True)),
         (ROOT / "docs" / "openapi-m08.json", approvals_contract(schema)),
         (ROOT / "docs" / "openapi-m10.json", select_contract(schema, M10_PREFIXES)),

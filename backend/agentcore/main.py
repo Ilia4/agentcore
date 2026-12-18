@@ -29,6 +29,7 @@ from agentcore.identity.management import router as management_router
 from agentcore.identity.routes import router as auth_router
 from agentcore.patterns.routes import router as patterns_router
 from agentcore.pipeline.routes import router as pipeline_router
+from agentcore.registry.exchange_routes import router as exchange_router
 from agentcore.registry.routes import router as registry_router
 from agentcore.registry.search import router as registry_search_router
 from agentcore.scripts.routes import router as script_router
@@ -82,6 +83,7 @@ def create_app(
     app.include_router(script_router)
     app.include_router(registry_search_router)
     app.include_router(registry_router)
+    app.include_router(exchange_router)
     app.include_router(compute_router)
     app.include_router(patterns_router)
     app.include_router(publications_router)

@@ -12,7 +12,10 @@ from agentcore.db.models import Agent
 from agentcore.gateway.models import Invitation
 from agentcore.identity.sessions import digest_token
 
-SCOPES = frozenset({"tools:search", "tools:execute", "scripts:submit", "events:write"}) | AI_SCOPES
+SCOPES = (
+    frozenset({"tools:search", "tools:execute", "scripts:submit", "events:write", "skills:submit"})
+    | AI_SCOPES
+)
 PROJECT_PATTERN = re.compile(r"[a-z][a-z0-9-]{0,62}[a-z0-9]$|[a-z]$")
 
 

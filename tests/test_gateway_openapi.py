@@ -38,6 +38,7 @@ def test_checked_in_openapi_matches_gateway_contract() -> None:
                 *M13_PREFIXES,
                 *D01_PREFIXES,
                 *D02_PREFIXES,
+                "/api/v1/exchange/",
             )
         )
     }
@@ -57,6 +58,8 @@ def test_checked_in_openapi_matches_gateway_contract() -> None:
     assert dashboard == select_contract(generated, M13_PREFIXES)
     access = json.loads((root / "docs" / "openapi-d01.json").read_text(encoding="utf-8"))
     assert access == select_contract(generated, D01_PREFIXES)
+    native = json.loads((root / "docs" / "openapi-m15.json").read_text(encoding="utf-8"))
+    assert native == select_contract(generated, ("/api/v1/exchange/",), bearer=True)
     setup = json.loads((root / "docs" / "openapi-d02.json").read_text(encoding="utf-8"))
     assert setup == select_contract(generated, D02_PREFIXES, bearer=True)
     registry = json.loads((root / "docs" / "openapi-m04.json").read_text(encoding="utf-8"))

@@ -62,6 +62,7 @@ from agentcore.registry.models import (
     SkillPermission,
     SkillVersion,
 )
+from agentcore.registry.native import NativeSubmission
 from agentcore.reviewer.models import ReviewResult
 from agentcore.scripts.models import Script, ScriptRun, ScriptSubmission
 from agentcore.static_analysis.models import StaticRun
@@ -115,6 +116,7 @@ __all__ = [
     "CandidateEvidence",
     "CandidateSource",
     "AgentKey",
+    "NativeSubmission",
     "Artifact",
     "AuditLog",
     "Base",

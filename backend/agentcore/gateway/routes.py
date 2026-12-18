@@ -51,9 +51,9 @@ class InvitationInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     project_slug: str = Field(min_length=1, max_length=64, pattern=r"^[a-z][a-z0-9-]*$")
     owner_id: UUID | None = None
-    scopes: list[Literal["tools:search", "tools:execute", "scripts:submit", "events:write"]] = (
-        Field(min_length=1, max_length=4)
-    )
+    scopes: list[
+        Literal["tools:search", "tools:execute", "scripts:submit", "events:write", "skills:submit"]
+    ] = Field(min_length=1, max_length=5)
     hours: int = Field(default=24, ge=1, le=168)
 
 

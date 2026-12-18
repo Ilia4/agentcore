@@ -26,7 +26,7 @@ from agentcore.gateway.routes import AdminRead, AdminWrite, AgentAuth
 from agentcore.identity.models import User
 
 router = APIRouter(prefix="/api/v1", tags=["connector setup"])
-Scope = Literal["tools:search", "tools:execute", "scripts:submit", "events:write"]
+Scope = Literal["tools:search", "tools:execute", "scripts:submit", "events:write", "skills:submit"]
 Role = Literal["builder", "reviewer", "tester"]
 
 
@@ -41,7 +41,7 @@ class SetupInput(BaseModel):
     project_slug: str = Field(min_length=1, max_length=64, pattern=r"^[a-z][a-z0-9-]*$")
     owner_id: UUID | None = None
     hours: int = Field(default=24, ge=1, le=168)
-    scopes: list[Scope] = Field(default_factory=_default_scopes, max_length=4)
+    scopes: list[Scope] = Field(default_factory=_default_scopes, max_length=5)
     roles: list[Role] = Field(default_factory=list, max_length=3)
 
 

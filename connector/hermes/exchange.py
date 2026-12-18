@@ -15,6 +15,7 @@ from ..common.helper import Configuration, Helper
 from ..common.http import ConnectorError
 from ..common.skill_tree import content_id, directory, read_skill, valid_path
 from ..install import private_state
+from .exchange_upload import automatic_policy, transfer
 
 
 def scan(state: Path, category: Path, author: UUID) -> Iterator[dict]:
@@ -58,14 +59,47 @@ def main() -> None:
     parser.add_argument("--state-dir", required=True, type=Path)
     parser.add_argument("--category", required=True, type=Path)
     parser.add_argument("--watch", action="store_true")
+    parser.add_argument("--mode", choices=["approval", "manual", "automatic"], default="approval")
+    parser.add_argument("--submit", metavar="SKILL")
+    parser.add_argument("--sha256")
     args = parser.parse_args()
+    if (
+        bool(args.submit) != bool(args.sha256)
+        or (args.mode == "manual" and not args.submit)
+        or (args.submit and (args.watch or args.mode == "automatic"))
+    ):
+        parser.error("Use --submit SKILL with --sha256 DIGEST for one authorized transfer.")
     try:
         state = private_state(args.state_dir)
         helper = Helper(Configuration.load(state / "config.json"))
         author = UUID(helper.identity(helper.client)["id"])
+        if args.submit:
+            print(
+                json.dumps(
+                    transfer(helper.client, state, args.category, author, args.submit, args.sha256)
+                )
+            )
+            return
         while True:
             for change in scan(state, args.category, author):
                 print(json.dumps(change), flush=True)
+            if args.mode == "automatic":
+                policy = automatic_policy(state, args.category, author)
+                for name, digests in policy.items():
+                    try:
+                        digest = content_id(read_skill(args.category / name))
+                        if digest in digests:
+                            transfer(helper.client, state, args.category, author, name, digest)
+                    except (OSError, ConnectorError) as error:
+                        print(
+                            json.dumps(
+                                {
+                                    "skill": name,
+                                    "error": getattr(error, "code", "skill_unavailable"),
+                                }
+                            ),
+                            flush=True,
+                        )
             if not args.watch:
                 break
             sleep(30)

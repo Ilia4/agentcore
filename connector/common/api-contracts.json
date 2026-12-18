@@ -1311,6 +1311,88 @@
         "title": "ModelUsageEvent",
         "type": "object"
       },
+      "NativeReceipt": {
+        "properties": {
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "digest",
+          "revision",
+          "status"
+        ],
+        "title": "NativeReceipt",
+        "type": "object"
+      },
+      "NativeUpload": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+            "title": "Category",
+            "type": "string"
+          },
+          "checksums": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "minProperties": 1,
+            "title": "Checksums",
+            "type": "object"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "minProperties": 1,
+            "title": "Files",
+            "type": "object"
+          },
+          "format": {
+            "const": 1,
+            "title": "Format",
+            "type": "integer"
+          },
+          "slug": {
+            "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "format",
+          "category",
+          "slug",
+          "digest",
+          "checksums",
+          "files"
+        ],
+        "title": "NativeUpload",
+        "type": "object"
+      },
       "SafeError": {
         "additionalProperties": false,
         "properties": {
@@ -2909,6 +2991,19 @@
       "responses": {
         "200": {
           "$ref": "#/components/schemas/AgentView"
+        }
+      }
+    },
+    "native_upload": {
+      "request": {
+        "$ref": "#/components/schemas/NativeUpload"
+      },
+      "responses": {
+        "200": {
+          "$ref": "#/components/schemas/NativeReceipt"
+        },
+        "201": {
+          "$ref": "#/components/schemas/NativeReceipt"
         }
       }
     },
