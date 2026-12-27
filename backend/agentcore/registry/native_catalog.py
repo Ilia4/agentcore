@@ -127,6 +127,16 @@ def library(db: DbSession, request: Request, scope, q: str, *, published: bool) 
                 files=sorted(package.files),
                 description=package.files["SKILL.md"].strip()[:300],
                 analysis=item.analysis,
+                parent_id=item.parent_id,
+                builder_agent=item.builder_agent,
+                report_id=db.scalar(
+                    select(NativeReport.id)
+                    .where(NativeReport.submission_id == item.id)
+                    .order_by(NativeReport.created_at.desc())
+                    .limit(1)
+                )
+                if not published
+                else None,
                 installable=ready,
             )
         )

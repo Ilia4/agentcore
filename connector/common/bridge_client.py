@@ -17,12 +17,16 @@ class BridgeClient:
         self.key = key
 
     def send(self, path: str, data: JsonObject) -> JsonObject:
+        return self._post("/api/v1/ai/" + path, data)
+
+    def native(self, path: str, data: JsonObject) -> JsonObject:
+        return self._post("/api/v1/exchange/" + path, data)
+
+    def _post(self, path: str, data: JsonObject) -> JsonObject:
         encoded = json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
         if len(encoded) > 256 * 1024:
             raise ConnectorError("request_too_large")
-        status, response = exchange(
-            self.endpoint, "POST", "/api/v1/ai/" + path, encoded, self.key, 8
-        )
+        status, response = exchange(self.endpoint, "POST", path, encoded, self.key, 8)
         if status != 200:
             raise ConnectorError("invalid_response", status=status)
         return response

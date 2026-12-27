@@ -49,6 +49,12 @@ def test_revision(identity: UUID, body: Binding, admin: AdminWrite, db: DbSessio
     item = owned(db, identity, admin, body)
     if item.status != "awaiting_tests" and not item.status.startswith("blocked_"):
         raise ApiError(409, "verification_unavailable", "Review required before testing.")
+    result = record_tests(db, item)
+    db.commit()
+    return result
+
+
+def record_tests(db: DbSession, item: NativeSubmission) -> dict:
     package = db.get_one(SkillPackage, item.package_id)
     evidence = test_package(package.files, item.digest, item.slug)
     if package.digest != item.digest or evidence["digest"] != item.digest:
@@ -72,7 +78,6 @@ def test_revision(identity: UUID, body: Binding, admin: AdminWrite, db: DbSessio
     result = dict(
         id=report.id, submission_id=item.id, revision=item.revision, status=item.status, **evidence
     )
-    db.commit()
     return result
 
 

@@ -1711,6 +1711,7 @@
             "enum": [
               "candidate_review",
               "publication_review",
+              "native_approval",
               "pipeline_stopped",
               "budget_exhausted",
               "bridge_unavailable",

@@ -11,6 +11,15 @@ from agentcore.db.base import Base
 
 
 class NativeSubmission(Base):
+    review_claim: Mapped[UUID | None]
+    claim_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    claimed_by: Mapped[UUID | None] = mapped_column(
+        ForeignKey("agent_bridges.id", ondelete="SET NULL")
+    )
+    parent_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("native_skill_submissions.id", ondelete="RESTRICT")
+    )
+    builder_agent: Mapped[UUID | None]
     __tablename__ = "native_skill_submissions"
     __table_args__ = (
         UniqueConstraint("agent_id", "category", "slug", "digest", name="uq_native_content"),

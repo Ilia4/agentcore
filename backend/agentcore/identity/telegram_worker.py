@@ -36,6 +36,7 @@ def deliver_workspace_digest(
         return
     labels = {
         "candidate_review": "Кандидаты на согласовании",
+        "native_approval": "Навыки ожидают одобрения",
         "publication_review": "Заявки на публикацию",
         "pipeline_stopped": "Остановленные разработки",
         "budget_exhausted": "Ограничения бюджета",

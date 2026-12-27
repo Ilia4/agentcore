@@ -21,6 +21,11 @@
             "title": "Benefit",
             "type": "string"
           },
+          "claim": {
+            "format": "uuid",
+            "title": "Claim",
+            "type": "string"
+          },
           "dependencies": {
             "enum": [
               "none",
@@ -84,6 +89,7 @@
           "improvement",
           "permissions",
           "dependencies",
+          "claim",
           "digest"
         ],
         "title": "Assessment",
@@ -108,6 +114,34 @@
           "revision"
         ],
         "title": "Binding",
+        "type": "object"
+      },
+      "CompletedBuild": {
+        "additionalProperties": false,
+        "properties": {
+          "claim": {
+            "format": "uuid",
+            "title": "Claim",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "markdown": {
+            "maxLength": 4096,
+            "minLength": 10,
+            "title": "Markdown",
+            "type": "string"
+          }
+        },
+        "required": [
+          "markdown",
+          "claim",
+          "digest"
+        ],
+        "title": "CompletedBuild",
         "type": "object"
       },
       "Feedback": {
@@ -481,6 +515,126 @@
           }
         },
         "summary": "Native Metrics",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
+    "/api/v1/exchange/build/{bridge_id}/next": {
+      "post": {
+        "operationId": "next_build_api_v1_exchange_build__bridge_id__next_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bridge_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bridge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Next Build Api V1 Exchange Build  Bridge Id  Next Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Next Build",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
+    "/api/v1/exchange/build/{bridge_id}/{identity}/complete": {
+      "post": {
+        "operationId": "finish_build_api_v1_exchange_build__bridge_id___identity__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bridge_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bridge Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompletedBuild"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Finish Build Api V1 Exchange Build  Bridge Id   Identity  Complete Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Finish Build",
         "tags": [
           "skill exchange"
         ]

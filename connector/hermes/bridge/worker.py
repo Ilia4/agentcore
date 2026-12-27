@@ -16,6 +16,7 @@ from connector.common.helper import read_credential, save_credential
 from connector.common.http import ConnectorError
 
 from .adapter import HermesAdapter
+from .exchange import poll_native
 
 FILES = {"config.json", "agentcore.key", "stop.request", "worker.lock"}
 
@@ -130,6 +131,10 @@ def run_loop(
             job = client.claim(bridge_id)
             if job:
                 deliver(client, runtime, job, stop)
+            elif data.get("exchange_enabled") is True:
+                for role in data["roles"]:
+                    if poll_native(client, runtime, bridge_id, role, stop):
+                        break
         except ConnectorError as exc:
             if not exc.retryable or once:
                 raise

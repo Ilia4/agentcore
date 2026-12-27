@@ -9,6 +9,10 @@ const notices = {
     label: ["Кандидаты на согласовании", "Candidate reviews"],
     path: "#approvals",
   },
+  native_approval: {
+    label: ["Навыки на согласовании", "Skill approvals"],
+    path: "#exchange",
+  },
   publication_review: {
     label: ["Заявки на публикацию", "Publication reviews"],
     path: "#approvals",

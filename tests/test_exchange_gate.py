@@ -15,7 +15,10 @@ from agentcore.registry.native import NativeReport, NativeSubmission
 from agentcore.testing.gate import native_admission
 from agentcore.testing.native_tester import test_package as analyze
 
-DOCUMENT = "---\nname: summary\ndescription: Synthetic summary.\n---\n# Summary\nCount the synthetic items."
+DOCUMENT = (
+    "---\nname: summary\ndescription: Synthetic"
+    " summary.\n---\n# Summary\nCount the synthetic items."
+)
 
 
 @pytest.mark.parametrize(

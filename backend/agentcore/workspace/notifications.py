@@ -24,6 +24,7 @@ from agentcore.identity.models import User
 from agentcore.identity.sessions import Authenticated, CsrfProtected
 from agentcore.patterns.models import ScriptGroup, SkillCandidate
 from agentcore.pipeline.models import PIPELINE_GROUPS, PipelineRun
+from agentcore.registry.native import NativeSubmission
 from agentcore.workspace.activity import project_predicate
 from agentcore.workspace.routes import Project
 from agentcore.workspace.service_health import heartbeats
@@ -34,6 +35,7 @@ DELIVERY_KEY = "workspace.notifications.delivery"
 NotificationKind = Literal[
     "candidate_review",
     "publication_review",
+    "native_approval",
     "pipeline_stopped",
     "budget_exhausted",
     "bridge_unavailable",
@@ -83,6 +85,17 @@ def notice_groups(
             project_predicate(ScriptGroup.project_slug, scope),
             SkillCandidate.status.in_(("review", "ready", "extension")),
             or_(ApprovalProposal.id.is_(None), ApprovalProposal.status == "pending"),
+        ),
+    )
+    add(
+        "native_approval",
+        select(func.count(), func.max(NativeSubmission.created_at))
+        .join(Agent, Agent.id == NativeSubmission.agent_id)
+        .where(
+            Agent.owner_id == owner,
+            Agent.status == "active",
+            project_predicate(Agent.project_slug, scope),
+            NativeSubmission.status == "awaiting_approval",
         ),
     )
     reviews = (
