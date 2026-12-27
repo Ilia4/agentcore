@@ -34,6 +34,22 @@ class NativeSubmission(Base):
     )
 
 
+class NativeReport(Base):
+    __tablename__ = "native_reports"
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    submission_id: Mapped[UUID] = mapped_column(
+        ForeignKey("native_skill_submissions.id", ondelete="RESTRICT"), index=True
+    )
+    revision: Mapped[int]
+    digest: Mapped[str] = mapped_column(String(64))
+    package_id: Mapped[UUID] = mapped_column(ForeignKey("skill_packages.id", ondelete="RESTRICT"))
+    audience: Mapped[str] = mapped_column(String(16))
+    analysis: Mapped[dict[str, str] | None] = mapped_column(JSONB)
+    evidence: Mapped[dict] = mapped_column(JSONB)
+    approved_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class NativeFeedback(Base):
     __tablename__ = "native_feedback"
     agent_id: Mapped[UUID] = mapped_column(

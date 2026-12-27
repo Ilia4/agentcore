@@ -13,10 +13,12 @@ from agentcore.approvals.models import (
 )
 from agentcore.builder.models import BuildArtifact
 from agentcore.config import Settings
+from agentcore.db.models import Agent
 from agentcore.pipeline.models import PipelineRun, TesterRequest
 from agentcore.pipeline.service import tester_input
 from agentcore.registry.lifecycle import checked_package
 from agentcore.registry.models import Skill, SkillPermission, SkillVersion
+from agentcore.registry.native import NativeReport, NativeSubmission
 from agentcore.registry.packages import check_package
 from agentcore.reviewer.models import ReviewResult
 from agentcore.static_analysis.models import StaticRun
@@ -254,3 +256,12 @@ def generated_ids(
     return tuple(
         version.id for skill, version in rows if eligible_generated(db, settings, skill, version)
     )
+
+
+def native_admission(
+    db: Session, item: NativeSubmission, author: Agent, report: NativeReport
+) -> bool:
+    """Distinct native policy. Generated executable releases still require all M10 checks."""
+    from agentcore.testing.native_gate import instruction_checks
+
+    return instruction_checks(db, item, author, report)

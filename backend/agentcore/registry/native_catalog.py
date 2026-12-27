@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
+from agentcore.ai.bridge_provider import permit
 from agentcore.analytics.aggregation import known_total
 from agentcore.analytics.usage import usage_records
 from agentcore.api.errors import ApiError
@@ -20,10 +21,10 @@ from agentcore.gateway.routes import AdminWrite, AgentAuth
 from agentcore.gateway.usage_models import ModelCall
 from agentcore.identity.sessions import Authenticated
 from agentcore.registry.models import Skill, SkillPackage, SkillVersion
-from agentcore.registry.native import NativeFeedback
+from agentcore.registry.native import NativeFeedback, NativeReport
 from agentcore.registry.native import NativeSubmission as Entry
 from agentcore.registry.native_review import verified_files
-from agentcore.testing.gate import eligible_generated
+from agentcore.testing.gate import eligible_generated, native_admission
 
 from .exchange_routes import router
 
@@ -31,8 +32,21 @@ Audience = Literal["private", "project", "organization"]
 
 
 def available(db: DbSession, request: Request, item: Entry, author: Agent) -> bool:
-    if item.status != "published" or not item.version_id or author.status != "active":
+    if item.status != "published" or author.status != "active":
         return False
+    if not item.version_id:
+        report = db.scalar(
+            select(NativeReport).where(
+                NativeReport.submission_id == item.id, NativeReport.approved_by.is_not(None)
+            )
+        )
+        if not report or report.approved_by != author.owner_id:
+            return False
+        try:
+            permit(request.app.state.settings, author.project_slug or "")
+        except ApiError:
+            return False
+        return native_admission(db, item, author, report)
     version = db.get(SkillVersion, item.version_id)
     skill = db.get(Skill, version.skill_id) if version else None
     if not (
@@ -144,7 +158,7 @@ def change_audience(identity: UUID, audience: Audience, admin: AdminWrite, db: D
     )
     if not item:
         raise ApiError(404, "skill_missing", "Submission unavailable.")
-    if item.status == "published":
+    if item.status not in {"quarantined", "awaiting_review"}:
         raise ApiError(409, "review_required", "Change audience on a new revision.")
     item.audience = audience
     db.commit()

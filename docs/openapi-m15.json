@@ -89,6 +89,27 @@
         "title": "Assessment",
         "type": "object"
       },
+      "Binding": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "digest",
+          "revision"
+        ],
+        "title": "Binding",
+        "type": "object"
+      },
       "Feedback": {
         "additionalProperties": false,
         "properties": {
@@ -322,6 +343,44 @@
           "files"
         ],
         "title": "NativeUpload",
+        "type": "object"
+      },
+      "Publish": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "pattern": "^(private|project|organization)$",
+            "title": "Audience",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "report_id": {
+            "format": "uuid",
+            "title": "Report Id",
+            "type": "string"
+          },
+          "reviewed_document": {
+            "title": "Reviewed Document",
+            "type": "boolean"
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "digest",
+          "revision",
+          "report_id",
+          "audience",
+          "reviewed_document"
+        ],
+        "title": "Publish",
         "type": "object"
       },
       "ValidationError": {
@@ -949,6 +1008,61 @@
         ]
       }
     },
+    "/api/v1/exchange/submissions/{identity}/publish": {
+      "post": {
+        "operationId": "publish_revision_api_v1_exchange_submissions__identity__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Publish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Publish Revision Api V1 Exchange Submissions  Identity  Publish Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Revision",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
     "/api/v1/exchange/submissions/{identity}/revoke": {
       "post": {
         "operationId": "revoke_api_v1_exchange_submissions__identity__revoke_post",
@@ -989,6 +1103,61 @@
           }
         },
         "summary": "Revoke",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
+    "/api/v1/exchange/submissions/{identity}/test": {
+      "post": {
+        "operationId": "test_revision_api_v1_exchange_submissions__identity__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Binding"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Test Revision Api V1 Exchange Submissions  Identity  Test Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Revision",
         "tags": [
           "skill exchange"
         ]
