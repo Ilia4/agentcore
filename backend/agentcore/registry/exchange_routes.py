@@ -16,6 +16,8 @@ from agentcore.gateway.routes import AgentAuth
 from agentcore.registry.models import SkillPackage
 from agentcore.registry.native import NativeSubmission
 
+from .native_security import screening
+
 router = APIRouter(prefix="/api/v1/exchange", tags=["skill exchange"])
 
 
@@ -68,6 +70,7 @@ def submit_native(
     db.add(package)
     db.flush()
     submission = NativeSubmission(
+        status=screening(body.files),
         agent_id=agent.id,
         category=body.category,
         slug=body.slug,

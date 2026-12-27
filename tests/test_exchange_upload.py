@@ -10,7 +10,7 @@ URL = "/api/v1/exchange/submissions"
 
 
 def upload():
-    files = {"SKILL.md": "# Synthetic summary", "templates/output.j2": "{{ count }}"}
+    files = {"SKILL.md": "# Synthetic summary", "templates/output.j2": "Synthetic template"}
     raw = {name: value.encode() for name, value in files.items()}
     return {
         "format": 1,

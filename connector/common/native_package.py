@@ -16,6 +16,13 @@ PRIVATE = re.compile(
 )
 
 
+SENSITIVE = re.compile(
+    r"\b(?:password|passwd|secret|api[_ -]?key|token|authorization|пароль|ключ доступа)"
+    r"""["']?\s*[:=]|\b\d{8,12}:[\w-]{30,}|\b(?:user|assistant|пользователь|ассистент)\s*:""",
+    re.I,
+)
+
+
 def package_files(files: dict[str, str], digest: str, hashes: dict[str, str]) -> None:
     if not 1 <= len(files) <= MAX_FILES or not files.get("SKILL.md", "").strip():
         raise ConnectorError("invalid_native_package")
@@ -29,6 +36,7 @@ def package_files(files: dict[str, str], digest: str, hashes: dict[str, str]) ->
             or PRIVATE.search(name)
             or (path.suffix.lower() not in TYPES and path.name != "requirements.txt")
             or BLOCKED.search(name)
+            or SENSITIVE.search(value)
             or BLOCKED.search(value)
             or any(ord(char) < 32 and char not in "\r\n\t" for char in value)
         ):
