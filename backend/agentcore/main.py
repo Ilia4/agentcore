@@ -29,7 +29,7 @@ from agentcore.identity.management import router as management_router
 from agentcore.identity.routes import router as auth_router
 from agentcore.patterns.routes import router as patterns_router
 from agentcore.pipeline.routes import router as pipeline_router
-from agentcore.registry.native_review import router as exchange_router
+from agentcore.registry.native_catalog import router as exchange_router
 from agentcore.registry.routes import router as registry_router
 from agentcore.registry.search import router as registry_search_router
 from agentcore.scripts.routes import router as script_router

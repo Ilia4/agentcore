@@ -28,3 +28,7 @@ class NativeSubmission(Base):
     status: Mapped[str] = mapped_column(String(24), default="quarantined")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     analysis: Mapped[dict[str, str] | None] = mapped_column(JSONB)
+    audience: Mapped[str] = mapped_column(String(16), server_default="private")
+    version_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("skill_versions.id", ondelete="RESTRICT"), unique=True
+    )

@@ -238,6 +238,55 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/exchange/library": {
+      "get": {
+        "operationId": "list_library_api_v1_exchange_library_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Library Api V1 Exchange Library Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Library",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
     "/api/v1/exchange/review/{bridge_id}/next": {
       "post": {
         "operationId": "next_review_api_v1_exchange_review__bridge_id__next_post",
@@ -403,6 +452,57 @@
         ]
       }
     },
+    "/api/v1/exchange/search": {
+      "post": {
+        "operationId": "find_skills_api_v1_exchange_search_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 120,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Find Skills Api V1 Exchange Search Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Find Skills",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
     "/api/v1/exchange/submissions": {
       "post": {
         "operationId": "submit_native_api_v1_exchange_submissions_post",
@@ -454,6 +554,65 @@
           }
         ],
         "summary": "Submit Native",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
+    "/api/v1/exchange/submissions/{identity}/audience": {
+      "post": {
+        "operationId": "change_audience_api_v1_exchange_submissions__identity__audience_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "audience",
+            "required": true,
+            "schema": {
+              "enum": [
+                "private",
+                "project",
+                "organization"
+              ],
+              "title": "Audience",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Change Audience Api V1 Exchange Submissions  Identity  Audience Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Audience",
         "tags": [
           "skill exchange"
         ]
