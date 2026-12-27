@@ -7,6 +7,7 @@ from connector.common.skill_tree import checksums
 from fastapi import Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import IntegrityError
 
 from agentcore.api.errors import ApiError
 from agentcore.db.dependencies import DbSession
@@ -14,8 +15,10 @@ from agentcore.db.models import Agent
 from agentcore.gateway.keys import require_scope
 from agentcore.gateway.limits import rate_limit
 from agentcore.gateway.routes import AdminWrite, AgentAuth
+from agentcore.gateway.usage_models import ModelCall
 from agentcore.identity.sessions import Authenticated
 from agentcore.registry.models import Skill, SkillPackage, SkillVersion
+from agentcore.registry.native import NativeFeedback
 from agentcore.registry.native import NativeSubmission as Entry
 from agentcore.registry.native_review import verified_files
 from agentcore.testing.gate import eligible_generated
@@ -189,3 +192,114 @@ def download_skill(
         files=files,
         checksums=checksums({k: v.encode() for k, v in files.items()}),
     )
+
+
+class Feedback(NativeDownload):
+    event_id: UUID
+    outcome: Literal["created", "installed", "success", "failure", "suggestion"]
+    suggestion: Literal["examples", "simplify", "documentation", "generalize", "unsafe"] | None = (
+        None
+    )
+    duration_ms: int | None = Field(default=None, ge=0, le=86400000, strict=True)
+    call_id: UUID | None = None
+
+
+@router.post("/feedback")
+def feedback(body: Feedback, actor: AgentAuth, db: DbSession, request: Request) -> dict:
+    require_scope(actor, "events:write")
+    rate_limit(db, subject=str(actor.agent.id), action="native-feedback", maximum=60)
+    agent = actor.agent
+    item = db.scalar(
+        select(Entry)
+        .join(Agent)
+        .where(Entry.id == body.id, Entry.digest == body.digest, visible(agent))
+        .with_for_update()
+    )
+    if (
+        not item
+        or (body.outcome == "created" and item.agent_id != agent.id)
+        or (
+            body.outcome != "created"
+            and not available(db, request, item, db.get_one(Agent, item.agent_id))
+        )
+    ):
+        raise ApiError(404, "skill_unavailable", "Version unavailable.")
+    data = body.model_dump(exclude={"id", "digest"})
+    previous = db.get(NativeFeedback, (agent.id, body.event_id))
+    if previous:
+        if previous.submission_id != item.id or any(
+            getattr(previous, k) != v for k, v in data.items()
+        ):
+            raise ApiError(409, "feedback_conflict", "Conflicting delivery.")
+        return {"recorded": True}
+    if body.call_id:
+        call = db.get(ModelCall, body.call_id)
+        if (
+            not call
+            or call.agent_id != agent.id
+            or call.project_slug != agent.project_slug
+            or body.outcome not in {"created", "success", "failure"}
+        ):
+            raise ApiError(422, "invalid_model_call", "Attribution unavailable.")
+    if body.outcome == "suggestion" and not body.suggestion:
+        raise ApiError(422, "suggestion_missing", "Select an improvement.")
+    db.add(NativeFeedback(agent_id=agent.id, submission_id=item.id, **data))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, "feedback_conflict", "Duplicate attribution.") from None
+    return {"recorded": True}
+
+
+@router.post("/submissions/{identity}/revoke")
+def revoke(identity: UUID, admin: AdminWrite, db: DbSession) -> dict:
+    item = db.scalar(
+        select(Entry)
+        .join(Agent)
+        .where(Entry.id == identity, Agent.owner_id == admin.user.id)
+        .with_for_update()
+    )
+    if not item:
+        raise ApiError(404, "skill_missing", "Submission unavailable.")
+    item.status = "revoked"
+    db.commit()
+    return {"status": "revoked"}
+
+
+@router.get("/submissions/{identity}/history")
+def history(identity: UUID, user: Authenticated, db: DbSession) -> list[dict]:
+    item = db.scalar(
+        select(Entry).join(Agent).where(Entry.id == identity, Agent.owner_id == user.user.id)
+    )
+    if not item:
+        raise ApiError(404, "skill_missing", "Submission unavailable.")
+    rows = db.execute(
+        select(Entry, SkillPackage)
+        .join(SkillPackage)
+        .where(
+            Entry.agent_id == item.agent_id,
+            Entry.category == item.category,
+            Entry.slug == item.slug,
+        )
+        .order_by(Entry.revision)
+    )
+    result = []
+    previous: dict[str, str] = {}
+    for revision, package in rows:
+        current = checksums({k: v.encode() for k, v in package.files.items()})
+        result.append(
+            dict(
+                id=revision.id,
+                revision=revision.revision,
+                status=revision.status,
+                digest=revision.digest,
+                added=sorted(current.keys() - previous.keys()),
+                removed=sorted(previous.keys() - current.keys()),
+                modified=sorted(
+                    k for k in current.keys() & previous.keys() if previous[k] != current[k]
+                ),
+            )
+        )
+        previous = current
+    return result

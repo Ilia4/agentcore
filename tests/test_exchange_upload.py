@@ -121,3 +121,32 @@ def test_linux_install_no_overwrite_and_rollback(tmp_path):
     (target / "SKILL.md").write_text("Local edit")
     with pytest.raises(ConnectorError, match="local_skill_changed"):
         deploy("# Synthetic B", first)
+
+
+def test_revision_history_revocation_and_feedback(catalog):
+    from uuid import uuid4
+
+    client, _ = catalog
+    headers = enroll(client, "synthetic-a", ["skills:submit", "events:write"])
+    other = enroll(client, "synthetic-b", ["events:write"])
+    body = upload()
+    first = client.post(URL, headers=headers, json=body).json()
+    path = URL + "/" + first["id"]
+    body["files"].pop("templates/output.j2")
+    raw = {"SKILL.md": body["files"]["SKILL.md"].encode()}
+    body.update(digest=content_id(raw), checksums=checksums(raw))
+    second = client.post(URL, headers=headers, json=body).json()
+    assert second["revision"] == 2
+    assert client.get(path + "/history").json()[1]["removed"] == ["templates/output.j2"]
+    data = dict(id=first["id"], digest=first["digest"], event_id=str(uuid4()), outcome="created")
+    route = "/api/v1/exchange/feedback"
+    assert client.post(route, headers=other, json=data).status_code == 404
+    for _ in range(2):
+        assert client.post(route, headers=headers, json=data).status_code == 200
+    assert client.post(route, headers=headers, json={**data, "duration_ms": 42}).status_code == 409
+    assert (
+        client.post(route, headers=headers, json={**data, "outcome": "success"}).status_code == 404
+    )
+    csrf = {"X-CSRF-Token": client.cookies["agentcore_csrf"]}
+    assert client.post(path + "/revoke", headers=csrf).json()["status"] == "revoked"
+    assert client.get(path + "/history").json()[1]["status"] == "quarantined"

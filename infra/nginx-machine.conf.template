@@ -15,6 +15,7 @@ map "$request_method:$uri" $agentcore_machine_route {
     "POST:/api/v1/exchange/submissions" 1;
     "POST:/api/v1/exchange/search" 1;
     "POST:/api/v1/exchange/download" 1;
+    "POST:/api/v1/exchange/feedback" 1;
     "~^POST:/api/v1/exchange/review/[a-f0-9-]{36}/(next|[a-f0-9-]{36}/complete)$" 1;
     "POST:/api/v1/tools/search" 1;
     "~^GET:/api/v1/tools/[a-z0-9_][a-z0-9_-]*/versions/[a-zA-Z0-9.+-]+$" 1;
