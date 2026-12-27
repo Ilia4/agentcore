@@ -705,6 +705,88 @@
         "title": "ExecutionView",
         "type": "object"
       },
+      "Feedback": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Id"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "maximum": 86400000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "created",
+              "installed",
+              "success",
+              "failure",
+              "suggestion"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "enum": [
+                  "examples",
+                  "simplify",
+                  "documentation",
+                  "generalize",
+                  "unsafe"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion"
+          }
+        },
+        "required": [
+          "id",
+          "digest",
+          "event_id",
+          "outcome"
+        ],
+        "title": "Feedback",
+        "type": "object"
+      },
       "JsonValue": {},
       "KeyOutput": {
         "properties": {
@@ -3059,6 +3141,28 @@
       "responses": {
         "200": {
           "$ref": "#/components/schemas/NativeBundle"
+        }
+      }
+    },
+    "native_feedback": {
+      "request": {
+        "$ref": "#/components/schemas/Feedback"
+      },
+      "responses": {
+        "200": {
+          "additionalProperties": true,
+          "title": "Response Feedback Api V1 Exchange Feedback Post",
+          "type": "object"
+        }
+      }
+    },
+    "native_search": {
+      "request": null,
+      "responses": {
+        "200": {
+          "additionalProperties": true,
+          "title": "Response Find Skills Api V1 Exchange Search Post",
+          "type": "object"
         }
       }
     },

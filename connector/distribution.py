@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FILENAME = f"agentcore-connector-{VERSION}.zip"
 BRIDGE_FILENAME = f"agentcore-bridge-{VERSION}.zip"
 METADATA = ("manifest.json", "SHA256SUMS")
-RELEASE_DATE = "2026-12-11"
+RELEASE_DATE = "2026-12-18"
 HERMES_VERSIONS = ("0.21.5",)
 PACKAGE = (
     "connector/CHANGELOG.md",
@@ -34,6 +34,11 @@ PACKAGE = (
     "connector/common/event_buffer.py",
     "connector/common/http.py",
     "connector/common/package.py",
+    "connector/common/native_package.py",
+    "connector/common/skill_tree.py",
+    "connector/hermes/exchange.py",
+    "connector/hermes/exchange_upload.py",
+    "connector/hermes/native_install.py",
     "connector/common/helper.py",
     "connector/common/staging.py",
     "connector/common/sanitizer.py",

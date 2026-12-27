@@ -88,7 +88,7 @@ function BridgeInvite() {
       const url = URL.createObjectURL(await file.blob());
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = "agentcore-bridge-0.2.0.zip";
+      anchor.download = "agentcore-bridge-0.3.0.zip";
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {

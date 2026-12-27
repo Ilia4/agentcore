@@ -28,6 +28,7 @@ from .staging import Mode, submit_approved
 MAX_MESSAGE = 224 * 1024
 OPERATIONS = {
     "search_tools",
+    "search_skills",
     "get_tool_version",
     "execute_tool",
     "get_execution",
@@ -244,6 +245,30 @@ class Helper:
     def _dispatch(self, operation: str, data: JsonObject) -> JsonObject:
         if operation == "report_observation" and self.config.telemetry and self.outbox is not None:
             return {"delivery": self.outbox.enqueue(data)}
+        if operation == "search_skills":
+            if (
+                set(data) != {"query"}
+                or not isinstance(data["query"], str)
+                or not 1 <= len(data["query"]) <= 120
+                or BLOCKED.search(data["query"])
+            ):
+                raise ConnectorError("invalid_skill_query")
+            hits = self.client.search_native()["items"]
+            terms = data["query"].casefold().split()
+            return {
+                "items": [
+                    {
+                        k: row[k]
+                        for k in ("id", "slug", "revision", "digest", "platform", "runtime_version")
+                    }
+                    for row in hits
+                    if row.get("installable") is True
+                    and all(
+                        term in f"{row['slug']} {row['category']} {row['description']}".casefold()
+                        for term in terms
+                    )
+                ][:5]
+            }
         if operation == "submit_script":
             if set(data) != {"approval_ref"}:
                 raise ConnectorError("invalid_request")

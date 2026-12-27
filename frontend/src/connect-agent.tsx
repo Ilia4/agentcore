@@ -292,7 +292,7 @@ function PackagePanel() {
           }
         }}
       >
-        {t(["Скачать Connector 0.2.0", "Download Connector 0.2.0"])}
+        {t(["Скачать Connector 0.3.0", "Download Connector 0.3.0"])}
       </button>
       {sha && (
         <p>

@@ -9,8 +9,8 @@ if TYPE_CHECKING:
     from agentcore.evaluation.adapters import EvaluationAdapter
     from agentcore.testing.sandbox import SandboxBackend
 
-CONNECTOR_FILENAME = "agentcore-connector-0.2.0.zip"
-BRIDGE_FILENAME = "agentcore-bridge-0.2.0.zip"
+CONNECTOR_FILENAME = "agentcore-connector-0.3.0.zip"
+BRIDGE_FILENAME = "agentcore-bridge-0.3.0.zip"
 
 
 class Settings(BaseSettings):

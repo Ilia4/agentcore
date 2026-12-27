@@ -127,6 +127,9 @@ def _instructions(settings: Settings, body: SetupInput, origin: str) -> str:
         "и собственным профилем для проверки версии Hermes. "
         "Затем оператор запускает команды enroll --name и start с тем же --state-dir. "
         "Режим --collection manual оператор выбирает только для разрешённых отправок. "
+        "Если выдано skills:submit, оставь Skill Exchange в режиме approval. "
+        "Согласуй отдельную категорию с оператором. Не отправляй содержимое при установке. "
+        "Команды обнаружения запускает оператор в установленном окружении helper. "
         + private_invitation
         + "Оператор проверяет соединение командой diagnose --state-dir <private-state>. "
         "Проверь обнаружение навыка в новом сеансе. "

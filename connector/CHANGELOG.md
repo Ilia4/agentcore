@@ -1,5 +1,11 @@
 # AgentCore Connector releases
 
+## 0.3.0
+
+- Linux native discovery and explicit digest-pinned submission to quarantine.
+- Search for released skills through the helper. Operator installation requires local pins.
+- New optional skills:submit scope. Bridge remains restricted to synthetic jobs.
+
 ## 0.2.0
 
 - Separate Connector and Bridge distributions for AgentCore API v1.

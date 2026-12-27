@@ -11,6 +11,7 @@ MAX_MESSAGE = 224 * 1024
 MAX_REPLY = 512 * 1024
 OPERATIONS = {
     "search_tools",
+    "search_skills",
     "get_tool_version",
     "execute_tool",
     "get_execution",

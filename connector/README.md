@@ -86,3 +86,27 @@ Connector сохраняет как `null`. Явный ноль сохраняе
 Недоступность AgentCore возвращает безопасную ошибку, а агент
 использует обычный разрешённый сценарий. Если результат запуска неизвестен,
 возвращайтесь к исходному ключу идемпотентности.
+
+## Skill Exchange 0.3.0
+
+Linux only. Run these commands as the operator from the managed helper release
+using the interpreter of its private venv. Keep the helper state outside the agent profile.
+The default scan prints local digest proposals. Review the full snapshot before submitting.
+
+```sh
+python -m connector.hermes.exchange --state-dir "$STATE" --category "$CATEGORY"
+python -m connector.hermes.exchange --state-dir "$STATE" --category "$CATEGORY" --submit "$SLUG" --sha256 "$DIGEST"
+```
+
+Select exactly one approved path under PROFILE/skills/CATEGORY. Do not select
+an entire profile. The skills:submit invitation scope is optional. For an
+approved single-file release, pin one line in the operator-owned native-pins.txt
+inside STATE: agent UUID, absolute profile path without spaces, submission UUID,
+and lowercase SHA-256, separated by spaces. The operator runs:
+
+```sh
+python -m connector.hermes.native_install --state-dir "$STATE" --profile-dir "$PROFILE" --id "$ID" --sha256 "$DIGEST"
+```
+
+Release checks are mandatory. Quarantined submissions are unavailable.
+Only the verified Hermes 0.21.5 profile is eligible. No automatic execution.

@@ -37,7 +37,8 @@
           "bridge_version": {
             "enum": [
               "0.1.0",
-              "0.2.0"
+              "0.2.0",
+              "0.3.0"
             ],
             "title": "Bridge Version",
             "type": "string"

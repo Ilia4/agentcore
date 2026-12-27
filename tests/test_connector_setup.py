@@ -67,12 +67,13 @@ def test_setup_prompt_is_separate_and_only_observed_stages_are_recorded(compute,
         receipt = _create(client, csrf)
         invite = receipt["invitation"]
         prompt = receipt["instructions"]
+        assert "skills:submit" in prompt and "approval" in prompt
         assert invite not in prompt and digest in prompt and "1" * 64 in prompt
         assert all(
             term in prompt for term in ("--component client", "--component helper", "--socket")
         )
         assert (
-            "https://agentcore.example.invalid/api/v1/connector/releases/0.2.0/connector" in prompt
+            "https://agentcore.example.invalid/api/v1/connector/releases/0.3.0/connector" in prompt
         )
         path = f"{PATH}/{receipt['setup']['id']}"
         initial = client.get(path).json()
@@ -91,7 +92,7 @@ def test_setup_prompt_is_separate_and_only_observed_stages_are_recorded(compute,
             "/api/v1/agents/heartbeat",
             headers=bearer,
             json={
-                "connector_version": "0.2.0",
+                "connector_version": "0.3.0",
                 "collection_mode": "disabled",
                 "telemetry_enabled": False,
             },
@@ -146,4 +147,4 @@ def test_release_metadata_and_download_match_exact_packages(compute, tmp_path):
             target.write_bytes(response.content)
             assert "connector/install.py" in verify_archive(target, release["sha256"])
     with TestClient(create_app(settings)) as disabled:
-        assert disabled.get(f"{machine}/0.2.0/connector").status_code == 404
+        assert disabled.get(f"{machine}/0.3.0/connector").status_code == 404

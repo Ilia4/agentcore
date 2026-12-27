@@ -77,7 +77,7 @@ wait_for_status / 200
 public_curl --fail "$endpoint/" | grep -q '<title>AgentCore</title>'
 public_curl --fail "$endpoint/api/v1/auth/registration" | grep -q '"mode":"closed"'
 for path in /health/ready /api/v1/agents/enroll /api/v1/agents/me /api/v1/events \
-    /api/v1/ai/bridges/register /api/v1/ai/jobs/claim /api/v1/connector/releases/0.2.0/connector; do
+    /api/v1/ai/bridges/register /api/v1/ai/jobs/claim /api/v1/connector/releases/0.3.0/connector; do
     code=$(public_curl --output /dev/null --write-out '%{http_code}' "$endpoint$path")
     if [ "$code" != 404 ]; then
         printf 'Expected 404 on %s, received %s\n' "$path" "$code" >&2

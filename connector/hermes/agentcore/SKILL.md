@@ -1,7 +1,7 @@
 ---
 name: agentcore
 description: Find and reuse approved tools for computation, analysis, and reusable scripts.
-version: 0.2.0
+version: 0.3.0
 platforms: [linux, windows]
 metadata:
   hermes:
@@ -10,6 +10,13 @@ metadata:
 ---
 
 # AgentCore Connector
+
+For a reusable workflow ask the helper for `search_skills` with a generic
+`query` without task data. Use only a compatible, operator-installed skill
+in a new session. If a candidate is missing locally, give the operator
+its ID and digest. Never execute a downloaded script or edit the pin list.
+When creating a skill in an authorized exchange category, offer the owner
+a local review. Only the operator can grant transfer permission.
 
 Consider AgentCore for aggregation, comparisons, joins, and similar reusable
 computations. Skip search for greetings, drafting, and ordinary conversation.
