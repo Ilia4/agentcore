@@ -35,6 +35,7 @@ PACKAGE = (
     "connector/common/http.py",
     "connector/common/package.py",
     "connector/common/native_package.py",
+    "connector/common/skill_header.py",
     "connector/common/skill_tree.py",
     "connector/hermes/exchange.py",
     "connector/hermes/exchange_upload.py",

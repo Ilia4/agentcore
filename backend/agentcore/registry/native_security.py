@@ -4,6 +4,8 @@ import re
 import unicodedata
 from pathlib import PurePosixPath
 
+from connector.common.skill_header import document
+
 from agentcore.static_analysis.policy_ast import inspect
 
 INSTRUCTIONS = re.compile(
@@ -39,6 +41,13 @@ def screening(files: dict[str, str]) -> str:
             source,
         ):
             return "blocked_permissions"
-        if "{%" in source or "{{" in source or source.lstrip().startswith("---"):
+        if "{%" in source or "{{" in source or "{#" in source:
             return "blocked_template"
+        if source.lstrip("\ufeff \n\t\r").startswith("---"):
+            if name != "SKILL.md":
+                return "blocked_template"
+            try:
+                document(source)
+            except ValueError:
+                return "blocked_template"
     return "quarantined"

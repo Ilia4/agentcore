@@ -71,7 +71,7 @@ def test_native_profiles_stop_before_unverified_install(catalog, tmp_path):
     assert first.status_code == 201
     receipt = first.json()
     assert client.post(route + "/submissions", headers=a, json=payload).json() == receipt
-    assert receipt["status"] == "blocked_template"
+    assert receipt["status"] == "quarantined"
     assert client.post(route + "/search", headers=b).json() == {"items": []}
     assert (
         client.post(
