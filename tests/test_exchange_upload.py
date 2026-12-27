@@ -150,3 +150,27 @@ def test_revision_history_revocation_and_feedback(catalog):
     csrf = {"X-CSRF-Token": client.cookies["agentcore_csrf"]}
     assert client.post(path + "/revoke", headers=csrf).json()["status"] == "revoked"
     assert client.get(path + "/history").json()[1]["status"] == "quarantined"
+
+
+def test_unknown_costs_are_not_zero(catalog):
+    client, _ = catalog
+    headers = enroll(client, "synthetic-costs", ["skills:submit"])
+    version = client.post(URL, headers=headers, json=upload()).json()
+    path = "/api/v1/exchange/analytics"
+    assert client.get(path).json() == []
+    (row,) = client.get(path + "?synthetic=true").json()
+    assert row["id"] == version["id"] and row["uses"] == 0 and row["submitted_revisions"] == 1
+    assert all(
+        row[field] is None
+        for field in (
+            "creation_tokens",
+            "use_tokens",
+            "mean_ms",
+            "forecast",
+            "measured_savings",
+            "roi",
+            "prevented_builds",
+        )
+    )
+    client.cookies.clear()
+    assert client.get(path).status_code == 401

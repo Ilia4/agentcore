@@ -9,6 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 
+from agentcore.analytics.aggregation import known_total
+from agentcore.analytics.usage import usage_records
 from agentcore.api.errors import ApiError
 from agentcore.db.dependencies import DbSession
 from agentcore.db.models import Agent
@@ -303,3 +305,77 @@ def history(identity: UUID, user: Authenticated, db: DbSession) -> list[dict]:
         )
         previous = current
     return result
+
+
+@router.get("/analytics")
+def native_metrics(user: Authenticated, db: DbSession, synthetic: bool = False) -> list[dict]:
+    """Only operator-authorized measurements attributed once to this version."""
+    normalized = usage_records(user.user.id)
+    receipt = normalized.c
+    total, _ = known_total(receipt)
+    event = NativeFeedback
+    created = event.outcome == "created"
+    used = event.outcome.in_(["success", "failure"])
+    synthetic_filter = Agent.project_slug.startswith("synthetic-")
+    query = (
+        select(
+            Entry.id,
+            Entry.agent_id,
+            Entry.slug,
+            Entry.revision,
+            Agent.name,
+            func.count().filter(event.outcome == "installed").label("installs"),
+            func.count().filter(used).label("uses"),
+            func.count().filter(event.outcome == "failure").label("failures"),
+            func.count()
+            .filter(and_(event.outcome == "success", event.agent_id != Entry.agent_id))
+            .label("reuse"),
+            func.count(func.distinct(event.agent_id)).filter(used).label("agents"),
+            func.sum(total).filter(created).label("creation_tokens"),
+            func.sum(total).filter(used).label("use_tokens"),
+            func.count(total).filter(used).label("measured_uses"),
+            func.avg(event.duration_ms).filter(used).label("mean_ms"),
+            func.count().filter(event.outcome == "suggestion").label("suggestions"),
+            func.max(event.created_at).filter(used).label("last_use"),
+            func.count().over(partition_by=Entry.agent_id).label("submitted_revisions"),
+        )
+        .join(Agent, Agent.id == Entry.agent_id)
+        .outerjoin(event, event.submission_id == Entry.id)
+        .outerjoin(
+            ModelCall,
+            and_(
+                ModelCall.id == event.call_id,
+                ModelCall.agent_id == event.agent_id,
+                ModelCall.project_slug == Agent.project_slug,
+            ),
+        )
+        .outerjoin(
+            normalized,
+            and_(
+                receipt.record_id == ModelCall.id,
+                receipt.grain == "model_call",
+                receipt.overlap.is_(None),
+                receipt.provenance.in_(["observed", "synthetic"]),
+            ),
+        )
+        .where(Agent.owner_id == user.user.id, synthetic_filter if synthetic else ~synthetic_filter)
+        .group_by(Entry.id, Agent.id)
+        .order_by(func.count().filter(used).desc(), Entry.created_at.desc())
+        .limit(100)
+    )
+    results = []
+    for row in db.execute(query).mappings():
+        metrics = dict(row)
+        if metrics["measured_uses"] != metrics["uses"]:
+            metrics["use_tokens"] = None
+        results.append(
+            {
+                **metrics,
+                "synthetic": synthetic,
+                "prevented_builds": None,
+                "measured_savings": None,
+                "forecast": None,
+                "roi": None,
+            }
+        )
+    return results
