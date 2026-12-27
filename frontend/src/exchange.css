@@ -1,0 +1,50 @@
+.exchange form,
+.exchange header,
+.exchange footer,
+.exchange nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.exchange form input {
+  flex: 1;
+  min-width: 12rem;
+}
+.exchange form,
+.exchange nav,
+.exchange label {
+  margin-bottom: 16px;
+}
+.exchange label {
+  display: block;
+}
+.exchange-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+.exchange article {
+  border: 1px solid var(--border, #8591ae55);
+  padding: 20px;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.exchange article header {
+  justify-content: space-between;
+}
+.exchange article :is(h2, p) {
+  margin: 0;
+}
+.exchange article footer {
+  margin-top: auto;
+}
+.exchange summary {
+  cursor: pointer;
+}
+.exchange small {
+  opacity: 0.8;
+}

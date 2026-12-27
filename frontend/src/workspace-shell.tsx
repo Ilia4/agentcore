@@ -59,6 +59,12 @@ export const shortcuts = [
         ru: "Группы скриптов",
         Icon: FolderKanban,
       },
+      {
+        path: "#exchange",
+        title: "Skill Exchange",
+        ru: "Обмен навыками",
+        Icon: Box,
+      },
       { path: "#skills", title: "Skills", ru: "Инструменты", Icon: Layers3 },
       {
         path: "#playground",

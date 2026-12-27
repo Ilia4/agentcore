@@ -22,6 +22,7 @@ import {
 import { ApprovalsPage } from "./approvals";
 import { BuildPipelinePage } from "./build-pipeline";
 import { ConnectAgentPage } from "./connect-agent";
+import { Exchange } from "./exchange";
 import { LocaleProvider, useLanguage, useText } from "./locale";
 import { OverviewPage } from "./overview";
 import { PatternsPage } from "./patterns";
@@ -453,6 +454,8 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
         />
       ) : section === "#ai-agents" && identity.value.role === "admin" ? (
         <AiAgentsPage key={scopedKey} project={project} />
+      ) : section === "#exchange" ? (
+        <Exchange key={scopedKey} admin={identity.value.role === "admin"} />
       ) : section === "#skills" ? (
         <SkillsPage
           key={scopedKey}

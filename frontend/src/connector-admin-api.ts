@@ -4,6 +4,7 @@ export const scopes = [
   "tools:search",
   "tools:execute",
   "scripts:submit",
+  "skills:submit",
   "events:write",
 ] as const;
 export type Scope = (typeof scopes)[number];
