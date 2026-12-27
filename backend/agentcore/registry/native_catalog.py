@@ -3,13 +3,16 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import Query, Request
+from connector.common.skill_tree import checksums
+from fastapi import Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, func, or_, select
 
 from agentcore.api.errors import ApiError
 from agentcore.db.dependencies import DbSession
 from agentcore.db.models import Agent
 from agentcore.gateway.keys import require_scope
+from agentcore.gateway.limits import rate_limit
 from agentcore.gateway.routes import AdminWrite, AgentAuth
 from agentcore.identity.sessions import Authenticated
 from agentcore.registry.models import Skill, SkillPackage, SkillVersion
@@ -141,3 +144,48 @@ def change_audience(identity: UUID, audience: Audience, admin: AdminWrite, db: D
     item.audience = audience
     db.commit()
     return {"audience": audience}
+
+
+class NativeDownload(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: UUID
+    digest: str = Field(pattern="^[0-9a-f]{64}$")
+
+
+class NativeBundle(NativeDownload):
+    files: dict[str, str]
+    checksums: dict[str, str]
+
+
+@router.post("/download")
+def download_skill(
+    body: NativeDownload, actor: AgentAuth, db: DbSession, request: Request, response: Response
+) -> NativeBundle:
+    require_scope(actor, "tools:search")
+    rate_limit(db, subject=str(actor.agent.id), action="native-download", maximum=20)
+    row = db.execute(
+        select(Entry, Agent)
+        .join(Agent)
+        .where(Entry.id == body.id, Entry.digest == body.digest, visible(actor.agent))
+        .with_for_update()
+    ).first()
+    if not row or not available(db, request, *row):
+        raise ApiError(404, "skill_unavailable", "No approved skill available.")
+    item, author = row
+    if (
+        item.platform != "hermes"
+        or actor.agent.runtime != "hermes"
+        or not actor.agent.runtime_version
+        or item.runtime_version != actor.agent.runtime_version
+    ):
+        raise ApiError(409, "unsupported_runtime", "Runtime compatibility is unverified.")
+    files = verified_files(db.get_one(SkillPackage, item.package_id), item)
+    if set(files) != {"SKILL.md"}:
+        raise ApiError(409, "unsupported_files", "Only approved documentation can be installed.")
+    response.headers["Cache-Control"] = "no-store"
+    return NativeBundle(
+        id=item.id,
+        digest=item.digest,
+        files=files,
+        checksums=checksums({k: v.encode() for k, v in files.items()}),
+    )

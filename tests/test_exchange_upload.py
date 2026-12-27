@@ -66,3 +66,58 @@ def test_quarantine_is_private_and_searchable_by_owner(catalog):
     assert client.post("/api/v1/exchange/search", headers=b).json() == {"items": []}
     client.cookies.clear()
     assert client.get(path).status_code == 401
+
+
+def test_no_quarantine_download(catalog):
+    client, _ = catalog
+    headers = enroll(client, "synthetic-a", ["skills:submit", "tools:search"])
+    item = client.post(URL, headers=headers, json=upload()).json()
+    path = "/api/v1/exchange/download"
+    assert (
+        client.post(
+            path, headers=headers, json={"id": item["id"], "digest": item["digest"]}
+        ).status_code
+        == 404
+    )
+
+
+def test_unpinned_or_executable_skills_are_never_installed(tmp_path):
+    from uuid import uuid4
+
+    import pytest
+    from connector.common.http import ConnectorError
+    from connector.hermes.native_install import install
+
+    with pytest.raises(ConnectorError, match="unsupported_native_install"):
+        install(tmp_path, uuid4(), "0" * 64, upload()["files"], {}, None)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_linux_install_no_overwrite_and_rollback(tmp_path):
+    import os
+    from uuid import uuid4
+
+    import pytest
+    from connector.common.http import ConnectorError
+    from connector.hermes.native_install import install
+
+    if os.name != "posix":
+        pytest.skip("Linux atomic rename")
+    (tmp_path / "skills").mkdir()
+    identity = uuid4()
+
+    def deploy(content, old=None):
+        raw = {"SKILL.md": content.encode()}
+        digest = content_id(raw)
+        path = install(tmp_path, identity, digest, {"SKILL.md": content}, checksums(raw), old)
+        return path, digest
+
+    target, first = deploy("# Synthetic A")
+    with pytest.raises(ConnectorError, match="skill_directory_conflict"):
+        deploy("# Synthetic B")
+    _, second = deploy("# Synthetic B", first)
+    deploy("# Synthetic A", second)
+    assert (target / "SKILL.md").read_text() == "# Synthetic A"
+    (target / "SKILL.md").write_text("Local edit")
+    with pytest.raises(ConnectorError, match="local_skill_changed"):
+        deploy("# Synthetic B", first)

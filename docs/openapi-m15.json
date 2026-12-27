@@ -102,6 +102,64 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "NativeBundle": {
+        "additionalProperties": false,
+        "properties": {
+          "checksums": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Checksums",
+            "type": "object"
+          },
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "digest",
+          "files",
+          "checksums"
+        ],
+        "title": "NativeBundle",
+        "type": "object"
+      },
+      "NativeDownload": {
+        "additionalProperties": false,
+        "properties": {
+          "digest": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "digest"
+        ],
+        "title": "NativeDownload",
+        "type": "object"
+      },
       "NativeReceipt": {
         "properties": {
           "digest": {
@@ -238,6 +296,52 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/exchange/download": {
+      "post": {
+        "operationId": "download_skill_api_v1_exchange_download_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NativeDownload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeBundle"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download Skill",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
     "/api/v1/exchange/library": {
       "get": {
         "operationId": "list_library_api_v1_exchange_library_get",

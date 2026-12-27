@@ -18,6 +18,7 @@ OPERATIONS = {
     "execute": ("POST", "/api/v1/tools/{tool_id}/versions/{version}/execute", (200, 202)),
     "execution": ("GET", "/api/v1/executions/{execution_id}", (200,)),
     "cancel": ("POST", "/api/v1/executions/{execution_id}/cancel", (200,)),
+    "native_download": ("POST", "/api/v1/exchange/download", (200,)),
     "native_upload": ("POST", "/api/v1/exchange/submissions", (200, 201)),
     "script": ("POST", "/api/v1/scripts", (200, 201)),
     "event": ("POST", "/api/v1/events", (200, 201)),

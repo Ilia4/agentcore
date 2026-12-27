@@ -108,6 +108,9 @@ class AgentCoreClient:
                 return result
         raise AssertionError("Unreachable retry state")
 
+    def fetch_native(self, identity: str, digest: str) -> JsonObject:
+        return self._send("native_download", {"id": identity, "digest": digest})
+
     def submit_native(self, body: JsonObject) -> JsonObject:
         return self._send("native_upload", body)
 
