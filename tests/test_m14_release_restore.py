@@ -133,7 +133,7 @@ def test_restore_d01_snapshot_before_upgrading_to_m13(empty_schema, tmp_path, mo
         run_pg(
             "pg_restore", "--dbname", url.database, "--single-transaction", "--no-owner", snapshot
         )
-        for revision in ("0037", "0038", "0039", "0040", "0041"):
+        for revision in ("0037", "0038", "0039", "0040", "0041", "0042"):
             command.upgrade(config, revision)
             with engine.connect() as conn:
                 assert conn.scalar(text("SELECT version_num FROM alembic_version")) == revision

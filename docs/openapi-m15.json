@@ -1,6 +1,94 @@
 {
   "components": {
     "schemas": {
+      "Assessment-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "audience": {
+            "enum": [
+              "general",
+              "specialized"
+            ],
+            "title": "Audience",
+            "type": "string"
+          },
+          "benefit": {
+            "enum": [
+              "likely",
+              "limited",
+              "unknown"
+            ],
+            "title": "Benefit",
+            "type": "string"
+          },
+          "dependencies": {
+            "enum": [
+              "none",
+              "required",
+              "unknown"
+            ],
+            "title": "Dependencies",
+            "type": "string"
+          },
+          "digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "improvement": {
+            "enum": [
+              "none",
+              "examples",
+              "generalize",
+              "documentation",
+              "simplify"
+            ],
+            "title": "Improvement",
+            "type": "string"
+          },
+          "permissions": {
+            "enum": [
+              "none",
+              "required",
+              "unknown"
+            ],
+            "title": "Permissions",
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "summary",
+              "conversion",
+              "validation",
+              "extraction",
+              "other"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "quality": {
+            "enum": [
+              "good",
+              "revise",
+              "reject"
+            ],
+            "title": "Quality",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose",
+          "audience",
+          "quality",
+          "benefit",
+          "improvement",
+          "permissions",
+          "dependencies",
+          "digest"
+        ],
+        "title": "Assessment",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -150,6 +238,171 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/exchange/review/{bridge_id}/next": {
+      "post": {
+        "operationId": "next_review_api_v1_exchange_review__bridge_id__next_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bridge_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bridge Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Next Review Api V1 Exchange Review  Bridge Id  Next Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Next Review",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
+    "/api/v1/exchange/review/{bridge_id}/{identity}/complete": {
+      "post": {
+        "operationId": "finish_review_api_v1_exchange_review__bridge_id___identity__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bridge_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Bridge Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Assessment-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Finish Review Api V1 Exchange Review  Bridge Id   Identity  Complete Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Finish Review",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
+    "/api/v1/exchange/review/{identity}/request": {
+      "post": {
+        "operationId": "request_review_api_v1_exchange_review__identity__request_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identity",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Identity",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Request Review Api V1 Exchange Review  Identity  Request Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Review",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
     "/api/v1/exchange/submissions": {
       "post": {
         "operationId": "submit_native_api_v1_exchange_submissions_post",

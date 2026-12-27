@@ -1,7 +1,7 @@
 {
   "components": {
     "schemas": {
-      "Assessment": {
+      "Assessment-Output": {
         "additionalProperties": false,
         "properties": {
           "checks_passed": {
@@ -658,7 +658,7 @@
           "assessment": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Assessment"
+                "$ref": "#/components/schemas/Assessment-Output"
               },
               {
                 "type": "null"

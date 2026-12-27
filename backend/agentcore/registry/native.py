@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agentcore.db.base import Base
@@ -26,3 +27,4 @@ class NativeSubmission(Base):
     runtime_version: Mapped[str | None] = mapped_column(String(80))
     status: Mapped[str] = mapped_column(String(24), default="quarantined")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    analysis: Mapped[dict[str, str] | None] = mapped_column(JSONB)
