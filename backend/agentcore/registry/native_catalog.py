@@ -8,6 +8,7 @@ from fastapi import Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 
 from agentcore.ai.bridge_provider import permit
 from agentcore.analytics.aggregation import known_total
@@ -19,9 +20,11 @@ from agentcore.gateway.keys import require_scope
 from agentcore.gateway.limits import rate_limit
 from agentcore.gateway.routes import AdminWrite, AgentAuth
 from agentcore.gateway.usage_models import ModelCall
+from agentcore.identity.accounts import require_owner
+from agentcore.identity.models import User
 from agentcore.identity.sessions import Authenticated
 from agentcore.registry.models import Skill, SkillPackage, SkillVersion
-from agentcore.registry.native import NativeFeedback, NativeReport
+from agentcore.registry.native import LibraryGrant, NativeFeedback, NativeReport
 from agentcore.registry.native import NativeSubmission as Entry
 from agentcore.registry.native_review import verified_files
 from agentcore.testing.gate import eligible_generated, native_admission
@@ -61,18 +64,97 @@ def available(db: DbSession, request: Request, item: Entry, author: Agent) -> bo
     return eligible_generated(db, request.app.state.settings, skill, version)
 
 
-def visible(agent: Agent):
-    # No cross-owner grants without an organizational membership model.
-    return and_(
-        Agent.owner_id == agent.owner_id,
-        or_(
-            Agent.id == agent.id,
-            and_(
-                Agent.project_slug == agent.project_slug,
-                Entry.audience.in_(["project", "organization"]),
+def shared(owner, project):
+    """Both the issuing and the consuming account need a matching live grant."""
+    publisher = aliased(LibraryGrant)
+    consumer = aliased(LibraryGrant)
+    return (
+        select(1)
+        .select_from(publisher)
+        .join(consumer, consumer.organization == publisher.organization)
+        .join(User, User.id == consumer.user_id)
+        .where(
+            publisher.user_id == Agent.owner_id,
+            consumer.user_id == owner,
+            User.is_active,
+            User.status == "active",
+            or_(
+                and_(
+                    Entry.audience == "organization",
+                    publisher.project == "*",
+                    consumer.project == "*",
+                ),
+                and_(
+                    Entry.audience == "project",
+                    publisher.project == Agent.project_slug,
+                    consumer.project == Agent.project_slug,
+                    consumer.project == project,
+                ),
             ),
+        )
+        .correlate(Agent, Entry)
+        .exists()
+    )
+
+
+def visible(agent: Agent):
+    return or_(
+        Agent.id == agent.id,
+        and_(
+            Agent.owner_id == agent.owner_id,
+            Agent.project_slug == agent.project_slug,
+            Entry.audience.in_(["project", "organization"]),
+        ),
+        and_(
+            Entry.status == "published",
+            shared(agent.owner_id, agent.project_slug),
+            Agent.project_slug.startswith("synthetic-")
+            == bool((agent.project_slug or "").startswith("synthetic-")),
         ),
     )
+
+
+class GrantInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    user_id: UUID
+    organization: str = Field(max_length=64, pattern="^[a-z][a-z0-9-]*$")
+    project: str = Field(max_length=64, pattern=r"^(?:[*]|[a-z][a-z0-9-]*)$")
+    enabled: bool = Field(strict=True)
+
+
+@router.get("/memberships")
+def grants(user: Authenticated, db: DbSession) -> list[dict]:
+    require_owner(user)
+    return [
+        dict(user_id=row.user_id, organization=row.organization, project=row.project)
+        for row in db.scalars(
+            select(LibraryGrant).order_by(
+                LibraryGrant.organization, LibraryGrant.project, LibraryGrant.user_id
+            )
+        )
+    ]
+
+
+@router.post("/memberships")
+def manage_grant(body: GrantInput, admin: AdminWrite, db: DbSession) -> dict:
+    require_owner(admin)
+    member = db.get(User, body.user_id, with_for_update=True)
+    if not member or (body.enabled and not member.can_sign_in):
+        raise ApiError(404, "member_missing", "Active account required.")
+    previous = db.get(LibraryGrant, (body.user_id, body.organization, body.project))
+    if not body.enabled and previous:
+        db.delete(previous)
+    if body.enabled and not previous:
+        db.add(
+            LibraryGrant(
+                user_id=member.id,
+                organization=body.organization,
+                project=body.project,
+                granted_by=admin.user.id,
+            )
+        )
+    db.commit()
+    return {"enabled": body.enabled}
 
 
 def library(db: DbSession, request: Request, scope, q: str, *, published: bool) -> list[dict]:
@@ -109,12 +191,40 @@ def library(db: DbSession, request: Request, scope, q: str, *, published: bool) 
         ready = available(db, request, item, agent)
         if published and not ready:
             continue
+        if published:
+            items.append(
+                dict(
+                    id=item.id,
+                    slug=item.slug,
+                    category=item.category,
+                    description=package.files["SKILL.md"][:250],
+                    revision=item.revision,
+                    digest=item.digest,
+                    platform=item.platform,
+                    runtime_version=item.runtime_version,
+                    installable=True,
+                )
+            )
+            continue
+        owner = db.get(User, agent.owner_id) if agent.owner_id else None
+        report = db.scalar(
+            select(NativeReport)
+            .where(NativeReport.submission_id == item.id)
+            .order_by(NativeReport.created_at.desc())
+            .limit(1)
+        )
         items.append(
             dict(
                 id=item.id,
                 slug=item.slug,
                 category=item.category,
                 author=agent.owner_id,
+                author_label=owner.display_name or owner.username if owner else None,
+                project=agent.project_slug,
+                report=report.evidence if report else None,
+                document=package.files.get("SKILL.md")
+                if report and item.status == "awaiting_approval"
+                else None,
                 agent=agent.name,
                 agent_id=agent.id,
                 created_at=item.created_at,
@@ -129,14 +239,7 @@ def library(db: DbSession, request: Request, scope, q: str, *, published: bool) 
                 analysis=item.analysis,
                 parent_id=item.parent_id,
                 builder_agent=item.builder_agent,
-                report_id=db.scalar(
-                    select(NativeReport.id)
-                    .where(NativeReport.submission_id == item.id)
-                    .order_by(NativeReport.created_at.desc())
-                    .limit(1)
-                )
-                if not published
-                else None,
+                report_id=report.id if report else None,
                 installable=ready,
             )
         )
@@ -280,11 +383,11 @@ def feedback(body: Feedback, actor: AgentAuth, db: DbSession, request: Request) 
 
 @router.post("/submissions/{identity}/revoke")
 def revoke(identity: UUID, admin: AdminWrite, db: DbSession) -> dict:
+    allowed = Agent.owner_id == admin.user.id
+    if admin.user.is_platform_owner:
+        allowed = or_(allowed, and_(Entry.status == "published", Entry.audience != "private"))
     item = db.scalar(
-        select(Entry)
-        .join(Agent)
-        .where(Entry.id == identity, Agent.owner_id == admin.user.id)
-        .with_for_update()
+        select(Entry).join(Agent).where(Entry.id == identity, allowed).with_for_update()
     )
     if not item:
         raise ApiError(404, "skill_missing", "Submission unavailable.")

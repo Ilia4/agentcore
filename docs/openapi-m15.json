@@ -226,6 +226,40 @@
         "title": "Feedback",
         "type": "object"
       },
+      "GrantInput": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "organization": {
+            "maxLength": 64,
+            "pattern": "^[a-z][a-z0-9-]*$",
+            "title": "Organization",
+            "type": "string"
+          },
+          "project": {
+            "maxLength": 64,
+            "pattern": "^(?:[*]|[a-z][a-z0-9-]*)$",
+            "title": "Project",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "organization",
+          "project",
+          "enabled"
+        ],
+        "title": "GrantInput",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -778,6 +812,73 @@
           }
         },
         "summary": "List Library",
+        "tags": [
+          "skill exchange"
+        ]
+      }
+    },
+    "/api/v1/exchange/memberships": {
+      "get": {
+        "operationId": "grants_api_v1_exchange_memberships_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Grants Api V1 Exchange Memberships Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Grants",
+        "tags": [
+          "skill exchange"
+        ]
+      },
+      "post": {
+        "operationId": "manage_grant_api_v1_exchange_memberships_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Manage Grant Api V1 Exchange Memberships Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Manage Grant",
         "tags": [
           "skill exchange"
         ]

@@ -10,6 +10,19 @@ from sqlalchemy.orm import Mapped, mapped_column
 from agentcore.db.base import Base
 
 
+class LibraryGrant(Base):
+    """Platform owner maintains exact project or organization grants per user."""
+
+    __tablename__ = "native_library_grants"
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    organization: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project: Mapped[str] = mapped_column(String(64), primary_key=True)
+    granted_by: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    granted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class NativeSubmission(Base):
     review_claim: Mapped[UUID | None]
     claim_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

@@ -144,6 +144,7 @@ def test_restore_d01_snapshot_before_upgrading_to_m13(empty_schema, tmp_path, mo
             "0044",
             "0045",
             "0046",
+            "0047",
         ):
             command.upgrade(config, revision)
             with engine.connect() as conn:

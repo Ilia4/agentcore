@@ -103,6 +103,15 @@ def publish_revision(
         and native_admission(db, item, author, report)
     ):
         raise ApiError(409, "native_gate_closed", "Current reports and explicit approval required.")
+    if item.audience == "organization":
+        from agentcore.registry.native import LibraryGrant
+
+        if not db.scalar(
+            select(LibraryGrant)
+            .where(LibraryGrant.user_id == admin.user.id, LibraryGrant.project == "*")
+            .with_for_update()
+        ):
+            raise ApiError(403, "membership_required", "Organization membership required.")
     report.approved_by = admin.user.id
     item.status = "published"
     db.commit()
