@@ -23,7 +23,7 @@ Count synthetic items and list the total.
 
 def isolated(root: Path, code: str) -> dict:
     assert SOURCE and PYTHON
-    root.mkdir()
+    root.mkdir(exist_ok=True)
     env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "WINDIR") if k in os.environ}
     env.update(
         HERMES_HOME=str(root),

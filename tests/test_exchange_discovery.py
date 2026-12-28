@@ -80,3 +80,42 @@ def test_authorized_transfer_recovers_from_offline(tmp_path):
     (skill / "SKILL.md").write_text("Changed synthetic content")
     with pytest.raises(ConnectorError, match="native_digest_mismatch"):
         transfer(client, state, category, author, "summary", digest)
+
+
+def test_document_snapshot_and_pin_refuse_linked_file(tmp_path):
+    from connector.common.skill_tree import checksums
+    from connector.hermes.native_install import install
+    from connector.hermes.reuse import pinned_profile
+
+    category = tmp_path / "skills" / "synthetic"
+    skill = category / "summary"
+    skill.mkdir(parents=True)
+    state = tmp_path / "state"
+    agent = uuid4()
+    (skill / "SKILL.md").write_bytes(b"# Synthetic")
+    (found,) = scan(state, category, agent)
+    assert list(scan(state, category, agent)) == []
+    (skill / "SKILL.md").write_bytes(b"# Changed")
+    assert list(scan(state, category, agent))[0]["revision"] == 2
+    (skill / "copy.md").hardlink_to(skill / "SKILL.md")
+    assert "error" in list(scan(state, category, agent))[0]
+    identity = uuid4()
+    pins = state / "native-pins.txt"
+    pins.write_text(f"{agent} {tmp_path} {identity} {found['digest']}\n")
+    pins.chmod(0o600)
+    assert pinned_profile(state, str(agent), identity, found["digest"]) == tmp_path
+    with pytest.raises(ConnectorError):
+        pinned_profile(state, str(uuid4()), identity, found["digest"])
+    dest = tmp_path / "skills" / f"agentcore-{identity}"
+    dest.mkdir()
+    (dest / "SKILL.md").write_bytes(b"Local document")
+    with pytest.raises(ConnectorError):
+        install(
+            tmp_path,
+            identity,
+            found["digest"],
+            {"SKILL.md": "# Synthetic"},
+            checksums({"SKILL.md": b"# Synthetic"}),
+            None,
+        )
+    assert (dest / "SKILL.md").read_bytes() == b"Local document"

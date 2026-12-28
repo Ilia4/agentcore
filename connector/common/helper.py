@@ -29,6 +29,8 @@ MAX_MESSAGE = 224 * 1024
 OPERATIONS = {
     "search_tools",
     "search_skills",
+    "reuse_skill",
+    "skill_result",
     "get_tool_version",
     "execute_tool",
     "get_execution",
@@ -245,6 +247,13 @@ class Helper:
     def _dispatch(self, operation: str, data: JsonObject) -> JsonObject:
         if operation == "report_observation" and self.config.telemetry and self.outbox is not None:
             return {"delivery": self.outbox.enqueue(data)}
+        if operation in {"reuse_skill", "skill_result"}:
+            from connector.hermes.reuse import authorized_action
+
+            try:
+                return authorized_action(self, operation, data)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
+                raise ConnectorError("invalid_skill_operation") from None
         if operation == "search_skills":
             if (
                 set(data) != {"query"}

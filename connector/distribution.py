@@ -40,6 +40,7 @@ PACKAGE = (
     "connector/hermes/exchange.py",
     "connector/hermes/exchange_upload.py",
     "connector/hermes/native_install.py",
+    "connector/hermes/reuse.py",
     "connector/common/helper.py",
     "connector/common/staging.py",
     "connector/common/sanitizer.py",

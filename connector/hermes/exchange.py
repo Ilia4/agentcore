@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
@@ -13,7 +12,7 @@ from uuid import UUID
 
 from ..common.helper import Configuration, Helper
 from ..common.http import ConnectorError
-from ..common.skill_tree import content_id, directory, read_skill, valid_path
+from ..common.skill_tree import content_id, listing, read_skill, valid_path
 from ..install import private_state
 from .exchange_upload import automatic_policy, transfer
 
@@ -21,7 +20,7 @@ from .exchange_upload import automatic_policy, transfer
 def scan(state: Path, category: Path, author: UUID) -> Iterator[dict]:
     if category.parent.name != "skills" or not valid_path(category.name):
         raise ConnectorError("select_one_skill_category")
-    with directory(category) as fd, os.scandir(fd) as entries:
+    with listing(category) as entries:
         names = [
             entry.name for entry in islice(entries, 129) if entry.is_dir(follow_symlinks=False)
         ]
@@ -33,7 +32,7 @@ def scan(state: Path, category: Path, author: UUID) -> Iterator[dict]:
             PRIMARY KEY (author, source, name, digest),
             UNIQUE (author, source, name, revision))""")
         for name in sorted(names):
-            if not valid_path(name):
+            if not valid_path(name) or name in {"agentcore", "agentcore-shared"}:
                 continue
             try:
                 files = read_skill(category / name)

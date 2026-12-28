@@ -5,13 +5,13 @@ import ctypes
 import os
 import re
 from pathlib import Path
-from tempfile import mkdtemp
+from tempfile import TemporaryDirectory, mkdtemp
 from uuid import UUID
 
 from ..common.helper import Configuration, Helper
 from ..common.http import ConnectorError
 from ..common.native_package import package_files
-from ..common.skill_tree import content_id, directory, read_skill
+from ..common.skill_tree import content_id, directory, read_skill, windows_folder
 from ..common.staging import _read
 from ..install import private_state
 
@@ -30,6 +30,20 @@ def install(
         raise ConnectorError("unsupported_native_install")
     package_files(files, digest, hashes)
     target = profile / "skills" / f"agentcore-{identity}"
+    if os.name == "nt":
+        # Windows rename is no-replace. Managed updates still require Linux EXCHANGE.
+        if previous:
+            raise ConnectorError("atomic_update_requires_linux")
+        with windows_folder(target.parent):
+            with TemporaryDirectory(dir=profile, prefix=".native-") as work:
+                slot = Path(work) / "candidate"
+                slot.mkdir()
+                (slot / "SKILL.md").write_bytes(files["SKILL.md"].encode())
+                try:
+                    slot.rename(target)
+                except OSError:
+                    raise ConnectorError("skill_directory_conflict") from None
+        return target
     with directory(target.parent) as fd:
         temp = mkdtemp(dir=profile, prefix=".native-")
         try:

@@ -12,6 +12,8 @@ MAX_REPLY = 512 * 1024
 OPERATIONS = {
     "search_tools",
     "search_skills",
+    "reuse_skill",
+    "skill_result",
     "get_tool_version",
     "execute_tool",
     "get_execution",
