@@ -180,3 +180,7 @@ blocked_template. Второй агент получает пустой поис
 ## M15.16a
 
 После ошибки Linux CI в skill_tree.py уточнена платформа. mypy Windows и --platform linux, Ruff, Alembic check и test_exchange_native_pair (1 passed) прошли.
+
+## M15.17
+
+Exchange показывает цепочку автора, доработки и отчёта, причины блокировок и доступные решения. Владелец управляет членством по UUID. Vitest 55/55, после исправления загрузки участников 2/2 Exchange и npm run build прошли. Проверка на рабочем сайте ожидает выкладки.

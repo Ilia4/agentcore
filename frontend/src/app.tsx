@@ -455,7 +455,11 @@ function WorkspaceApp({ languageControl }: { languageControl: ReactNode }) {
       ) : section === "#ai-agents" && identity.value.role === "admin" ? (
         <AiAgentsPage key={scopedKey} project={project} />
       ) : section === "#exchange" ? (
-        <Exchange key={scopedKey} admin={identity.value.role === "admin"} />
+        <Exchange
+          owner={Boolean(platformAccess)}
+          key={scopedKey}
+          admin={identity.value.role === "admin"}
+        />
       ) : section === "#skills" ? (
         <SkillsPage
           key={scopedKey}

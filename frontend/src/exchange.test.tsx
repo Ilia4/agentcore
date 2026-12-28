@@ -40,3 +40,35 @@ it("shows errors, retries and separates quarantine", async () => {
   fireEvent.click(screen.getByText("Аналитика"));
   expect(screen.getByText("Нет измерений")).toBeTruthy();
 });
+
+it("binds approval to the inspected document and report", async () => {
+  const item = {
+    id: "synthetic",
+    slug: "synthetic-review",
+    status: "awaiting_approval",
+    files: ["SKILL.md"],
+    revision: 2,
+    author_label: "Synthetic author",
+    digest: "a".repeat(64),
+    report_id: "fixture",
+    audience: "project",
+    document: "Synthetic procedure",
+  };
+  const fetch = vi.fn(async (path: string, _options?: RequestInit) =>
+    Response.json(path.includes("library") ? [item] : []),
+  );
+  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("confirm", () => true);
+  render(<Exchange admin />);
+  fireEvent.click(await screen.findByText("На проверке"));
+  expect(await screen.findByText("Synthetic procedure")).toBeTruthy();
+  fireEvent.click(screen.getByText(/Одобрить публикацию/));
+  const call = fetch.mock.calls.find(([url]) => url.endsWith("/publish"));
+  expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+    digest: item.digest,
+    revision: 2,
+    report_id: "fixture",
+    audience: "project",
+    reviewed_document: true,
+  });
+});
