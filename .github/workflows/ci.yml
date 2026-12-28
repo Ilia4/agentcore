@@ -115,7 +115,7 @@ jobs:
         run: |
           mkdir -p packages
           for kind in connector bridge; do
-            package="agentcore-$kind-0.3.0.zip"
+            package="agentcore-$kind-0.3.1.zip"
             scripts/production-compose.sh cp "api:/app/dist/$package" "packages/$package"
           done
           (cd packages && sha256sum ./*.zip > SHA256SUMS)

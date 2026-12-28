@@ -1,7 +1,7 @@
 ---
 name: agentcore
 description: Find and reuse approved tools for computation, analysis, and reusable scripts.
-version: 0.3.0
+version: 0.3.1
 platforms: [linux, windows]
 metadata:
   hermes:

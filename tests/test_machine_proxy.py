@@ -23,7 +23,7 @@ TEMPLATE = ROOT / "infra" / "nginx-machine.conf.template"
         ("GET:/api/v1/agents/me", True),
         ("GET:/api/v1/tools/aggregate_table/versions/1.0.0", True),
         ("POST:/api/v1/tools/aggregate_table/versions/1.0.0/execute", True),
-        ("GET:/api/v1/connector/releases/0.3.0/connector", True),
+        ("GET:/api/v1/connector/releases/0.3.1/connector", True),
         ("GET:/api/v1/admin/agents", False),
         ("GET:/api/v1/auth/session", False),
         ("GET:/api/v1/scripts", False),

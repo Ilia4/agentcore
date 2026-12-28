@@ -1,5 +1,10 @@
 # AgentCore Connector releases
 
+## 0.3.1
+
+- Hermes runtime discovery, native document review leases, operator-pinned reuse and installation feedback.
+
+
 ## 0.3.0
 
 - Linux native discovery and explicit digest-pinned submission to quarantine.

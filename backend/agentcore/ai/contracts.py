@@ -19,7 +19,7 @@ class BridgeDeclaration(WireModel):
     protocol: Literal[1] = 1
     runtime: Literal["hermes"]
     version: Literal["0.21.5"]
-    bridge_version: Literal["0.1.0", "0.2.0", "0.3.0"]
+    bridge_version: Literal["0.1.0", "0.2.0", "0.3.0", "0.3.1"]
     model: Identifier | None = None
     provider: Identifier | None = None
     roles: list[Role] = Field(min_length=1, max_length=3)

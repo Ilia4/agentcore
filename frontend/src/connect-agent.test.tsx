@@ -69,7 +69,7 @@ it("localizes the invitation and download controls in English", async () => {
   ).toBeTruthy();
   expect(screen.getByLabelText("Project")).toBeTruthy();
   expect(
-    screen.getByRole("button", { name: "Download Connector 0.3.0" }),
+    screen.getByRole("button", { name: "Download Connector 0.3.1" }),
   ).toBeTruthy();
   expect(screen.getByText("No agents have been registered.")).toBeTruthy();
 });
@@ -94,7 +94,7 @@ it("copies setup instructions without the invitation and shows confirmed status"
       if (path.endsWith("/connector-setups/options")) {
         return Response.json({
           machine_origin: "https://agentcore.example.invalid",
-          connector_version: "0.3.0",
+          connector_version: "0.3.1",
           bridge_available: false,
         });
       }

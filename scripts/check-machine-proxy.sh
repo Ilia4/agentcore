@@ -66,7 +66,7 @@ for kind in connector bridge; do
         --connect-to "127.0.0.1:18444:$address:8443" --fail --silent --show-error \
         --dump-header "$AGENTCORE_MACHINE_DIR/headers" \
         --output "$AGENTCORE_MACHINE_DIR/archive.zip" \
-        "$origin/api/v1/connector/releases/0.3.0/$kind"
+        "$origin/api/v1/connector/releases/0.3.1/$kind"
     sum=$(sha256sum "$AGENTCORE_MACHINE_DIR/archive.zip" | cut -d ' ' -f 1)
     tr -d '\r' < "$AGENTCORE_MACHINE_DIR/headers" | grep -iq "^x-connector-sha256: $sum$"
 done

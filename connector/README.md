@@ -87,7 +87,7 @@ Connector сохраняет как `null`. Явный ноль сохраняе
 использует обычный разрешённый сценарий. Если результат запуска неизвестен,
 возвращайтесь к исходному ключу идемпотентности.
 
-## Skill Exchange 0.3.0
+## Skill Exchange 0.3.1
 
 Linux only. Run these commands as the operator from the managed helper release
 using the interpreter of its private venv. Keep the helper state outside the agent profile.
