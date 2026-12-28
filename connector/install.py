@@ -78,14 +78,94 @@ def runtime_command(options: argparse.Namespace, *, version: bool = False) -> li
     return [str(Path(program).resolve())]
 
 
+# Desktop builds launch an unstamped workspace. Only the installed release of
+# this exact runtime can attest its identity. Never synthesize a CLI version.
+RUNTIME_DIGEST = "2dda8e9bb530d8da54cfb1625f624a5b9533300f1be828b689cfd5e73bbae373"
+RUNTIME_FILES = (
+    "run_agent.py",
+    "tools/skill_manager_tool.py",
+    "tools/skills_tool.py",
+    "hermes_cli/version_info.py",
+    "hermes_cli/main.py",
+    "pm/paths.py",
+)
+
+
+def installed_release(source: Path, python: Path, app_data: Path) -> Path | None:
+    root = (app_data / "hermes").resolve()
+    checkout = source.resolve()
+    release = root / "hermes-agent"
+    try:
+        if (
+            checkout.name != "workspace"
+            or checkout.parent.parent.name != "environments"
+            or checkout.parents[3] != root / "installs"
+            or not python.resolve().is_relative_to(checkout.parent)
+            or release.resolve() != release
+            or not (release / "install-stamp.json").is_file()
+            or (checkout / "install-stamp.json").exists()
+        ):
+            return None
+        stamp = json.loads((release / "install-stamp.json").read_text(encoding="utf-8-sig"))
+        if (
+            not isinstance(stamp, dict)
+            or stamp.get("dirty") is not False
+            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", str(stamp.get("baseVersion", "")))
+        ):
+            return None
+        if sha256((checkout / "run_agent.py").read_bytes()).hexdigest() != RUNTIME_DIGEST:
+            return None
+        for name in RUNTIME_FILES:
+            if (checkout / name).read_bytes() != (release / name).read_bytes():
+                return None
+        return release
+    except (OSError, ValueError, IndexError, RecursionError):
+        return None
+
+
+def runtime_version(options: argparse.Namespace, profile: Path) -> str:
+    output = hermes(options, profile, "--version")
+    found = HERMES_VERSION.search(output)
+    if found:
+        if options.hermes and options.hermes_source:
+            selected = argparse.Namespace(**{**vars(options), "hermes": None})
+            candidate = runtime_version(selected, profile)
+            if candidate != found[1]:
+                raise ConnectorError("hermes_runtime_conflict")
+        return found[1]
+    if (
+        sys.platform == "win32"
+        and options.hermes_source
+        and options.hermes_python
+        and not options.hermes
+        and os.environ.get("LOCALAPPDATA")
+        and re.search(r"(?m)^Hermes Agent v?unknown(?:[ \r\n]|$)", output)
+    ):
+        release = installed_release(
+            options.hermes_source, options.hermes_python, Path(os.environ["LOCALAPPDATA"])
+        )
+        if release:
+            probe = argparse.Namespace(**{**vars(options), "hermes_source": release})
+            result = HERMES_VERSION.search(hermes(probe, profile, "--version"))
+            stamp = json.loads((release / "install-stamp.json").read_text(encoding="utf-8-sig"))
+            if result and result[1] == stamp["baseVersion"]:
+                return result[1]
+    raise ConnectorError("unsupported_hermes_version")
+
+
 def hermes(options: argparse.Namespace, profile: Path, *args: str) -> str:
     version = args == ("--version",)
     command = runtime_command(options, version=version)
     env = {key: value for key, value in os.environ.items() if not key.startswith("PYTHON")}
     env["HERMES_HOME"] = str(profile)
+    env.pop("HERMES_INSTALL_ROOT", None)
+    env["HERMES_DISABLE_AUTO_UPDATE"] = "1"
     if options.hermes_source and (not options.hermes or not version):
         env["PYTHONPATH"] = str(options.hermes_source.resolve())
     with TemporaryDirectory() as work:
+        if version:
+            # Even --version can initialize caches. Keep both probes off the real profile.
+            env.update(HERMES_HOME=work, HOME=work, USERPROFILE=work, APPDATA=work)
         cwd = (
             options.hermes_source.resolve()
             if options.hermes_source and version and not options.hermes
@@ -311,8 +391,8 @@ def install(options: argparse.Namespace) -> dict:
     if manifest["kind"] != "connector":
         raise ConnectorError("wrong_package_kind")
     profile = _profile(options.profile_dir)
-    match = HERMES_VERSION.search(hermes(options, profile, "--version"))
-    if not match or match[1] not in manifest["runtime"]["versions"]:
+    detected = runtime_version(options, profile)
+    if detected not in manifest["runtime"]["versions"]:
         raise ConnectorError("unsupported_hermes_version")
     component = options.component or ("both" if options.synthetic_port is not None else "client")
     if component == "both" and options.synthetic_port is None:
@@ -334,7 +414,7 @@ def install(options: argparse.Namespace) -> dict:
     receipt = {
         "version": manifest["version"],
         "package_sha256": options.sha256,
-        "runtime_version": match[1],
+        "runtime_version": detected,
         "profile": str(profile),
         "skill_sha256": {
             name: sha256(files[(SKILL / name).as_posix()]).hexdigest() for name in SKILL_FILES
@@ -376,7 +456,7 @@ def install(options: argparse.Namespace) -> dict:
         else:
             _document(state / MARKER, receipt)
         if options.enroll:
-            response["agent_id"] = enroll(state, release, match[1], options.name)
+            response["agent_id"] = enroll(state, release, detected, options.name)
         if options.start_helper:
             response.update(lifecycle.start(state, release))
 

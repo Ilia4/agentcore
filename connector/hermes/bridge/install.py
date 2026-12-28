@@ -13,14 +13,13 @@ from connector.common.helper import read_credential, save_credential
 from connector.common.http import ConnectorError, Endpoint
 from connector.common.package import verify_archive
 from connector.install import (
-    HERMES_VERSION,
     MARKER,
     _document,
     _install_release,
     _trusted_ca,
     atomic_write,
-    hermes,
     private_state,
+    runtime_version,
 )
 
 from .adapter import HermesAdapter
@@ -123,8 +122,8 @@ def _install(opts: argparse.Namespace, state: Path) -> tuple[dict, Path]:
     runtime = HermesAdapter(
         opts.hermes_python, opts.hermes_source, opts.synthetic_provider, profile
     )
-    match = HERMES_VERSION.search(hermes(opts, profile, "--version"))
-    if not match or match[1] not in manifest["runtime"]["versions"]:
+    detected = runtime_version(opts, profile)
+    if detected not in manifest["runtime"]["versions"]:
         raise ConnectorError("unsupported_hermes_version")
     AgentCoreClient(opts.origin, allow_local_http=True, ca_certificate=ca).check_compatibility()
     previous = state / MARKER
@@ -133,7 +132,7 @@ def _install(opts: argparse.Namespace, state: Path) -> tuple[dict, Path]:
         "profile": str(profile),
         "version": manifest["version"],
         "package_sha256": opts.sha256,
-        "runtime_version": match[1],
+        "runtime_version": detected,
     }
     if previous.exists():
         installed, _ = lifecycle.installation(state)
@@ -154,7 +153,7 @@ def _install(opts: argparse.Namespace, state: Path) -> tuple[dict, Path]:
             "provider": runtime.provider_origin,
             "roles": sorted(opts.role),
             "ca_sha256": opts.ca_sha256,
-            "runtime_version": match[1],
+            "runtime_version": detected,
         },
     )
     release = _install_release(state, receipt, files)
