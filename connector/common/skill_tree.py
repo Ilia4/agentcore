@@ -3,6 +3,7 @@
 import json
 import os
 import stat
+import sys
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from hashlib import sha256
@@ -42,7 +43,7 @@ def windows_folder(path: Path) -> Iterator[Path]:
     from ctypes import wintypes
 
     if (
-        os.name != "nt"
+        sys.platform != "win32"
         or not path.is_absolute()
         or ".." in path.parts
         or len(path.drive) != 2
