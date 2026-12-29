@@ -264,20 +264,21 @@ class Helper:
                 raise ConnectorError("invalid_skill_query")
             hits = self.client.search_native()["items"]
             terms = data["query"].casefold().split()
-            return {
-                "items": [
-                    {
-                        k: row[k]
-                        for k in ("id", "slug", "revision", "digest", "platform", "runtime_version")
-                    }
-                    for row in hits
-                    if row.get("installable") is True
-                    and all(
-                        term in f"{row['slug']} {row['category']} {row['description']}".casefold()
-                        for term in terms
-                    )
-                ][:5]
-            }
+            from connector.hermes.reuse import discovery_card
+
+            matches = [
+                row
+                for row in hits
+                if row.get("installable") is True
+                and all(
+                    term in f"{row['slug']} {row['category']} {row['description']}".casefold()
+                    for term in terms
+                )
+            ][:5]
+            if not matches:
+                return {"items": []}
+            actor = self.identity(self.client)
+            return {"items": [discovery_card(self, actor, row) for row in matches]}
         if operation == "submit_script":
             if set(data) != {"approval_ref"}:
                 raise ConnectorError("invalid_request")

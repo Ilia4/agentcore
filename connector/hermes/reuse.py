@@ -29,6 +29,37 @@ def pinned_profile(state: Path, author: str, identity: UUID, digest: str) -> Pat
     return matches[0]
 
 
+def discovery_card(helper: "Helper", actor: dict, row: dict) -> dict:
+    """Expose reviewed registry metadata separately from local operator consent."""
+    card = {k: row[k] for k in ("id", "slug", "revision", "digest", "platform", "runtime_version")}
+    compatible = (
+        row["platform"] == actor["runtime"] == "hermes"
+        and row["runtime_version"] == actor["runtime_version"] == "0.21.5"
+    )
+    pinned = False
+    if compatible:
+        try:
+            pinned_profile(
+                helper.config.credential.parent, actor["id"], UUID(row["id"]), row["digest"]
+            )
+            pinned = True
+        except (OSError, ValueError, ConnectorError):
+            pass
+    try:
+        # Legacy catalog entries carry only a truncated preview. Never pass the body through.
+        purpose = document(row["description"]).description
+    except ValueError:
+        purpose = None
+    return dict(
+        **card,
+        untrusted_description=purpose,
+        source="AgentCore published catalog",
+        compatible=compatible,
+        operator_pin_matched=pinned,
+        install_policy="SKILL.md only, no code or extra permissions. Rechecked by reuse_skill.",
+    )
+
+
 def authorized_action(helper: "Helper", operation: str, data: dict) -> dict:
     result = operation == "skill_result"
     if set(data) != ({"id", "digest", "event_id", "outcome"} if result else {"id", "digest"}):
