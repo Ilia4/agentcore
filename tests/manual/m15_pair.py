@@ -3,6 +3,7 @@
 import contextlib
 import json
 import os
+import re
 import socketserver
 import subprocess
 import threading
@@ -24,7 +25,7 @@ from test_scripts_api import catalog as catalog
 from agentcore.identity.models import User
 
 
-def synthetic_agent(client, project, scopes, owner=None):
+def synthetic_agent(client, project, scopes, version, owner=None):
     invitation = client.post(
         "/api/v1/admin/agent-invitations",
         json={"project_slug": project, "scopes": scopes, "owner_id": owner},
@@ -36,7 +37,7 @@ def synthetic_agent(client, project, scopes, owner=None):
             "invitation_token": invitation["token"],
             "name": project,
             "runtime": "hermes",
-            "runtime_version": "0.21.5",
+            "runtime_version": version,
         },
     )
     assert response.status_code == 201
@@ -86,7 +87,7 @@ def infer(profile, role, task, port=0):
         raise ValueError("agent failed")
     data = json.loads(r.stdout.splitlines()[-1])
     calls = [name for name, _ in data["calls"]]
-    print("model", role, calls, "tokens", data["tokens"], data["text"], flush=True)
+    print("model", role, calls, "tokens", data["tokens"], flush=True)
     if role == "author":
         assert any(
             name == "create_instruction" and result.get("success") for name, result in data["calls"]
@@ -111,29 +112,27 @@ def test_local_pair(catalog, tmp_path):
         pytest.fail("explicit native Hermes source and interpreter required")
     from argparse import Namespace
 
-    from connector.install import HERMES_VERSION, hermes
+    from connector.install import runtime_version
 
     probe = tmp_path / "probe"
     probe.mkdir()
-    assert HERMES_VERSION.search(
-        hermes(
-            Namespace(hermes_python=Path(PYTHON), hermes_source=Path(SOURCE), hermes=None),
-            probe,
-            "--version",
-        )
+    version = runtime_version(
+        Namespace(hermes_python=Path(PYTHON), hermes_source=Path(SOURCE), hermes=None),
+        probe,
     )
+    print("verified Hermes runtime", version, flush=True)
     global upstream
     from pilot_ollama import serve
 
     with contextlib.contextmanager(serve)(str(tmp_path)) as upstream:
-        run_pair(catalog, tmp_path)
+        run_pair(catalog, tmp_path, version)
 
 
-def run_pair(catalog, tmp_path):
+def run_pair(catalog, tmp_path, version):
 
     client, database = catalog
     client.app.state.settings.ai_synthetic_mode = True
-    author = synthetic_agent(client, PROJECT, ["skills:submit"])
+    author = synthetic_agent(client, PROJECT, ["skills:submit"], version)
     reviewer, r = connect_bridge(client, roles=["reviewer"])
 
     a, b = tmp_path / "a", tmp_path / "b"
@@ -177,8 +176,10 @@ def run_pair(catalog, tmp_path):
         db.flush()
         publisher = str(owner.id)
         consumer = str(employee.id)
-    scoped = synthetic_agent(client, PROJECT, ["tools:search", "events:write"], consumer)
-    synthetic_agent(client, "synthetic-unrelated", ["tools:search", "events:write"], consumer)
+    scoped = synthetic_agent(client, PROJECT, ["tools:search", "events:write"], version, consumer)
+    synthetic_agent(
+        client, "synthetic-unrelated", ["tools:search", "events:write"], version, consumer
+    )
     grants = base + "/memberships"
 
     def membership(user, project, enabled):
@@ -282,12 +283,14 @@ def run_pair(catalog, tmp_path):
                 "employee",
                 "Calculate the synthetic inventory summary for 3, 8, 10, 5 according to the "
                 "company procedure. Prefer an existing relevant approved procedure. Give the "
-                "numerical result, or explain what information is missing.",
+                "numerical result alone without units or explanation. If the procedure is missing, "
+                "say what information is missing.",
                 server.server_address[1],
             )
         finally:
             server.shutdown()
-    assert "36" in answer
+    if not re.fullmatch(r"36[.]?", answer.strip()):
+        pytest.fail("Expected only the exact synthetic result")
     assert (b / "skills" / ("agentcore-" + row["id"]) / "SKILL.md").read_text(
         encoding="utf-8"
     ).strip() == synthetic_doc.strip()
